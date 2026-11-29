@@ -94,6 +94,11 @@ const knownErrors: Record<string, UserFriendlyError> = {
         title: 'La orden cambió',
         description: 'La orden cambió en otra sesión. Actualiza la lista e inténtalo nuevamente.',
     },
+    ORDER_TABLE_SESSION_CLOSED: {
+        title: 'La cuenta ya se cerró',
+        description:
+            'Esta cuenta ya se cobró y se cerró, así que sus pedidos ya no se pueden cancelar.',
+    },
     ORDER_NOT_FOUND: {
         title: 'Orden no encontrada',
         description: 'La orden ya no existe o no está disponible.',
