@@ -1,6 +1,7 @@
 import {
     configureWhatsapp,
     createBusiness,
+    createCombo,
     createMenuAndCategory,
     createProduct,
     newAccountEmail,
@@ -10,7 +11,8 @@ import {
     watchRealBackendRequests,
 } from '../../support/realBackendFlow'
 
-// Humo con backend real (sin respuestas simuladas): crea productos y un combo con opciones,
+// Flujo con backend real (sin respuestas simuladas), solo para local; ya no forma parte del humo de dev
+// porque `full-flow/new-user-order-lifecycle` cubre lo mismo: crea productos y un combo con opciones,
 // lo pide desde el menú público eligiendo una opción y lo ve en el dashboard.
 // Se salta si no hay contraseña de registro (CYPRESS_TEST_REGISTER_PASSWORD).
 
@@ -23,49 +25,14 @@ const combo = {
     price: 129,
 }
 
-function comboDialog() {
-    return cy.get('[data-testid="combo-creation-dialog"]')
+const comboSpec = {
+    ...combo,
+    includedProduct: burger.name,
+    optionProducts: [fries.name, wings.name],
+    groupName: 'Acompañamiento',
 }
 
-function createCombo() {
-    cy.contains('button', 'Agregar producto').click()
-    cy.get('[data-testid="product-type-dialog"]').contains('button', 'Combo').click()
-    cy.get('[data-testid="product-type-dialog"]').contains('button', 'Continuar con combo').click()
-
-    comboDialog().within(() => {
-        cy.get('input[placeholder="Nombre del combo"]').type(combo.name)
-        cy.get('textarea[placeholder="Describe brevemente qué ofrece este combo"]').type(
-            combo.description,
-        )
-        cy.contains('label', 'Precio').find('input').type(String(combo.price))
-        cy.contains('button', 'Continuar').click()
-    })
-    comboDialog()
-        .should('contain', 'Productos incluidos')
-        .within(() => {
-            cy.contains('button', burger.name).click()
-            cy.contains('button', 'Continuar').click()
-        })
-    comboDialog()
-        .should('contain', 'Opciones para el cliente')
-        .within(() => {
-            cy.contains('button', fries.name).click()
-            cy.contains('button', wings.name).click()
-            cy.get('input[aria-label="Nombre del grupo"]').type('Acompañamiento')
-            cy.contains('button', 'Agregar grupo al combo').click()
-            cy.contains('button', 'Continuar').click()
-        })
-    comboDialog()
-        .should('contain', 'Revisa tu combo')
-        .and('contain', burger.name)
-        .and('contain', 'Acompañamiento')
-        .within(() => cy.contains('button', 'Crear combo').click())
-    cy.wait('@createCombo').its('response.statusCode').should('be.oneOf', [200, 201])
-    cy.contains('Combo creado').should('be.visible')
-    comboDialog().should('not.exist')
-}
-
-describe('Humo · combo con opciones, pedido público y dashboard', () => {
+describe('Flujo local · combo con opciones, pedido público y dashboard', () => {
     it('crea un combo, lo pide eligiendo una opción y lo muestra en la orden', function () {
         cy.env(['testRegisterEmail', 'testRegisterPassword']).then(function ({
             testRegisterEmail,
@@ -91,7 +58,7 @@ describe('Humo · combo con opciones, pedido público y dashboard', () => {
             createProduct(fries)
             createProduct(wings)
             configureWhatsapp()
-            createCombo()
+            createCombo(comboSpec)
             cy.contains(combo.name).should('be.visible')
             cy.contains('COMBO').should('be.visible')
 

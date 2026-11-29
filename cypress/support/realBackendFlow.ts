@@ -110,6 +110,57 @@ export function createProduct(product: { name: string; description: string; pric
     cy.contains(product.name).should('be.visible')
 }
 
+export type ComboSpec = {
+    name: string
+    description: string
+    price: number
+    /** Producto que ya forma parte del combo (debe existir en el menú abierto). */
+    includedProduct: string
+    /** Productos entre los que el cliente elige, agrupados bajo `groupName`. */
+    optionProducts: string[]
+    groupName: string
+}
+
+/** Crea un combo con un producto incluido y un grupo de opciones. Espera `@createCombo`. */
+export function createCombo(combo: ComboSpec) {
+    const dialog = () => cy.get('[data-testid="combo-creation-dialog"]')
+
+    cy.contains('button', 'Agregar producto').click()
+    cy.get('[data-testid="product-type-dialog"]').contains('button', 'Combo').click()
+    cy.get('[data-testid="product-type-dialog"]').contains('button', 'Continuar con combo').click()
+
+    dialog().within(() => {
+        cy.get('input[placeholder="Nombre del combo"]').type(combo.name)
+        cy.get('textarea[placeholder="Describe brevemente qué ofrece este combo"]').type(
+            combo.description,
+        )
+        cy.contains('label', 'Precio').find('input').type(String(combo.price))
+        cy.contains('button', 'Continuar').click()
+    })
+    dialog()
+        .should('contain', 'Productos incluidos')
+        .within(() => {
+            cy.contains('button', combo.includedProduct).click()
+            cy.contains('button', 'Continuar').click()
+        })
+    dialog()
+        .should('contain', 'Opciones para el cliente')
+        .within(() => {
+            combo.optionProducts.forEach((name) => cy.contains('button', name).click())
+            cy.get('input[aria-label="Nombre del grupo"]').type(combo.groupName)
+            cy.contains('button', 'Agregar grupo al combo').click()
+            cy.contains('button', 'Continuar').click()
+        })
+    dialog()
+        .should('contain', 'Revisa tu combo')
+        .and('contain', combo.includedProduct)
+        .and('contain', combo.groupName)
+        .within(() => cy.contains('button', 'Crear combo').click())
+    cy.wait('@createCombo').its('response.statusCode').should('be.oneOf', [200, 201])
+    cy.contains('Combo creado').should('be.visible')
+    dialog().should('not.exist')
+}
+
 export function configureWhatsapp() {
     cy.intercept('PATCH', '**/api/v1/businesses/settings').as('saveBusinessSettings')
     // El formulario de WhatsApp vive tras la tarjeta de configuración del panel.
