@@ -1,6 +1,7 @@
 import { normalizeApiError } from '@/app/auth/lib/client/api-error'
 import { apiClient } from './client'
 import { publicApiClient } from './publicClient'
+import { ORDER_STATUSES } from './order-types'
 import type {
     CreateOrderPayload,
     OrderDispatch,
@@ -69,7 +70,17 @@ export function getOrders(
             `/businesses/${businessId}/orders?${query(params)}`,
             credentials,
         ),
-    )
+    ).then(withKnownStatuses)
+}
+/**
+ * El backend puede devolver estados que esta versión del dashboard no sabe pintar (p. ej.
+ * pedidos de mesa PENDING_APPROVAL/REJECTED de una versión más nueva). Se descartan de la
+ * lista: un estado desconocido rompía toda la pantalla de Pedidos.
+ */
+function withKnownStatuses(body: OrdersResponse): OrdersResponse {
+    if (!Array.isArray(body.orders)) return body
+    const known = new Set<string>(ORDER_STATUSES)
+    return { ...body, orders: body.orders.filter((order) => known.has(order.status)) }
 }
 export function getOrder(orderId: string, signal?: AbortSignal) {
     return request(() =>
