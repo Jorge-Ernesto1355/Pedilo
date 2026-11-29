@@ -1,6 +1,7 @@
 import {
     configureWhatsapp,
     createBusiness,
+    createCombo,
     createMenuAndCategory,
     createProduct,
     logout,
@@ -17,6 +18,20 @@ function createCatalog() {
         price: 149,
     })
     cy.contains('$149.00').should('be.visible')
+
+    // Combo: la hamburguesa incluida más un acompañamiento a elegir.
+    createProduct({ name: 'Papas Cypress', description: 'Papas gajo.', price: 35 })
+    createProduct({ name: 'Alitas Cypress', description: 'Alitas con salsa.', price: 70 })
+    createCombo({
+        name: 'Combo Cypress',
+        description: 'Hamburguesa con acompañamiento a elegir.',
+        price: 129,
+        includedProduct: 'Hamburguesa Cypress',
+        optionProducts: ['Papas Cypress', 'Alitas Cypress'],
+        groupName: 'Acompañamiento',
+    })
+    cy.contains('Combo Cypress').should('be.visible')
+    cy.contains('COMBO').should('be.visible')
 }
 
 describe('Flujo completo · usuario nuevo hasta orden lista', () => {
@@ -63,13 +78,26 @@ describe('Flujo completo · usuario nuevo hasta orden lista', () => {
                     close: () => undefined,
                 })
             })
-            cy.contains('button', 'Agregar al carrito').click()
+            cy.contains('article', 'Hamburguesa Cypress').contains('button', 'Agregar al carrito').click()
+            cy.contains('article', 'Combo Cypress').contains('button', 'Seleccionar opciones').click()
+            cy.get('[role="dialog"][aria-labelledby="customize-title"]').within(() => {
+                cy.contains('label', 'Papas Cypress').click()
+                cy.contains('button', 'Agregar al pedido').click()
+            })
             cy.contains('button', 'Ver mi pedido').click()
             cy.get('#customer-name').type('Cliente Cypress')
             cy.get('#customer-phone').type('669-555-0142')
             cy.get('#order-notes').type('Pedido de prueba completa')
             cy.contains('button', 'Confirmar pedido').click()
-            cy.wait('@createOrder').its('response.statusCode').should('be.oneOf', [200, 201])
+            cy.wait('@createOrder').then(({ request, response }) => {
+                expect(response?.statusCode).to.be.oneOf([200, 201])
+                expect(request.body.notes).to.eq('Pedido de prueba completa')
+                expect(request.body.items).to.have.length(2)
+                const comboItem = request.body.items.find(
+                    (item: { comboChoiceIds?: string[] }) => item.comboChoiceIds?.length,
+                )
+                expect(comboItem?.comboChoiceIds).to.have.length(1)
+            })
             cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
                 .should('be.visible')
                 .and('contain', '¡Tu pedido está listo!')
@@ -118,6 +146,8 @@ describe('Flujo completo · usuario nuevo hasta orden lista', () => {
                     cy.contains('Cliente Cypress').should('be.visible')
                     cy.contains('Hamburguesa Cypress').should('be.visible')
                     cy.contains('1 × Hamburguesa Cypress').should('be.visible')
+                    cy.contains('Combo Cypress').should('be.visible')
+                    cy.contains('Papas Cypress').should('be.visible')
                     cy.contains('$149.00').should('be.visible')
                     cy.contains('Pedido de prueba completa').should('be.visible')
                     cy.contains('Lista').should('be.visible')
