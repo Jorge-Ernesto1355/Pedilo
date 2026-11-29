@@ -5,6 +5,10 @@ export const ORDER_STATUSES = [
     'OUT_FOR_DELIVERY',
     'DELIVERED',
     'CANCELLED',
+    /** Pedido por QR de mesa esperando que el mesero lo acepte (todavía no va a cocina). */
+    'PENDING_APPROVAL',
+    /** Pedido por QR de mesa que el mesero rechazó (no suma a la cuenta). */
+    'REJECTED',
 ] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export type OrderSource = 'PUBLIC' | 'RESTAURANT'
@@ -131,6 +135,18 @@ export type Order = {
     loyaltyStamp?: OrderLoyaltyStamp | null
     /** Solo al crear un pedido público que creó un cliente NUEVO: llave de su tarjeta. */
     loyaltyCardToken?: string
+    /** Servicio en mesa: mesa donde se sirve (null en pedidos normales). */
+    table?: { id: string; number: number } | null
+    tableSessionId?: string | null
+    /** Comensal anónimo que lo pidió por QR (agrupa pedidos al mover parte de una cuenta). */
+    dinerSessionId?: string | null
+    approvedAt?: string | null
+    rejectedAt?: string | null
+    /** Motivo opcional que dio el mesero al rechazar (lo ve el comensal). */
+    rejectedReason?: string | null
+    cancelledAt?: string | null
+    /** Motivo opcional que dio el personal al cancelar (p. ej. al quitarlo de la cuenta). */
+    cancelledReason?: string | null
 }
 export type OrderLoyaltyReward = {
     id: string
@@ -160,7 +176,28 @@ export type OrderStatusUpdate = Pick<Order, 'id' | 'orderNumber' | 'status' | 'u
     statusRevision: number
     loyalty?: OrderStatusLoyalty | null
 }
-export type OrdersResponse = { orders: Order[]; page: number; limit: number; total: number }
+/** Cuenta de mesa que la comanda muestra como una sola tarjeta con todas sus rondas. */
+export type OrderListTableSession = {
+    id: string
+    tableId: string
+    tableNumber: number
+    open: boolean
+    openedAt: string
+}
+/** Una tarjeta de la comanda: un pedido suelto o una cuenta de mesa (rondas en orden cronológico). */
+export type OrderListEntry =
+    | { type: 'order'; orderId: string }
+    | { type: 'table'; session: OrderListTableSession; orderIds: string[] }
+export type OrdersResponse = {
+    /** Con `groupTables`, todos los pedidos de la página (las rondas de cada cuenta incluidas). */
+    orders: Order[]
+    page: number
+    limit: number
+    /** Con `groupTables` cuenta tarjetas (pedidos sueltos + cuentas), no pedidos. */
+    total: number
+    /** Solo con `groupTables` y sin filtro de historial (cancelados, rechazados, domicilio). */
+    entries?: OrderListEntry[]
+}
 export type CreateOrderPayload = {
     customer: { name: string; phone: string }
     fulfillmentType: OrderFulfillmentType
@@ -203,6 +240,8 @@ export type CreateRestaurantOrderPayload = {
     items: RestaurantOrderItemPayload[]
     /** "Aplicar premio": premio disponible del cliente elegido (lo valida el servidor). */
     loyaltyRewardId?: string
+    /** Pedido del mesero para una mesa: entra aceptado a su cuenta. */
+    tableId?: string
 }
 export type UpdateOrderPayload = {
     expectedVersion: number

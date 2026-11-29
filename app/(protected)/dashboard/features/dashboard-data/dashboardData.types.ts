@@ -158,7 +158,14 @@ export type AverageTicketResponse = {
 }
 
 export type OrderStatus =
-    'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled'
+    | 'pending'
+    | 'preparing'
+    | 'ready'
+    | 'out_for_delivery'
+    | 'delivered'
+    | 'cancelled'
+    | 'pending_approval'
+    | 'rejected'
 
 export type Order = {
     id: string

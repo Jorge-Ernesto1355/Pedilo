@@ -126,6 +126,8 @@ export function isOfferUntakenTooLong(
  * domicilio se conserva el comportamiento anterior de la comanda.
  */
 export function canCancelOrder(order: Pick<Order, 'status' | 'fulfillmentType' | 'dispatch'>) {
+    // Un pedido de mesa por aceptar se rechaza (no se cancela); uno rechazado ya terminó.
+    if (order.status === 'PENDING_APPROVAL' || order.status === 'REJECTED') return false
     if (!isHomeDelivery(order)) return order.status !== 'CANCELLED'
     if (order.status === 'OUT_FOR_DELIVERY') return order.dispatch?.status === 'FAILED'
     return order.status === 'PENDING' || order.status === 'PREPARING' || order.status === 'READY'

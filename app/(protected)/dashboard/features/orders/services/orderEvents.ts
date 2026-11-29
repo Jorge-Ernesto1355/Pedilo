@@ -136,6 +136,49 @@ export function parseDeliveryUpdatedEvent(
     }
 }
 
+/** Cambió algo del servicio en mesa (llamada, cambio de mesa, solicitud o cierre del restaurante). */
+export type TablesUpdatedEventPayload = {
+    restaurantId: string
+    eventId: string
+    type: 'tables_updated'
+    reason: 'call' | 'move' | 'move_request' | 'closed' | 'order_cancelled'
+}
+
+const TABLES_UPDATED_REASONS: readonly TablesUpdatedEventPayload['reason'][] = [
+    'call',
+    'move',
+    'move_request',
+    'closed',
+    'order_cancelled',
+]
+
+export function parseTablesUpdatedEvent(
+    data: string,
+    businessId: string,
+): TablesUpdatedEventPayload | null {
+    let payload: unknown
+    try {
+        payload = JSON.parse(data)
+    } catch {
+        return null
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
+    const value = payload as Record<string, unknown>
+    if (
+        value.type !== 'tables_updated' ||
+        value.restaurantId !== businessId ||
+        typeof value.eventId !== 'string' ||
+        !TABLES_UPDATED_REASONS.includes(value.reason as TablesUpdatedEventPayload['reason'])
+    )
+        return null
+    return {
+        restaurantId: businessId,
+        eventId: value.eventId,
+        type: 'tables_updated',
+        reason: value.reason as TablesUpdatedEventPayload['reason'],
+    }
+}
+
 function parseFrame(frame: string) {
     let eventName = 'message'
     const data: string[] = []
@@ -156,6 +199,7 @@ export async function readOrderEventStream({
     onOrder,
     onStatus,
     onDelivery,
+    onTables,
     onStockAlert,
 }: {
     signal: AbortSignal
@@ -163,6 +207,7 @@ export async function readOrderEventStream({
     onOrder: (data: string) => void
     onStatus?: (data: string) => void
     onDelivery?: (data: string) => void
+    onTables?: (data: string) => void
     onStockAlert?: (data: string) => void
 }) {
     const response = await fetch(getOrderEventsUrl(), {
@@ -202,6 +247,7 @@ export async function readOrderEventStream({
                 if (parsed?.eventName === 'new_order') onOrder(parsed.data)
                 else if (parsed?.eventName === 'order_status_updated') onStatus?.(parsed.data)
                 else if (parsed?.eventName === 'delivery_updated') onDelivery?.(parsed.data)
+                else if (parsed?.eventName === 'tables_updated') onTables?.(parsed.data)
                 else if (parsed?.eventName === 'stock_alert') onStockAlert?.(parsed.data)
                 separator = /\r?\n\r?\n/.exec(buffer)
             }

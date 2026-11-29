@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 type ModalProps = {
     open: boolean
@@ -73,7 +74,7 @@ export function Modal({
         }
     }, [open])
 
-    return (
+    const dialog = (
         <AnimatePresence>
             {open && (
                 <motion.div
@@ -139,5 +140,16 @@ export function Modal({
                 </motion.div>
             )}
         </AnimatePresence>
+    )
+
+    // En el panel, `.dashboard-shell` aísla su apilamiento (isolation: isolate): un modal
+    // renderizado dentro quedaba DEBAJO del botón flotante "Nueva orden", que vive fuera
+    // del shell. Se monta en `.has-mobile-nav` para quedar por encima y seguir heredando
+    // --mobile-nav-h; fuera del panel (p. ej. el menú público) se monta en <body>.
+    if (typeof document === 'undefined') return dialog
+    const panelRoot = document.querySelector('.has-mobile-nav')
+    return createPortal(
+        panelRoot ? <div className="text-[var(--pedilo-ink)]">{dialog}</div> : dialog,
+        panelRoot ?? document.body,
     )
 }

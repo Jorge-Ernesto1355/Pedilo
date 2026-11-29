@@ -19,6 +19,7 @@ import {
     parseNewOrderEvent,
     parseOrderStatusEvent,
     readOrderEventStream,
+    parseTablesUpdatedEvent,
 } from './services/orderEvents'
 import { playOrderSound, stopOrderSound, unlockOrderSound } from './services/orderSound'
 
@@ -78,6 +79,8 @@ export function useOrderEvents() {
             const payload = parseNewOrderEvent(raw, activeBusinessId)
             if (!payload || seenIds.has(payload.id) || inFlight.has(payload.id)) return
             seenIds.add(payload.id)
+            // Un pedido por QR puede esperar al mesero: refresca las alertas de mesas.
+            void queryClient.invalidateQueries({ queryKey: ['table-alerts'] })
             if (seenIds.size > 1000) {
                 const oldestId = seenIds.values().next().value
                 if (oldestId) seenIds.delete(oldestId)
@@ -130,6 +133,7 @@ export function useOrderEvents() {
         function processStatus(raw: string) {
             const event = parseOrderStatusEvent(raw, activeBusinessId)
             if (!event) return
+            void queryClient.invalidateQueries({ queryKey: ['table-alerts'] })
             const result = reconcileOrderStatusInCache(
                 queryClient,
                 activeBusinessId,
@@ -154,6 +158,16 @@ export function useOrderEvents() {
             void queryClient.invalidateQueries({
                 queryKey: ['order', userId ?? 'anonymous', activeBusinessId, event.orderId],
             })
+            void queryClient.invalidateQueries({ queryKey: ['orders', activeBusinessId] })
+        }
+
+        // Servicio en mesa: llamadas, cambios de mesa y solicitudes. Se vuelven a leer las
+        // mesas y la comanda (un cambio de mesa cambia la mesa que muestran los pedidos).
+        function processTables(raw: string) {
+            if (!parseTablesUpdatedEvent(raw, activeBusinessId)) return
+            void queryClient.invalidateQueries({ queryKey: ['table-alerts'] })
+            void queryClient.invalidateQueries({ queryKey: ['tables'] })
+            void queryClient.invalidateQueries({ queryKey: ['table'] })
             void queryClient.invalidateQueries({ queryKey: ['orders', activeBusinessId] })
         }
 
@@ -192,6 +206,7 @@ export function useOrderEvents() {
                         onOrder: (data) => void processOrder(data),
                         onStatus: processStatus,
                         onDelivery: processDelivery,
+                        onTables: processTables,
                         onStockAlert: processStockAlert,
                     })
                 } catch (error) {
