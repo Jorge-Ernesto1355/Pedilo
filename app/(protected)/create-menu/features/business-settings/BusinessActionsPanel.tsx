@@ -35,6 +35,7 @@ export function BusinessActionsPanel({
     const [savedNumber, setSavedNumber] = useState<string | null>(null)
     const [didSaveWhatsapp, setDidSaveWhatsapp] = useState(false)
     const whatsappInputRef = useRef<HTMLInputElement>(null)
+    const focusWhatsappWhenReady = useRef(false)
 
     useEffect(() => {
         if (!settings.data) return
@@ -44,6 +45,20 @@ export function BusinessActionsPanel({
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setSavedNumber(normalized ? `+52${normalized}` : null)
     }, [settings.data])
+
+    // Se enfoca el campo en cuanto exista: el formulario se monta tras abrirlo y cargar el número.
+    useEffect(() => {
+        if (!focusWhatsappWhenReady.current) return
+        const input = whatsappInputRef.current
+        if (!input) return
+        focusWhatsappWhenReady.current = false
+        input.focus({ preventScroll: true })
+    }, [settingsEnabled, settings.isLoading, settings.isError, settings.data])
+
+    function revealWhatsappForm() {
+        focusWhatsappWhenReady.current = true
+        setSettingsEnabled(true)
+    }
 
     async function saveWhatsapp(e164: string) {
         try {
@@ -219,6 +234,7 @@ export function BusinessActionsPanel({
                     whatsappCardId="whatsapp-card"
                     whatsappInputRef={whatsappInputRef}
                     didSaveWhatsapp={didSaveWhatsapp}
+                    onRegisterNumber={revealWhatsappForm}
                 />
             )}
         </section>

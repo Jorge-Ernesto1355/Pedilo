@@ -5,13 +5,17 @@ import { usePathname } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
+import { useStockAlertsStore } from '@/store/stockAlertsStore'
+import { parseStockAlertEvent } from '../../inventory/stockAlerts'
+import { inventoryKey } from '../../inventory/useInventory'
 import { getOrder } from '@/src/lib/api/orderApi'
-import type { Order } from '@/src/lib/api/order-types'
+import { ORDER_STATUSES, type Order } from '@/src/lib/api/order-types'
 import { reconcileOrderStatusInCache } from './orderStatusSync'
 import {
     getOrderSoundPreferenceKey,
     getReconnectDelay,
     OrderEventsHttpError,
+    parseDeliveryUpdatedEvent,
     parseNewOrderEvent,
     parseOrderStatusEvent,
     readOrderEventStream,
@@ -23,7 +27,7 @@ function isOrder(value: Order, id: string, businessId: string) {
         value.id === id &&
         (!value.businessId || value.businessId === businessId) &&
         Number.isFinite(value.orderNumber) &&
-        ['PENDING', 'PREPARING', 'READY', 'CANCELLED'].includes(value.status) &&
+        (ORDER_STATUSES as readonly string[]).includes(value.status) &&
         Array.isArray(value.items)
     )
 }
@@ -44,6 +48,7 @@ export function useOrderEvents() {
         const scopeKey = userId && businessId ? `${userId}:${businessId}` : null
         const store = useOrderEventsStore.getState()
         store.resetForScope(scopeKey)
+        useStockAlertsStore.getState().resetForScope(scopeKey)
         if (!scopeKey || !businessId) return
         const activeBusinessId = businessId
 
@@ -141,6 +146,24 @@ export function useOrderEvents() {
                 void queryClient.invalidateQueries({ queryKey: ['orders', activeBusinessId] })
         }
 
+        // La entrega cambió (la tomaron, la liberaron, se entregó…): se vuelve a leer el
+        // pedido para mostrar el repartidor y las acciones correctas en la comanda.
+        function processDelivery(raw: string) {
+            const event = parseDeliveryUpdatedEvent(raw, activeBusinessId)
+            if (!event) return
+            void queryClient.invalidateQueries({
+                queryKey: ['order', userId ?? 'anonymous', activeBusinessId, event.orderId],
+            })
+            void queryClient.invalidateQueries({ queryKey: ['orders', activeBusinessId] })
+        }
+
+        function processStockAlert(raw: string) {
+            const alert = parseStockAlertEvent(raw, activeBusinessId)
+            if (!alert) return
+            useStockAlertsStore.getState().pushAlert(alert)
+            void queryClient.invalidateQueries({ queryKey: inventoryKey(activeBusinessId) })
+        }
+
         async function connect() {
             while (!disposed) {
                 controller = new AbortController()
@@ -156,13 +179,20 @@ export function useOrderEvents() {
                             attempt = 0
                             useOrderEventsStore.getState().setReconnectAttempts(0)
                             useOrderEventsStore.getState().setConnection('connected')
-                            if (wasReconnect)
+                            if (wasReconnect) {
                                 void queryClient.invalidateQueries({
                                     queryKey: ['orders', activeBusinessId],
                                 })
+                                // Alerts raised while disconnected are not replayed.
+                                void queryClient.invalidateQueries({
+                                    queryKey: inventoryKey(activeBusinessId),
+                                })
+                            }
                         },
                         onOrder: (data) => void processOrder(data),
                         onStatus: processStatus,
+                        onDelivery: processDelivery,
+                        onStockAlert: processStockAlert,
                     })
                 } catch (error) {
                     if (disposed || controller.signal.aborted) break

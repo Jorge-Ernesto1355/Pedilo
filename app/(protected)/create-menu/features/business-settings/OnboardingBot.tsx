@@ -16,6 +16,8 @@ type OnboardingBotProps = {
     whatsappCardId: string
     whatsappInputRef: RefObject<HTMLInputElement | null>
     didSaveWhatsapp: boolean
+    /** Abre el formulario de WhatsApp si aún está plegado (el campo no existe hasta entonces). */
+    onRegisterNumber?: () => void
 }
 
 export function OnboardingBot({
@@ -26,6 +28,7 @@ export function OnboardingBot({
     whatsappCardId,
     whatsappInputRef,
     didSaveWhatsapp,
+    onRegisterNumber,
 }: OnboardingBotProps) {
     const [visible, setVisible] = useState(false)
     const [messageOpen, setMessageOpen] = useState(false)
@@ -97,6 +100,9 @@ export function OnboardingBot({
         document
             .getElementById(whatsappCardId)
             ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        // Si el formulario sigue plegado el campo aún no existe: se pide abrirlo y el panel
+        // lo enfoca en cuanto se monte.
+        onRegisterNumber?.()
         whatsappInputRef.current?.focus({ preventScroll: true })
         const card = document.getElementById(whatsappCardId)
         card?.classList.add('ring-4', 'ring-indigo-200')
