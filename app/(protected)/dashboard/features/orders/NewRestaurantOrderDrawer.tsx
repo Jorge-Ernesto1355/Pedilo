@@ -254,12 +254,17 @@ function useRestaurantCatalog(enabled: boolean) {
     }
 }
 
+/** Mesa para la que el mesero captura el pedido (entra ya aceptado a su cuenta). */
+export type OrderDrawerTable = { id: string; number: number; sessionId: string | null }
+
 export function NewRestaurantOrderDrawer({
     open,
     onClose,
+    table,
 }: {
     open: boolean
     onClose: () => void
+    table?: OrderDrawerTable
 }) {
     const catalog = useRestaurantCatalog(open)
     const isSmall = useIsSmallScreen()
@@ -392,12 +397,16 @@ export function NewRestaurantOrderDrawer({
             createdAt,
             updatedAt: createdAt,
             creationState: 'pending',
+            ...(table
+                ? { table: { id: table.id, number: table.number }, tableSessionId: table.sessionId }
+                : {}),
         }
         const payload = {
             ...(customerName.trim() ? { customerName: customerName.trim() } : {}),
             ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
             ...(notes.trim() ? { notes: notes.trim() } : {}),
             ...(loyaltyRewardId && customerPhone.trim() ? { loyaltyRewardId } : {}),
+            ...(table ? { tableId: table.id } : {}),
             items: cart.lines.map((line) => ({
                 productId: line.product.id,
                 quantity: line.quantity,
@@ -474,7 +483,7 @@ export function NewRestaurantOrderDrawer({
                                 id="new-restaurant-order-title"
                                 className="font-display text-xl tracking-[-.04em] text-[#12234A] sm:mt-1 sm:text-2xl"
                             >
-                                Nueva orden
+                                {table ? `Nueva orden · Mesa ${table.number}` : 'Nueva orden'}
                             </h2>
                             <p
                                 className={`mt-1 text-sm text-[#65738A] ${step === 1 ? 'hidden sm:block' : ''}`}
