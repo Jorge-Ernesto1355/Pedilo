@@ -452,3 +452,81 @@ export function DiscountsPageSkeleton() {
         </main>
     )
 }
+
+export function TablesSkeleton() {
+    return (
+        <main
+            className="bg-[#F6F8FC] px-4 py-6 sm:px-8 lg:px-12"
+            aria-busy="true"
+            aria-label="Cargando mesas"
+        >
+            <div className="mx-auto max-w-6xl space-y-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="space-y-3">
+                        <Block className="h-3 w-28" />
+                        <Block className="h-10 w-32" />
+                        <Block className="h-4 w-64 max-w-full" />
+                    </div>
+                    <div className="flex w-full gap-2 sm:w-auto">
+                        <Block className="h-11 flex-1 rounded-xl sm:w-36 sm:flex-none" />
+                        <Block className="h-11 flex-1 rounded-xl sm:w-36 sm:flex-none" />
+                    </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    {Array.from({ length: 10 }, (_, index) => (
+                        <div key={index} className="rounded-2xl border border-[#DCE5F3] bg-white">
+                            <div className="space-y-2 px-4 pb-3 pt-4">
+                                <Block className="h-3 w-10" />
+                                <Block className="h-9 w-12" />
+                                <Block className="mt-3 h-4 w-24" />
+                            </div>
+                            <div className="flex gap-1.5 border-t border-[#EDF2F8] p-1.5">
+                                <Block className="h-9 flex-1 rounded-lg" />
+                                <Block className="size-9 rounded-lg" />
+                                <Block className="size-9 rounded-lg" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </main>
+    )
+}
+
+export function TableDetailSkeleton() {
+    return (
+        <main
+            className="bg-[#F6F8FC] px-4 py-6 sm:px-8 lg:px-12"
+            aria-busy="true"
+            aria-label="Cargando mesa"
+        >
+            <div className="mx-auto max-w-5xl space-y-6">
+                <Block className="h-4 w-16" />
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="space-y-3">
+                        <Block className="h-3 w-24" />
+                        <Block className="h-10 w-40" />
+                        <Block className="h-4 w-56" />
+                    </div>
+                    <div className="flex w-full gap-2 sm:w-auto">
+                        <Block className="h-11 flex-1 rounded-xl sm:w-36 sm:flex-none" />
+                        <Block className="h-11 flex-1 rounded-xl sm:w-40 sm:flex-none" />
+                    </div>
+                </div>
+                <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-[#DCE5F3] bg-white">
+                    {Array.from({ length: 3 }, (_, index) => (
+                        <div key={index} className="space-y-2 px-5 py-4">
+                            <Block className="h-3 w-16" />
+                            <Block className="h-7 w-20" />
+                        </div>
+                    ))}
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                    {Array.from({ length: 2 }, (_, index) => (
+                        <Block key={index} className="h-36 rounded-2xl" />
+                    ))}
+                </div>
+            </div>
+        </main>
+    )
+}
