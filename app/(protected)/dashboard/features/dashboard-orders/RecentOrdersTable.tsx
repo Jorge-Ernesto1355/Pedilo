@@ -17,6 +17,8 @@ const statusCopy: Record<Order['status'], { label: string; color: string }> = {
     out_for_delivery: { label: 'En camino', color: 'bg-[#1497A1]' },
     delivered: { label: 'Entregada', color: 'bg-[#23794A]' },
     cancelled: { label: 'Cancelada', color: 'bg-[#C94B4B]' },
+    pending_approval: { label: 'Por aceptar', color: 'bg-[#B4540A]' },
+    rejected: { label: 'Rechazada', color: 'bg-[#8996A9]' },
 }
 
 export function RecentOrdersTable({ data }: { data: OrdersData }) {
