@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react'
 import Image from 'next/image'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+    Armchair,
     BarChart3,
     ChevronDown,
     LayoutDashboard,
@@ -26,6 +27,10 @@ import posthog from 'posthog-js'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
 import { getOrderSoundPreferenceKey } from './features/orders/services/orderEvents'
 import { DashboardNavSkeleton } from '@/components/AppLoadingSkeleton'
+import {
+    tableAlertsCount,
+    useTableAlerts,
+} from './features/tables/TableAlertsDock'
 
 // Prefetch por intención: sin precargar al entrar en el viewport; al pasar el
 // cursor, enfocar o tocar, la ruta vuelve al prefetch por defecto (hasta su loading.tsx).
@@ -56,6 +61,7 @@ const links = [
     { href: '/dashboard', label: 'Resumen', icon: LayoutDashboard },
     { href: '/dashboard/sales', label: 'Ventas', icon: BarChart3 },
     { href: '/dashboard/orders', label: 'Pedidos', icon: ShoppingBag },
+    { href: '/dashboard/tables', label: 'Mesas', icon: Armchair },
     { href: '/dashboard/customers', label: 'Clientes', icon: Users },
     { href: '/dashboard/products', label: 'Productos', icon: Package },
     { href: '/dashboard/discounts', label: 'Descuentos', icon: Percent },
@@ -80,6 +86,8 @@ export function DashboardNav() {
     const businessId = useAuthStore((state) => state.user?.businessId)
     const authUser = useAuthStore((state) => state.user)
     const unseenCount = useOrderEventsStore((state) => state.unseenOrderIds.length)
+    // Mesas que llaman, pedidos por QR por aceptar y solicitudes de cambio.
+    const tableAlerts = tableAlertsCount(useTableAlerts().data)
     const soundEnabled = useOrderEventsStore((state) => state.soundEnabled)
     const setSoundEnabled = useOrderEventsStore((state) => state.setSoundEnabled)
     const connectionStatus = useOrderEventsStore((state) => state.connectionStatus)
@@ -176,7 +184,7 @@ export function DashboardNav() {
     return (
         <>
             <header className="relative z-50 overflow-visible border-b border-[#DCE5F3] bg-white/90 backdrop-blur">
-                <div className="mx-auto flex h-[85px] max-w-[1440px] items-center justify-between px-4 sm:px-8 lg:px-10">
+                <div className="mx-auto flex h-[85px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-10">
                     <Link
                         href="/dashboard"
                         prefetch={false}
@@ -207,15 +215,26 @@ export function DashboardNav() {
                                 <IntentLink
                                     key={link.href}
                                     href={link.href}
-                                    aria-label={isOrders && unseenCount > 0 ? `Pedidos, ${unseenCount} nuevas órdenes` : undefined}
-                                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${active ? 'bg-[#EAF0FF] text-[#1E40AF]' : 'text-[#65738A] hover:bg-[#F5F8FC] hover:text-[#1E40AF]'}`}
+                                    // Por debajo de 1360 px solo caben los íconos: el nombre va en aria-label y title.
+                                    aria-label={isOrders && unseenCount > 0 ? `Pedidos, ${unseenCount} nuevas órdenes` : link.label}
+                                    title={link.label}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${active ? 'bg-[#EAF0FF] text-[#1E40AF]' : 'text-[#65738A] hover:bg-[#F5F8FC] hover:text-[#1E40AF]'}`}
                                 >
-                                    <Icon className="size-4" />
-                                    {link.label}
+                                    <Icon className="size-4 shrink-0" />
+                                    <span className="hidden min-[1360px]:inline">{link.label}</span>
                                     {isOrders && unseenCount > 0 && (
                                         <span className="rounded-full bg-[#C94040] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white" aria-label={`${unseenCount} nuevas órdenes`}>
                                             {unseenCount > 99 ? '99+' : unseenCount}
                                             <span className="sr-only"> nuevas órdenes</span>
+                                        </span>
+                                    )}
+                                    {link.href === '/dashboard/tables' && tableAlerts > 0 && (
+                                        <span
+                                            data-testid="nav-table-alerts"
+                                            className="rounded-full bg-[#C94040] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+                                        >
+                                            {tableAlerts > 99 ? '99+' : tableAlerts}
+                                            <span className="sr-only"> avisos de mesas</span>
                                         </span>
                                     )}
                                 </IntentLink>
@@ -248,7 +267,7 @@ export function DashboardNav() {
                         <Link
                             href="/create-menu"
                             prefetch={false}
-                            className="hidden items-center gap-1.5 rounded-lg border border-[#C9D7EA] px-3 py-2 text-xs font-semibold text-[#243556] transition hover:border-[#9EB3D8] hover:bg-[#F5F8FC] hover:text-[#1E40AF] sm:inline-flex"
+                            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#C9D7EA] px-3 py-2 text-xs font-semibold text-[#243556] transition hover:border-[#9EB3D8] hover:bg-[#F5F8FC] hover:text-[#1E40AF] sm:inline-flex"
                         >
                             <Menu className="size-3.5" />
                             Editar menú
@@ -353,7 +372,10 @@ export function DashboardNav() {
                 className="fixed !bottom-0 left-0 right-0 z-[100] border-t border-[#DCE5F3] bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_rgb(18_35_74_/_0.08)] backdrop-blur md:hidden"
                 aria-label="Navegación móvil"
             >
-                <div className="mx-auto grid h-[64px] max-w-md grid-cols-5 items-stretch">
+                <div
+                    className="mx-auto grid h-[64px] max-w-md items-stretch"
+                    style={{ gridTemplateColumns: `repeat(${links.length}, minmax(0, 1fr))` }}
+                >
                     {links.map((link) => {
                         const Icon = link.icon
                         const active =
@@ -380,6 +402,15 @@ export function DashboardNav() {
                                     {isOrders && unseenCount > 0 && (
                                         <span className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#C94040] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white" aria-label={`${unseenCount} nuevas órdenes`}>
                                             {unseenCount > 99 ? '99+' : unseenCount}
+                                        </span>
+                                    )}
+                                    {link.href === '/dashboard/tables' && tableAlerts > 0 && (
+                                        <span
+                                            data-testid="nav-table-alerts-mobile"
+                                            className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#C94040] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white"
+                                            aria-label={`${tableAlerts} avisos de mesas`}
+                                        >
+                                            {tableAlerts > 99 ? '99+' : tableAlerts}
                                         </span>
                                     )}
                                 </span>
