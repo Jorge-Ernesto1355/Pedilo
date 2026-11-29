@@ -32,7 +32,10 @@ function installOrderApi({ empty = true, failMain = false } = {}) {
         const url = new URL(request.url)
         const hasStatus = url.searchParams.has('status')
         const hasSearch = Boolean(url.searchParams.get('search'))
-        if (!hasStatus && !hasSearch) {
+        // La petición principal es la lista (limit=10); el conteo de "Todos" (limit=1) tampoco
+        // lleva estado pero no es la lista.
+        const isMainList = url.searchParams.get('limit') !== '1'
+        if (!hasStatus && !hasSearch && isMainList) {
             mainCalls += 1
             request.alias = mainCalls === 1 ? 'mainOrders' : mainCalls === 3 ? 'retryOrders' : undefined
             // QueryProvider configura `retry: 1`. Se falla la petición inicial y su único
