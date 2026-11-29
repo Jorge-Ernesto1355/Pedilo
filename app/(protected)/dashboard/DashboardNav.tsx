@@ -316,7 +316,8 @@ export function DashboardNav() {
                                 >
                                     {businessLogoUrl ? null : getInitials(displayedBusinessName)}
                                 </span>
-                                <span className="block max-w-[130px] truncate sm:max-w-none">
+                                {/* Entre md y lg la barra ya lleva 8 enlaces: solo caben avatar y flecha. */}
+                                <span className="block max-w-[130px] truncate sm:max-w-none md:max-lg:hidden">
                                     {displayedBusinessName}
                                 </span>
                                 <ChevronDown
