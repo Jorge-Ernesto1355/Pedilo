@@ -73,11 +73,7 @@
         "@types/react-dom": "^19",
         "@vitejs/plugin-react": "^4.3.4",
         "@vitest/coverage-v8": "^2.1.9",
-
         "cypress": "^16.4.0",
-
-     
-
         "eslint": "^9",
         "eslint-config-next": "16.3.4",
         "jsdom": "^25.0.1",

@@ -10,12 +10,16 @@ export function ProductCard({
     product,
     onSelect,
     onAdd,
+    readOnly = false,
 }: {
     product: PublicProduct
     onSelect: () => void
     onAdd: () => void
+    /** Solo consulta (p. ej. restaurante cerrado): sin abrir opciones ni agregar. */
+    readOnly?: boolean
 }) {
     const hasOptions = hasAvailableOptions(product)
+    const TitleWrapper = readOnly ? 'div' : 'button'
     const [feedbackKey, setFeedbackKey] = useState(0)
 
     function handleAdd() {
@@ -48,9 +52,8 @@ export function ProductCard({
             </div>
             <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-4">
-                    <button
-                        type="button"
-                        onClick={onSelect}
+                    <TitleWrapper
+                        {...(readOnly ? {} : { type: 'button' as const, onClick: onSelect })}
                         className="min-w-0 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
                     >
                         <h3 className="font-display text-base tracking-[-.025em] text-[#12234A]">
@@ -83,7 +86,7 @@ export function ProductCard({
                                 {product.description}
                             </p>
                         )}
-                    </button>
+                    </TitleWrapper>
                     <div className="shrink-0 text-right">
                         <p
                             className={`text-lg font-bold ${product.discount ? 'text-[#16803D]' : 'text-[#1E40AF]'}`}
@@ -112,24 +115,26 @@ export function ProductCard({
                         )}
                     </div>
                 </div>
-                <button
-                    type="button"
-                    onClick={hasOptions ? onSelect : handleAdd}
-                    aria-label={`${hasOptions ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
-                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#EEF3FF] px-3 py-2 text-xs font-bold text-[#2451C5] transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#E2EBFF] active:scale-[.98] sm:min-h-8 sm:px-2.5 sm:py-1.5"
-                >
-                    {hasOptions ? (
-                        <SlidersHorizontal className="size-3.5" />
-                    ) : (
-                        <span
-                            key={feedbackKey}
-                            className={feedbackKey > 0 ? 'pedilo-cart-add-feedback' : undefined}
-                        >
-                            <Plus className="size-3.5" />
-                        </span>
-                    )}
-                    {hasOptions ? 'Seleccionar opciones' : 'Agregar al carrito'}
-                </button>
+                {!readOnly && (
+                    <button
+                        type="button"
+                        onClick={hasOptions ? onSelect : handleAdd}
+                        aria-label={`${hasOptions ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
+                        className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#EEF3FF] px-3 py-2 text-xs font-bold text-[#2451C5] transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#E2EBFF] active:scale-[.98] sm:min-h-8 sm:px-2.5 sm:py-1.5"
+                    >
+                        {hasOptions ? (
+                            <SlidersHorizontal className="size-3.5" />
+                        ) : (
+                            <span
+                                key={feedbackKey}
+                                className={feedbackKey > 0 ? 'pedilo-cart-add-feedback' : undefined}
+                            >
+                                <Plus className="size-3.5" />
+                            </span>
+                        )}
+                        {hasOptions ? 'Seleccionar opciones' : 'Agregar al carrito'}
+                    </button>
+                )}
             </div>
         </article>
     )

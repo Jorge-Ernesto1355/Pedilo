@@ -4,19 +4,17 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
     ArrowRight,
+    Armchair,
     BadgePercent,
-    BellRing,
     Bike,
     CalendarDays,
     ChefHat,
     ChevronDown,
     ClipboardList,
-    CircleCheck,
     CircleX,
     Clock3,
     LoaderCircle,
     MapPin,
-    PackageCheck,
     Phone,
     RefreshCw,
     Search,
@@ -27,7 +25,6 @@ import {
     X,
     CreditCard,
 } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { ApiError } from '@/app/auth/lib/client/api-error'
 import {
     ORDER_PERIODS,
@@ -48,6 +45,9 @@ import { EmptyState } from '../../components/EmptyState'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
 import { groupOrderOptions } from '../../features/orders/orderDisplay'
 import { CustomerDiscountPanel } from '../../features/orders/CustomerDiscountPanel'
+import { TableOrderDecision } from '../../features/orders/tables/TableOrderDecision'
+import { TableAccountCard } from '../../features/orders/tables/TableAccountCard'
+import { nextStatus, statusMeta } from '../../features/orders/orderStatusMeta'
 import {
     formatBusinessDate,
     formatBusinessTime,
@@ -79,17 +79,6 @@ import {
     deliveryMapsUrl,
 } from '../../features/orders/delivery/deliveryDispatch'
 
-type StatusMeta = {
-    label: string
-    description: string
-    actionLabel?: string
-    icon: LucideIcon
-    badge: string
-    dot: string
-    panel: string
-    button: string
-}
-
 import type { LoyaltyProgram } from '@/app/components/loyalty/loyaltyOwnerApi'
 import { useLoyaltyProgram } from '../../features/customers/loyalty/useCustomerLoyalty'
 import {
@@ -107,76 +96,11 @@ type OrderLoyaltyProps = {
     stamp: ReturnType<typeof useStampOrder>
 }
 
-const statusMeta: Record<OrderStatus, StatusMeta> = {
-    PENDING: {
-        label: 'Pendiente',
-        description: 'Orden recibida',
-        actionLabel: 'Preparar',
-        icon: BellRing,
-        badge: 'border-[#F3C56B] bg-[#FFF7D6] text-[#9A6700]',
-        dot: 'bg-[#F5A000]',
-        panel: 'border-[#F3C56B] bg-[#FFFCF0]',
-        button: 'bg-[#F5A000] text-white hover:bg-[#D98900]',
-    },
-    PREPARING: {
-        label: 'En preparación',
-        description: 'El restaurante está preparando la orden',
-        actionLabel: 'Marcar listo',
-        icon: ChefHat,
-        badge: 'border-[#B9CDFD] bg-[#EEF3FF] text-[#2451C5]',
-        dot: 'bg-[#315FE8]',
-        panel: 'border-[#C8D8FF] bg-[#F7F9FF]',
-        button: 'bg-[#23814C] text-white hover:bg-[#1D6B3F]',
-    },
-    READY: {
-        label: 'Lista',
-        description: 'La orden está lista para entregar',
-        icon: CircleCheck,
-        badge: 'border-[#B8E2C8] bg-[#EEF8F2] text-[#23794A]',
-        dot: 'bg-[#39A86B]',
-        panel: 'border-[#B8E2C8] bg-[#F7FCF8]',
-        button: 'bg-[#A8E7BF] text-[#17643A] hover:bg-[#8DD9A9]',
-    },
-    OUT_FOR_DELIVERY: {
-        label: 'En camino',
-        description: 'El repartidor lleva el pedido al cliente',
-        icon: Bike,
-        badge: 'border-[#A7DCE0] bg-[#EAF7F8] text-[#0E6E76]',
-        dot: 'bg-[#1497A1]',
-        panel: 'border-[#A7DCE0] bg-[#F4FBFB]',
-        button: 'bg-[#1497A1] text-white hover:bg-[#0E7C86]',
-    },
-    DELIVERED: {
-        label: 'Entregado',
-        description: 'El repartidor entregó el pedido',
-        icon: PackageCheck,
-        badge: 'border-[#B8E2C8] bg-[#F1F8F3] text-[#1D5E3A]',
-        dot: 'bg-[#23794A]',
-        panel: 'border-[#B8E2C8] bg-[#F7FCF8]',
-        button: 'bg-[#23794A] text-white hover:bg-[#1D6B3F]',
-    },
-    CANCELLED: {
-        label: 'Cancelado',
-        description: 'La orden fue cancelada',
-        icon: CircleX,
-        badge: 'border-[#F3C2BD] bg-[#FFF3F1] text-[#B42318]',
-        dot: 'bg-[#C94B4B]',
-        panel: 'border-[#CBD5E1] bg-[#F2F5F8]',
-        button: 'bg-[#94A3B8] text-white hover:bg-[#7C8BA0]',
-    },
-}
-
 const periodLabels: Record<OrderPeriod, string> = {
     today: 'Hoy',
     '7d': 'Últimos 7 días',
     '30d': 'Últimos 30 días',
     lastMonth: 'Último mes',
-}
-
-function nextStatus(status: OrderStatus): OrderStatus | null {
-    if (status === 'PENDING') return 'PREPARING'
-    if (status === 'PREPARING') return 'READY'
-    return null
 }
 
 function itemPriceSummary(item: Order['items'][number]) {
@@ -266,8 +190,14 @@ export default function OrdersPage() {
         status,
         search: debouncedSearch || undefined,
         period,
+        // Una sola tarjeta por cuenta de mesa, con todas sus rondas.
+        groupTables: true,
     })
-    const statusCounts = useOrderStatusCounts({ period, search: debouncedSearch || undefined })
+    const statusCounts = useOrderStatusCounts({
+        period,
+        search: debouncedSearch || undefined,
+        groupTables: true,
+    })
     const detail = useOrder(selectedId)
     const mutation = useOrderStatusMutation()
     const business = useCurrentBusiness()
@@ -354,11 +284,18 @@ export default function OrdersPage() {
         const entry = statusCounts[ORDER_STATUSES.indexOf(value)]
         return entry?.isLoading ? null : (entry?.data?.total ?? 0)
     }
-    // Los filtros de domicilio solo aparecen cuando hay pedidos en esos estados (o están activos).
+    // Los filtros de domicilio y de mesa (por aceptar / rechazados) solo aparecen cuando hay
+    // pedidos en esos estados (o están activos).
     const showDeliveryFilter = (value: OrderStatus) =>
         status === value || (countFor(value) ?? 0) > 0
     const countsLoading = statusCounts.some((item) => item.isLoading)
-    const allStatusesCount = statusCounts.reduce((sum, item) => sum + (item.data?.total ?? 0), 0)
+    // El último conteo es el de "Todos": con cuentas de mesa no se puede sumar por estado
+    // (una cuenta con rondas en varios estados contaría varias veces).
+    const allStatusesCount = statusCounts[ORDER_STATUSES.length]?.data?.total ?? 0
+    const ordersById = new Map((query.data?.orders ?? []).map((order) => [order.id, order]))
+    const entries =
+        query.data?.entries ??
+        (query.data?.orders ?? []).map((order) => ({ type: 'order' as const, orderId: order.id }))
     const updateStatusFilter = (nextStatus?: OrderStatus) => {
         setPage(1)
         setStatus(nextStatus)
@@ -414,6 +351,15 @@ export default function OrdersPage() {
                             active={!status}
                             onClick={() => updateStatusFilter()}
                         />
+                        {showDeliveryFilter('PENDING_APPROVAL') && (
+                            <StatusPill
+                                label="Por aceptar"
+                                count={countFor('PENDING_APPROVAL')}
+                                dot="bg-[#E07A12]"
+                                active={status === 'PENDING_APPROVAL'}
+                                onClick={() => updateStatusFilter('PENDING_APPROVAL')}
+                            />
+                        )}
                         <StatusPill
                             label="Pendientes"
                             count={countFor('PENDING')}
@@ -460,6 +406,15 @@ export default function OrdersPage() {
                             active={status === 'CANCELLED'}
                             onClick={() => updateStatusFilter('CANCELLED')}
                         />
+                        {showDeliveryFilter('REJECTED') && (
+                            <StatusPill
+                                label="Rechazados"
+                                count={countFor('REJECTED')}
+                                dot="bg-[#8996A9]"
+                                active={status === 'REJECTED'}
+                                onClick={() => updateStatusFilter('REJECTED')}
+                            />
+                        )}
                     </div>
                 </header>
                 <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -580,25 +535,57 @@ export default function OrdersPage() {
                     />
                 ) : (
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                        {query.data?.orders.map((order) => (
-                            <OrderCard
-                                key={order.id}
-                                order={order}
-                                currency={currency}
-                                timezone={timezone}
-                                isUpdating={mutation.pendingOrderIds.has(order.id)}
-                                hasMutationError={mutationErrorOrderId === order.id}
-                                errorMessage={
-                                    mutation.error ? statusErrorMessage(mutation.error) : undefined
-                                }
-                                isNew={recentOrderIds.includes(order.id)}
-                                onOpen={() => setSelectedId(order.id)}
-                                onStatusChange={changeStatus}
-                                paymentCard={paymentCardQuery.data?.paymentCard ?? null}
-                                businessName={business.data?.name ?? 'Restaurante'}
-                                loyalty={orderLoyalty}
-                            />
-                        ))}
+                        {entries.map((entry) => {
+                            if (entry.type === 'table') {
+                                const rounds = entry.orderIds.flatMap((id) => {
+                                    const round = ordersById.get(id)
+                                    return round ? [round] : []
+                                })
+                                if (!rounds.length) return null
+                                return (
+                                    <TableAccountCard
+                                        key={`table-${entry.session.id}`}
+                                        session={entry.session}
+                                        rounds={rounds}
+                                        currency={currency}
+                                        timezone={timezone}
+                                        pendingOrderIds={mutation.pendingOrderIds}
+                                        errorOrderId={mutationErrorOrderId}
+                                        errorMessage={
+                                            mutation.error
+                                                ? statusErrorMessage(mutation.error)
+                                                : undefined
+                                        }
+                                        recentOrderIds={recentOrderIds}
+                                        onOpenOrder={setSelectedId}
+                                        onStatusChange={changeStatus}
+                                    />
+                                )
+                            }
+                            const order = ordersById.get(entry.orderId)
+                            if (!order) return null
+                            return (
+                                <OrderCard
+                                    key={order.id}
+                                    order={order}
+                                    currency={currency}
+                                    timezone={timezone}
+                                    isUpdating={mutation.pendingOrderIds.has(order.id)}
+                                    hasMutationError={mutationErrorOrderId === order.id}
+                                    errorMessage={
+                                        mutation.error
+                                            ? statusErrorMessage(mutation.error)
+                                            : undefined
+                                    }
+                                    isNew={recentOrderIds.includes(order.id)}
+                                    onOpen={() => setSelectedId(order.id)}
+                                    onStatusChange={changeStatus}
+                                    paymentCard={paymentCardQuery.data?.paymentCard ?? null}
+                                    businessName={business.data?.name ?? 'Restaurante'}
+                                    loyalty={orderLoyalty}
+                                />
+                            )
+                        })}
                     </div>
                 )}
                 {query.data && totalPages > 1 && (
@@ -771,6 +758,8 @@ function OrderCard({
         OUT_FOR_DELIVERY: 'bg-[#E3F4F5]',
         DELIVERED: 'bg-[#E9F5EE]',
         CANCELLED: 'bg-[#E7EDF3]',
+        PENDING_APPROVAL: 'bg-[#FFEBD6]',
+        REJECTED: 'bg-[#E7EDF3]',
     }[order.status]
     const [confirmingCancel, setConfirmingCancel] = useState(false)
     const requestCancel = () => {
@@ -825,10 +814,25 @@ function OrderCard({
                     disabled={isCreating || isUncertain}
                     className="mb-4 block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-[#1D5BFF] focus-visible:ring-offset-2"
                 >
-                    <span className="flex items-center gap-2 text-sm font-bold text-[#243556]">
-                        <UserRound className="size-4 text-[#71819A]" />
-                        {displayCustomerName(order.customerName)}
-                    </span>
+                    {order.table ? (
+                        <span
+                            data-cy="order-table"
+                            className="flex items-center gap-2 text-sm font-bold text-[#243556]"
+                        >
+                            <Armchair className="size-4 text-[#71819A]" />
+                            Mesa {order.table.number}
+                            {order.customerName && (
+                                <span className="truncate font-semibold text-[#65738A]">
+                                    · {displayCustomerName(order.customerName)}
+                                </span>
+                            )}
+                        </span>
+                    ) : (
+                        <span className="flex items-center gap-2 text-sm font-bold text-[#243556]">
+                            <UserRound className="size-4 text-[#71819A]" />
+                            {displayCustomerName(order.customerName)}
+                        </span>
+                    )}
                     <span
                         data-cy="order-fulfillment"
                         className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[#F1F5F8] px-2 py-1 text-xs font-semibold text-[#53647D]"
@@ -921,6 +925,23 @@ function OrderCard({
                     timezone={timezone}
                 />
             )}
+            {order.status === 'PENDING_APPROVAL' && (
+                <p
+                    data-cy="order-awaiting-approval"
+                    className="border-t border-[#F6D3AE] bg-[#FFF8F0] px-4 py-2.5 text-xs font-semibold text-[#9A4A05]"
+                >
+                    Pedido desde el QR de la mesa. No llega a cocina hasta que lo aceptes.
+                </p>
+            )}
+            {order.status === 'REJECTED' && (
+                <p
+                    data-cy="order-rejected-reason"
+                    className="border-t border-[#E3E9F1] bg-[#F7F9FC] px-4 py-2.5 text-xs text-[#53647D]"
+                >
+                    <span className="font-bold">Rechazado.</span>{' '}
+                    {order.rejectedReason ? `Motivo: ${order.rejectedReason}` : 'Sin motivo.'}
+                </p>
+            )}
             <div className="mt-auto flex flex-wrap items-center justify-between gap-3 bg-[#F1F5F8] px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
                     <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#53647D]">
@@ -984,6 +1005,8 @@ function OrderCard({
                         <span className="text-xs font-semibold text-[#9A6500]" role="status">
                             Verifica la lista para confirmar
                         </span>
+                    ) : order.status === 'PENDING_APPROVAL' ? (
+                        <TableOrderDecision orderId={order.id} orderNumber={order.orderNumber} />
                     ) : next ? (
                         <button
                             type="button"
@@ -1131,6 +1154,14 @@ function OrderDetailModal({
                                     <span className="text-sm text-[#65738A]">
                                         {statusMeta[order.status].description}
                                     </span>
+                                    {order.status === 'REJECTED' && order.rejectedReason && (
+                                        <span
+                                            data-cy="order-detail-rejected-reason"
+                                            className="w-full text-sm text-[#53647D]"
+                                        >
+                                            Motivo: {order.rejectedReason}
+                                        </span>
+                                    )}
                                 </div>
                             </div>
                             <p className="font-display text-2xl text-[#12234A]">
@@ -1148,7 +1179,14 @@ function OrderDetailModal({
                                 <div className="min-w-0">
                                     <p className="text-xs font-medium text-[#8996A9]">Modalidad</p>
                                     <p className="mt-1 break-words text-sm font-semibold leading-5 text-[#243556]">
-                                        {fulfillmentLabels[order.fulfillmentType]}
+                                        {order.table ? (
+                                            <span data-cy="order-detail-table">
+                                                Mesa {order.table.number} ·{' '}
+                                                {fulfillmentLabels[order.fulfillmentType]}
+                                            </span>
+                                        ) : (
+                                            fulfillmentLabels[order.fulfillmentType]
+                                        )}
                                     </p>
                                 </div>
                             </div>
@@ -1451,6 +1489,14 @@ function OrderDetailModal({
                                             <CreditCard className="size-4" /> Enviar tarjeta
                                         </button>
                                     ))}
+                                {order.status === 'PENDING_APPROVAL' && (
+                                    <div data-cy="order-detail-table-decision">
+                                        <TableOrderDecision
+                                            orderId={order.id}
+                                            orderNumber={order.orderNumber}
+                                        />
+                                    </div>
+                                )}
                                 {nextStatus(order.status) && (
                                     <button
                                         type="button"

@@ -46,6 +46,16 @@ function keyParams(key: QueryKey) {
     return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 }
 
+/**
+ * La comanda agrupada muestra TODAS las rondas de una cuenta de mesa sin importar la pestaña:
+ * un cambio de estado se actualiza en su lugar (no sale ni entra de la lista) y los conteos
+ * por tarjeta se corrigen al volver a consultar (el servidor es quien sabe cuántas cuentas
+ * tienen alguna ronda en cada estado).
+ */
+function isGroupedQuery(params: Record<string, unknown>) {
+    return params.groupTables === true
+}
+
 function matchesSearch(order: Order, search: unknown) {
     if (typeof search !== 'string' || !search.trim()) return true
     const normalized = search.trim().toLocaleLowerCase('es-MX')
@@ -90,6 +100,22 @@ export function reconcileOrderStatusInCache(
         if (!value) continue
         const params = keyParams(key)
         const isCount = params.limit === 1
+        if (isGroupedQuery(params)) {
+            // Las pestañas y sus conteos agrupan por cuenta: si el estado cambió (otro
+            // dispositivo, la cocina…) el servidor dice qué cuentas siguen en cada una.
+            // En la actualización optimista no se consulta: el éxito ya invalida todo.
+            if (params.status && !optimistic && original && original.status !== update.status)
+                void client.invalidateQueries({ queryKey: key, exact: true })
+            if (isCount) continue
+            if (nextOrder && value.orders.some((order) => order.id === update.id))
+                client.setQueryData<OrdersResponse>(key, {
+                    ...value,
+                    orders: value.orders.map((order) =>
+                        order.id === update.id ? applyUpdate(order, update, optimistic) : order,
+                    ),
+                })
+            continue
+        }
         if (isCount) {
             const filteredStatus = params.status as OrderStatus | undefined
             if (!filteredStatus || !original || original.status === update.status) continue
@@ -176,6 +202,16 @@ export function rollbackOrderStatusInCache(
     for (const [key, value] of listEntries) {
         if (!value) continue
         const params = keyParams(key)
+        if (isGroupedQuery(params)) {
+            if (params.limit !== 1 && value.orders.some((order) => order.id === orderId))
+                client.setQueryData<OrdersResponse>(key, {
+                    ...value,
+                    orders: value.orders.map((order) =>
+                        order.id === orderId ? previousOrder : order,
+                    ),
+                })
+            continue
+        }
         if (params.limit === 1) {
             const status = params.status as OrderStatus | undefined
             if (status === attemptedStatus)

@@ -13,6 +13,8 @@ const recentStatus: Record<OrderStatus, OrdersData['recent'][number]['status']> 
     OUT_FOR_DELIVERY: 'out_for_delivery',
     DELIVERED: 'delivered',
     CANCELLED: 'cancelled',
+    PENDING_APPROVAL: 'pending_approval',
+    REJECTED: 'rejected',
 }
 
 function toOrdersData(orders: Array<{ id: string; orderNumber: number; customerName: string | null; total: number; status: OrderStatus }>): OrdersData {

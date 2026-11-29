@@ -40,6 +40,15 @@ const nextConfig: NextConfig = {
                     { key: 'Referrer-Policy', value: 'no-referrer' },
                 ],
             },
+            {
+                // Página de la mesa (QR impreso): mismo trato que la tarjeta de lealtad.
+                source: '/mesa/:token',
+                headers: [
+                    { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+                    { key: 'Cache-Control', value: 'no-store' },
+                    { key: 'Referrer-Policy', value: 'no-referrer' },
+                ],
+            },
         ]
     },
 }

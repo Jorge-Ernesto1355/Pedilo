@@ -9,6 +9,7 @@ import { RedirectedUrls } from '@/src/lib/RedirectUrls'
 import React from 'react'
 import { OrderEventsRuntime } from './dashboard/features/orders/OrderEventsRuntime'
 import { GlobalNewOrderButton } from './GlobalNewOrderButton'
+import { TableAlertsDock } from './dashboard/features/tables/TableAlertsDock'
 import { StockAlertsRuntime } from './dashboard/inventory/StockAlertsRuntime'
 
 function toInitialBusiness(
@@ -40,6 +41,7 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
                 <OrderEventsRuntime />
                 <StockAlertsRuntime />
                 <GlobalNewOrderButton />
+                <TableAlertsDock />
                 <div className="dashboard-shell min-h-screen">
                     <DashboardNav />
                     <div id="main-content" tabIndex={-1}>

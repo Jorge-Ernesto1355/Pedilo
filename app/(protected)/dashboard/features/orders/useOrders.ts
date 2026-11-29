@@ -34,22 +34,36 @@ export function useOrders(params: {
     search?: string
     period?: OrderPeriod
     summary?: boolean
-}) {
+    /** Pedidos de una cuenta de mesa (detalle de la mesa). */
+    tableSessionId?: string
+    /** Comanda: una tarjeta por cuenta de mesa con todas sus rondas. */
+    groupTables?: boolean
+}, options: { enabled?: boolean; refetchInterval?: number } = {}) {
     const businessId = useAuthStore((state) => state.user?.businessId)
     return useQuery({
         queryKey: ['orders', businessId, params],
         queryFn: () => getOrders(businessId as string, params),
-        enabled: Boolean(businessId),
+        enabled: Boolean(businessId) && options.enabled !== false,
         placeholderData: keepPreviousData,
         staleTime: 30 * 1000,
+        refetchInterval: options.refetchInterval,
     })
 }
 
-export function useOrderStatusCounts(params: { search?: string; period?: OrderPeriod }) {
+/**
+ * Conteos de las pestañas de la comanda. Mismo orden que ORDER_STATUSES (el índice de cada
+ * conteo es el de su estado) y, al final, el conteo sin filtro de estado ("Todos").
+ * Con `groupTables` cuentan tarjetas: una cuenta de mesa con rondas en varios estados
+ * aparece en cada una de sus pestañas, pero en "Todos" cuenta una sola vez.
+ */
+export function useOrderStatusCounts(params: {
+    search?: string
+    period?: OrderPeriod
+    groupTables?: boolean
+}) {
     const businessId = useAuthStore((state) => state.user?.businessId)
     return useQueries({
-        // Mismo orden que ORDER_STATUSES: el índice de cada conteo es el de su estado.
-        queries: ORDER_STATUSES.map((status) => ({
+        queries: [...ORDER_STATUSES, undefined].map((status) => ({
             queryKey: ['orders', businessId, { ...params, status, page: 1, limit: 1 }],
             queryFn: () =>
                 getOrders(businessId as string, {

@@ -1,3 +1,4 @@
+import type { OrderStatus } from '@/src/lib/api/order-types'
 import { sileo, type SileoOptions } from 'sileo'
 import { getUserFriendlyError } from '@/src/lib/errors/user-friendly-error'
 
@@ -49,7 +50,7 @@ export const notify = {
 }
 
 export function orderStatusNotification(
-    status: 'PENDING' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED',
+    status: OrderStatus,
     orderNumber: number,
 ) {
     const messages = {
@@ -62,6 +63,11 @@ export function orderStatusNotification(
         OUT_FOR_DELIVERY: ['Orden en camino', `La orden #${orderNumber} va en camino al cliente.`],
         DELIVERED: ['Orden entregada', `La orden #${orderNumber} fue entregada al cliente.`],
         CANCELLED: ['Orden cancelada', `La orden #${orderNumber} fue cancelada.`],
+        PENDING_APPROVAL: [
+            'Pedido por aceptar',
+            `El pedido #${orderNumber} espera que lo aceptes.`,
+        ],
+        REJECTED: ['Pedido rechazado', `El pedido #${orderNumber} fue rechazado.`],
     } as const
     const [title, description] = messages[status]
     return { title, description }

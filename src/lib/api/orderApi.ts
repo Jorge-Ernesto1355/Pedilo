@@ -63,6 +63,10 @@ export function getOrders(
         search?: string
         period?: OrderPeriod
         summary?: boolean
+        /** Pedidos de una cuenta de mesa. */
+        tableSessionId?: string
+        /** Comanda: una tarjeta por cuenta de mesa con todas sus rondas. */
+        groupTables?: boolean
     },
 ) {
     return request(() =>
@@ -95,6 +99,20 @@ export function updateOrderStatus(orderId: string, status: OrderStatus) {
         apiClient.patch<{ order: OrderStatusUpdate }>(
             `/businesses/orders/${orderId}/status`,
             { status },
+            credentials,
+        ),
+    ).then((body) => body.order)
+}
+
+/**
+ * Quitar un pedido de la cuenta de una mesa: lo cancela (no se borra; queda quién y cuándo).
+ * Con la cuenta abierta sirve incluso si ya está "Listo". El motivo lo ve el comensal.
+ */
+export function cancelTableOrder(orderId: string, reason: string | null) {
+    return request(() =>
+        apiClient.patch<{ order: OrderStatusUpdate }>(
+            `/businesses/orders/${encodeURIComponent(orderId)}/status`,
+            { status: 'CANCELLED', reason },
             credentials,
         ),
     ).then((body) => body.order)
@@ -196,4 +214,26 @@ export function getCustomerOrders(customerId: string, params: { page: number; li
             credentials,
         ),
     )
+}
+
+/** Pedido por QR de mesa: "Aceptar" lo manda a la comanda. */
+export function approveTableOrder(orderId: string) {
+    return request(() =>
+        apiClient.post<{ order: OrderStatusUpdate }>(
+            `/businesses/orders/${encodeURIComponent(orderId)}/approve`,
+            undefined,
+            credentials,
+        ),
+    ).then((body) => body.order)
+}
+
+/** Pedido por QR de mesa: "Rechazar" con motivo opcional que verá el comensal. */
+export function rejectTableOrder(orderId: string, reason: string | null) {
+    return request(() =>
+        apiClient.post<{ order: OrderStatusUpdate }>(
+            `/businesses/orders/${encodeURIComponent(orderId)}/reject`,
+            { reason },
+            credentials,
+        ),
+    ).then((body) => body.order)
 }
