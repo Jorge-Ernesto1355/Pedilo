@@ -200,6 +200,7 @@ export async function readOrderEventStream({
     onStatus,
     onDelivery,
     onTables,
+    onStockAlert,
 }: {
     signal: AbortSignal
     onOpen: () => void
@@ -207,6 +208,7 @@ export async function readOrderEventStream({
     onStatus?: (data: string) => void
     onDelivery?: (data: string) => void
     onTables?: (data: string) => void
+    onStockAlert?: (data: string) => void
 }) {
     const response = await fetch(getOrderEventsUrl(), {
         method: 'GET',
@@ -246,6 +248,7 @@ export async function readOrderEventStream({
                 else if (parsed?.eventName === 'order_status_updated') onStatus?.(parsed.data)
                 else if (parsed?.eventName === 'delivery_updated') onDelivery?.(parsed.data)
                 else if (parsed?.eventName === 'tables_updated') onTables?.(parsed.data)
+                else if (parsed?.eventName === 'stock_alert') onStockAlert?.(parsed.data)
                 separator = /\r?\n\r?\n/.exec(buffer)
             }
         }

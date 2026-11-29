@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
     Armchair,
     BarChart3,
+    Boxes,
     ChevronDown,
     LayoutDashboard,
     Menu,
@@ -25,6 +26,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useCurrentBusiness } from '@/app/(protected)/create-menu/features/business-profile/useCurrentBusiness'
 import posthog from 'posthog-js'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
+import { useOpenStockAlerts } from './inventory/useInventory'
 import { getOrderSoundPreferenceKey } from './features/orders/services/orderEvents'
 import { DashboardNavSkeleton } from '@/components/AppLoadingSkeleton'
 import {
@@ -64,6 +66,7 @@ const links = [
     { href: '/dashboard/tables', label: 'Mesas', icon: Armchair },
     { href: '/dashboard/customers', label: 'Clientes', icon: Users },
     { href: '/dashboard/products', label: 'Productos', icon: Package },
+    { href: '/dashboard/inventory', label: 'Inventario', icon: Boxes },
     { href: '/dashboard/discounts', label: 'Descuentos', icon: Percent },
 ]
 
@@ -91,6 +94,7 @@ export function DashboardNav() {
     const soundEnabled = useOrderEventsStore((state) => state.soundEnabled)
     const setSoundEnabled = useOrderEventsStore((state) => state.setSoundEnabled)
     const connectionStatus = useOrderEventsStore((state) => state.connectionStatus)
+    const stockAlertCount = useOpenStockAlerts().data?.length ?? 0
     const businessQuery = useCurrentBusiness()
     const [accountMenuOpen, setAccountMenuOpen] = useState(false)
     const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -211,13 +215,20 @@ export function DashboardNav() {
                                     ? pathname === link.href
                                     : pathname.startsWith(link.href)
                             const isOrders = link.href === '/dashboard/orders'
+                            const isInventory = link.href === '/dashboard/inventory'
                             return (
                                 <IntentLink
                                     key={link.href}
                                     href={link.href}
-                                    // Por debajo de 1360 px solo caben los íconos: el nombre va en aria-label y title.
-                                    aria-label={isOrders && unseenCount > 0 ? `Pedidos, ${unseenCount} nuevas órdenes` : link.label}
-                                    title={link.label}
+                                        // Por debajo de 1360 px solo caben los íconos: el nombre va en aria-label y title.
+                                        aria-label={
+                                            isOrders && unseenCount > 0
+                                                ? `Pedidos, ${unseenCount} nuevas órdenes`
+                                                : isInventory && stockAlertCount > 0
+                                                  ? `Inventario, ${stockAlertCount} alertas`
+                                                  : link.label
+                                        }
+                                        title={link.label}
                                     className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${active ? 'bg-[#EAF0FF] text-[#1E40AF]' : 'text-[#65738A] hover:bg-[#F5F8FC] hover:text-[#1E40AF]'}`}
                                 >
                                     <Icon className="size-4 shrink-0" />
@@ -235,6 +246,15 @@ export function DashboardNav() {
                                         >
                                             {tableAlerts > 99 ? '99+' : tableAlerts}
                                             <span className="sr-only"> avisos de mesas</span>
+                                        </span>
+                                    )}
+                                    {isInventory && stockAlertCount > 0 && (
+                                        <span
+                                            data-testid="inventory-alert-badge"
+                                            className="rounded-full bg-[#C94040] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+                                        >
+                                            {stockAlertCount > 99 ? '99+' : stockAlertCount}
+                                            <span className="sr-only"> alertas de inventario</span>
                                         </span>
                                     )}
                                 </IntentLink>
@@ -383,12 +403,19 @@ export function DashboardNav() {
                                 ? pathname === link.href
                                 : pathname.startsWith(link.href)
                         const isOrders = link.href === '/dashboard/orders'
+                        const isInventory = link.href === '/dashboard/inventory'
 
                         return (
                             <IntentLink
                                 key={link.href}
                                 href={link.href}
-                                aria-label={isOrders && unseenCount > 0 ? `Pedidos, ${unseenCount} nuevas órdenes` : undefined}
+                                aria-label={
+                                        isOrders && unseenCount > 0
+                                            ? `Pedidos, ${unseenCount} nuevas órdenes`
+                                            : isInventory && stockAlertCount > 0
+                                              ? `Inventario, ${stockAlertCount} alertas`
+                                              : undefined
+                                    }
                                 aria-current={active ? 'page' : undefined}
                                 className={`flex min-w-0 flex-col items-center justify-center rounded-lg text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF] focus-visible:ring-offset-2 ${isOrders ? '-translate-y-1 gap-0.5' : 'gap-0.5'} ${active ? 'text-[#1E40AF]' : 'text-[#8996A9] hover:text-[#1E40AF]'}`}
                             >
@@ -411,6 +438,14 @@ export function DashboardNav() {
                                             aria-label={`${tableAlerts} avisos de mesas`}
                                         >
                                             {tableAlerts > 99 ? '99+' : tableAlerts}
+                                        </span>
+                                    )}
+                                    {isInventory && stockAlertCount > 0 && (
+                                        <span
+                                            className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#C94040] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white"
+                                            aria-label={`${stockAlertCount} alertas de inventario`}
+                                        >
+                                            {stockAlertCount > 99 ? '99+' : stockAlertCount}
                                         </span>
                                     )}
                                 </span>
