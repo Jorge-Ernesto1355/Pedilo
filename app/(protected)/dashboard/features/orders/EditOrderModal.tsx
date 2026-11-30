@@ -24,6 +24,7 @@ import { OrderCustomerPicker, type PickedCustomer } from './OrderCustomerPicker'
 import { formatMoney } from '../dashboard-data/formatters'
 import { ApiError } from '@/app/auth/lib/client/api-error'
 import { useOrderUpdateMutation } from './useOrders'
+import { removedIngredientsLabel } from './orderDisplay'
 import { getOptionGroups } from '@/app/(protected)/create-menu/features/option-management/optionApi'
 import { getGlobalOptionGroupsForProduct } from '@/app/(protected)/create-menu/features/option-management/globalOptionApi'
 import type { OptionGroup } from '@/app/(protected)/create-menu/features/option-management/option.types'
@@ -37,6 +38,8 @@ type DraftItem = {
     quantity: number
     optionIds?: string[]
     optionText: string
+    /** "Sin cebolla" de un renglón ya guardado: se conserva al guardar (no se envía). */
+    removedText?: string | null
     originalOptions?: Order['items'][number]['options']
     comboChoiceIds?: string[]
     baseUnitPrice: number
@@ -95,6 +98,7 @@ export function EditOrderModal({
             quantity: item.quantity,
             optionIds: undefined,
             optionText: item.options?.map((option) => option.name).join(', ') ?? '',
+            removedText: removedIngredientsLabel(item.removedIngredients),
             originalOptions: item.options,
             baseUnitPrice: Math.max(
                 0,
@@ -482,6 +486,11 @@ export function EditOrderModal({
                                                     <p className="font-semibold text-[#243556]">
                                                         {item.name}
                                                     </p>
+                                                    {item.removedText && (
+                                                        <p className="text-xs font-semibold text-[#B42318]">
+                                                            {item.removedText}
+                                                        </p>
+                                                    )}
                                                     {item.optionText && (
                                                         <p className="text-xs text-[#71819A]">
                                                             Extras actuales: {item.optionText}
