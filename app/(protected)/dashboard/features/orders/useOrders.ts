@@ -8,7 +8,13 @@ import {
 } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
 import { ApiError } from '@/app/auth/lib/client/api-error'
-import { getOrder, getOrders, updateOrder, updateOrderStatus } from '@/src/lib/api/orderApi'
+import {
+    getOrder,
+    getOrders,
+    handOverOrder,
+    updateOrder,
+    updateOrderStatus,
+} from '@/src/lib/api/orderApi'
 import {
     ORDER_STATUSES,
     type OrderPeriod,
@@ -20,13 +26,15 @@ import {
     notify,
     orderStatusNotification,
 } from '@/src/lib/notifications/notify'
-import { useCallback, useRef, useState } from 'react'
-import type { Order, OrderStatusUpdate } from '@/src/lib/api/order-types'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Order, OrderStatusUpdate, OrdersResponse } from '@/src/lib/api/order-types'
 import {
     orderStatusRevision,
     reconcileOrderStatusInCache,
     rollbackOrderStatusInCache,
 } from './orderStatusSync'
+import { mergeOutboxIntoList } from './outbox/outboxCache'
+import { useOutboxPendingOrders } from './outbox/useOrderOutbox'
 export function useOrders(params: {
     page: number
     limit: number
@@ -38,8 +46,26 @@ export function useOrders(params: {
     tableSessionId?: string
     /** Comanda: una tarjeta por cuenta de mesa con todas sus rondas. */
     groupTables?: boolean
-}, options: { enabled?: boolean; refetchInterval?: number } = {}) {
+    /** Tablero de cocina: solo pedidos activos, del más antiguo al más reciente. */
+    kitchen?: boolean
+}, options: {
+    enabled?: boolean
+    refetchInterval?: number | ((query: { state: { status: string } }) => number)
+} = {}) {
     const businessId = useAuthStore((state) => state.user?.businessId)
+    const pending = useOutboxPendingOrders()
+    // `params` es un objeto nuevo en cada render; su contenido es lo que cuenta.
+    const paramsKey = JSON.stringify(params)
+    const stableParams = useMemo(
+        () => JSON.parse(paramsKey) as Record<string, unknown>,
+        [paramsKey],
+    )
+    // Las órdenes que aún no confirma el servidor se dibujan encima de lo que llega del
+    // servidor: una recarga de la lista (evento en vivo, intervalo) ya no las hace desaparecer.
+    const select = useCallback(
+        (data: OrdersResponse) => mergeOutboxIntoList(data, stableParams, pending),
+        [pending, stableParams],
+    )
     return useQuery({
         queryKey: ['orders', businessId, params],
         queryFn: () => getOrders(businessId as string, params),
@@ -47,6 +73,7 @@ export function useOrders(params: {
         placeholderData: keepPreviousData,
         staleTime: 30 * 1000,
         refetchInterval: options.refetchInterval,
+        select,
     })
 }
 
@@ -60,7 +87,7 @@ export function useOrderStatusCounts(params: {
     search?: string
     period?: OrderPeriod
     groupTables?: boolean
-}) {
+}, options: { enabled?: boolean } = {}) {
     const businessId = useAuthStore((state) => state.user?.businessId)
     return useQueries({
         queries: [...ORDER_STATUSES, undefined].map((status) => ({
@@ -72,7 +99,7 @@ export function useOrderStatusCounts(params: {
                     status,
                     ...params,
                 }),
-            enabled: Boolean(businessId),
+            enabled: Boolean(businessId) && options.enabled !== false,
             staleTime: 30 * 1000,
         })),
     })
@@ -86,9 +113,31 @@ export function useOrder(orderId: string | null) {
         staleTime: 60 * 1000,
     })
 }
-export function useOrderStatusMutation() {
+export function useOrderStatusMutation(
+    options: {
+        /** Cocina: el movimiento de la tarjeta ya es la confirmación; solo se avisan errores. */
+        notifySuccess?: boolean
+        /**
+         * Cocina: tras un cambio confirmado no se vuelve a leer la lista; la respuesta del
+         * servidor y los avisos en vivo ya la dejan al día. Las demás listas solo quedan
+         * marcadas como viejas y se leen cuando se vuelvan a mostrar.
+         */
+        refetchAfterSuccess?: boolean
+    } = {},
+) {
     const client = useQueryClient()
     const user = useAuthStore((state) => state.user)
+    const notifySuccess = useRef(options.notifySuccess !== false)
+    const refetchAfterSuccess = useRef(options.refetchAfterSuccess !== false)
+    useEffect(() => {
+        notifySuccess.current = options.notifySuccess !== false
+        refetchAfterSuccess.current = options.refetchAfterSuccess !== false
+    })
+    const syncAfterSuccess = (businessId: string) =>
+        client.invalidateQueries({
+            queryKey: ['orders', businessId],
+            refetchType: refetchAfterSuccess.current ? 'active' : 'none',
+        })
     const inFlightOrderIds = useRef(new Set<string>())
     const confirmedStatusRequests = useRef(new Set<string>())
     const [pendingOrderIds, setPendingOrderIds] = useState<Set<string>>(() => new Set())
@@ -99,10 +148,16 @@ export function useOrderStatusMutation() {
             const businessId = user?.businessId
             const userId = user?.id ?? 'anonymous'
             if (!businessId) return undefined
-            await Promise.all([
-                client.cancelQueries({ queryKey: ['orders', businessId] }),
-                client.cancelQueries({ queryKey: ['order', userId, businessId, orderId] }),
-            ])
+            // La tarjeta se mueve primero; después se cancelan las lecturas en curso sin
+            // revertir el caché, para que una respuesta vieja no la regrese.
+            const cancelReads = () =>
+                Promise.all([
+                    client.cancelQueries({ queryKey: ['orders', businessId] }, { revert: false }),
+                    client.cancelQueries(
+                        { queryKey: ['order', userId, businessId, orderId] },
+                        { revert: false },
+                    ),
+                ])
 
             const detailKey = ['order', userId, businessId, orderId] as const
             const detailOrder = client.getQueryData<Order>(detailKey)
@@ -113,7 +168,10 @@ export function useOrderStatusMutation() {
             const previousOrder = [detailOrder, ...listOrders]
                 .filter((order): order is Order => Boolean(order))
                 .sort((left, right) => orderStatusRevision(right) - orderStatusRevision(left))[0]
-            if (!previousOrder) return undefined
+            if (!previousOrder) {
+                await cancelReads()
+                return undefined
+            }
 
             const optimisticRevision = orderStatusRevision(previousOrder) + 1
             const optimisticUpdate: OrderStatusUpdate = {
@@ -131,6 +189,7 @@ export function useOrderStatusMutation() {
                 previousOrder,
                 true,
             )
+            await cancelReads()
             return {
                 businessId,
                 userId,
@@ -149,11 +208,12 @@ export function useOrderStatusMutation() {
                 user?.id ?? 'anonymous',
                 orderUpdate,
             )
-            void client.invalidateQueries({ queryKey: ['orders', businessId] })
+            void syncAfterSuccess(businessId)
             const confirmedOrder = result.nextOrder ?? orderUpdate
-            notify.success(
-                orderStatusNotification(confirmedOrder.status, confirmedOrder.orderNumber),
-            )
+            if (notifySuccess.current)
+                notify.success(
+                    orderStatusNotification(confirmedOrder.status, confirmedOrder.orderNumber),
+                )
         },
         onError: async (error, variables, context) => {
             const businessId = context?.businessId ?? user?.businessId
@@ -187,13 +247,14 @@ export function useOrderStatusMutation() {
                             statusRevision: persistedOrder.statusHistory.length,
                         })
                         confirmedStatusRequests.current.add(requestKey)
-                        notify.success(
+                        if (notifySuccess.current)
+                            notify.success(
                             orderStatusNotification(
                                 persistedOrder.status,
                                 persistedOrder.orderNumber,
                             ),
                         )
-                        void client.invalidateQueries({ queryKey: ['orders', businessId] })
+                        void syncAfterSuccess(businessId)
                         return
                     }
                 } catch {
@@ -215,8 +276,11 @@ export function useOrderStatusMutation() {
                 orderStatusRevision(latestOrder) >= context.optimisticRevision
             if (confirmedByStream) {
                 confirmedStatusRequests.current.add(requestKey)
-                notify.success(orderStatusNotification(latestOrder.status, latestOrder.orderNumber))
-                void client.invalidateQueries({ queryKey: ['orders', businessId] })
+                if (notifySuccess.current)
+                    notify.success(
+                        orderStatusNotification(latestOrder.status, latestOrder.orderNumber),
+                    )
+                void syncAfterSuccess(businessId)
                 return
             }
 
@@ -344,4 +408,123 @@ export function useOrderUpdateMutation() {
             })
         },
     })
+}
+
+/**
+ * Tablero de cocina: todos los pedidos activos en una sola lista (el tablero los reparte en
+ * columnas). Los eventos en vivo la mantienen al día; el intervalo solo es la red de
+ * seguridad de una pantalla que pasa horas abierta.
+ */
+export const KITCHEN_ORDERS_PARAMS = { page: 1, limit: 100, kitchen: true } as const
+
+export function useKitchenOrders(options: { enabled?: boolean } = {}) {
+    return useOrders(KITCHEN_ORDERS_PARAMS, {
+        ...options,
+        // Con el servidor caído se reintenta más seguido para salir del aviso cuanto antes.
+        refetchInterval: (query) => (query.state.status === 'error' ? 15_000 : 60_000),
+    })
+}
+
+function withHandedOver(
+    client: ReturnType<typeof useQueryClient>,
+    businessId: string,
+    userId: string,
+    orderId: string,
+    update: (order: Order) => Order,
+) {
+    client.setQueriesData<OrdersResponse>({ queryKey: ['orders', businessId] }, (data) =>
+        data
+            ? {
+                  ...data,
+                  orders: data.orders.map((order) =>
+                      order.id === orderId ? update(order) : order,
+                  ),
+              }
+            : data,
+    )
+    client.setQueryData<Order>(['order', userId, businessId, orderId], (order) =>
+        order ? update(order) : order,
+    )
+}
+
+/**
+ * "Entregar pedido": la tarjeta sale de Listos al instante. Si el servidor no lo acepta, vuelve
+ * a su lugar (solo se revierte la marca de esa orden, nunca el resto del tablero).
+ */
+export function useOrderHandOverMutation() {
+    const client = useQueryClient()
+    const user = useAuthStore((state) => state.user)
+    const inFlightOrderIds = useRef(new Set<string>())
+    const [pendingOrderIds, setPendingOrderIds] = useState<Set<string>>(() => new Set())
+    const mutation = useMutation({
+        mutationFn: (orderId: string) => handOverOrder(orderId),
+        onMutate: async (orderId) => {
+            const businessId = user?.businessId
+            if (!businessId) return undefined
+            const userId = user?.id ?? 'anonymous'
+            const handedOverAt = new Date().toISOString()
+            withHandedOver(client, businessId, userId, orderId, (order) => ({
+                ...order,
+                handedOverAt,
+            }))
+            await client.cancelQueries({ queryKey: ['orders', businessId] }, { revert: false })
+            return { businessId, userId, handedOverAt }
+        },
+        onSuccess: (order, orderId, context) => {
+            if (context)
+                withHandedOver(client, context.businessId, context.userId, orderId, (current) => ({
+                    ...current,
+                    handedOverAt: order.handedOverAt ?? context.handedOverAt,
+                }))
+            // Sin aviso de éxito: que la tarjeta salga del tablero ya lo confirma.
+        },
+        onError: (error, orderId, context) => {
+            if (context)
+                withHandedOver(client, context.businessId, context.userId, orderId, (order) =>
+                    order.handedOverAt === context.handedOverAt
+                        ? { ...order, handedOverAt: null }
+                        : order,
+                )
+            notify.error({
+                title: 'No se pudo entregar el pedido',
+                description:
+                    error instanceof ApiError && error.code === 'ORDER_NOT_HANDOVERABLE'
+                        ? 'El pedido cambió en otra pantalla. El tablero ya se actualizó.'
+                        : friendlyNotificationError(error, 'Inténtalo nuevamente.'),
+            })
+        },
+        onSettled: (_data, _error, orderId, context) => {
+            inFlightOrderIds.current.delete(orderId)
+            setPendingOrderIds((current) => {
+                if (!current.has(orderId)) return current
+                const next = new Set(current)
+                next.delete(orderId)
+                return next
+            })
+            const businessId = context?.businessId ?? user?.businessId
+            // Entregado: la tarjeta ya salió con la respuesta del servidor; solo se vuelve a leer
+            // si falló, para resincronizar el tablero.
+            if (businessId)
+                void client.invalidateQueries({
+                    queryKey: ['orders', businessId],
+                    refetchType: _error ? 'active' : 'none',
+                })
+        },
+    })
+
+    const handOver = useCallback(
+        (orderId: string, callbacks?: { onError?: () => void; onSuccess?: () => void }) => {
+            if (inFlightOrderIds.current.has(orderId)) return false
+            inFlightOrderIds.current.add(orderId)
+            setPendingOrderIds((current) => new Set(current).add(orderId))
+            mutation.mutate(orderId, {
+                onError: () => callbacks?.onError?.(),
+                onSuccess: () => callbacks?.onSuccess?.(),
+            })
+            return true
+        },
+        [mutation],
+    )
+
+    return { handOver, pendingOrderIds, error: mutation.error }
 }
