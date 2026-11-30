@@ -1,22 +1,22 @@
 'use client'
 
 import { QtyNumber } from '@/app/components/ui/QtyNumber'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
     AlertCircle,
     ArrowLeft,
     FolderOpen,
+    History,
     LoaderCircle,
     Minus,
     PackageOpen,
     Plus,
     ShoppingBag,
+    Utensils,
     X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { ApiError } from '@/app/auth/lib/client/api-error'
 import { useAuthStore } from '@/store/authStore'
 import type {
     PublicCatalog,
@@ -26,26 +26,47 @@ import type {
 } from '@/app/menu/[slug]/features/public-menu/publicCatalog.types'
 import { CategoryTabs } from '@/app/menu/[slug]/features/public-menu/CategoryTabs'
 import { ProductCard } from '@/app/menu/[slug]/features/public-menu/ProductCard'
-import { ProductCustomizeDialog } from '@/app/menu/[slug]/features/public-menu/ProductCustomizeDialog'
+import {
+    ProductCustomizeDialog,
+    type CustomizeAddDetails,
+    type CustomizeRecipe,
+} from '@/app/menu/[slug]/features/public-menu/ProductCustomizeDialog'
+import { removedIngredientsLabel } from '@/app/menu/[slug]/features/public-menu/removedIngredients'
 import { useOrderCart } from '@/app/menu/[slug]/features/public-menu/useOrderCart'
 import type { CartLine, CartSelection } from '@/app/menu/[slug]/features/public-menu/types'
 import { isValidPhone, sanitizePhoneInput } from '@/src/lib/validation/phone'
+import { isInteractiveTarget, isPlainEnter } from './keyboard'
 import { useCustomers } from '../customers/useCustomers'
 import { NewOrderLoyaltyReward } from './loyalty/NewOrderLoyaltyReward'
-import { useCreateRestaurantOrder } from './useCreateRestaurantOrder'
+import { useEnqueueRestaurantOrder } from './outbox/useOrderOutbox'
+import type { OrderDraft } from './outbox/orderOutboxStore'
+import { newOrderKey, withTimeout } from './outbox/outboxPolicy'
+import {
+    clearOrderDraft,
+    loadOrderDraft,
+    orderDraftKey,
+    saveOrderDraft,
+} from './outbox/orderDraftStorage'
 import { CompactProductCard } from './CompactProductCard'
 import { MobileCartBar } from './MobileCartBar'
 import { useIsSmallScreen } from './useIsSmallScreen'
 import { MobilePortal } from './MobilePortal'
-import type { Order } from '@/src/lib/api/order-types'
+import type { Order, RestaurantFulfillmentType } from '@/src/lib/api/order-types'
 import { getMenus } from '@/app/(protected)/create-menu/features/category-management/menuApi'
 import { getProductsPaged } from '@/app/(protected)/create-menu/features/product-management/productApi'
 import type { MenuProduct } from '@/app/(protected)/create-menu/features/category-management/menu.types'
 import type { Product } from '@/app/(protected)/create-menu/features/product-management/product.types'
 import { apiClient } from '@/src/lib/api/client'
+import { useRecipe } from '@/app/(protected)/dashboard/inventory/useInventory'
+import { formatQuantity } from '@/app/(protected)/dashboard/inventory/inventoryFormat'
+import { RECIPE_PREFETCH_STALE_MS, useVisibleRecipePrefetch } from './useVisibleRecipePrefetch'
 
 const CUSTOMER_NAME_MAX_LENGTH = 80
 const CUSTOMER_NOTES_MAX_LENGTH = 200
+/** Revisar descuentos no puede dejar colgado "Crear orden" (p. ej. sin conexión). */
+const DISCOUNT_CHECK_TIMEOUT_MS = 4_000
+/** El borrador se guarda poco después de cada cambio. */
+const DRAFT_SAVE_DELAY_MS = 300
 
 type RestaurantDiscount = {
     id: string
@@ -261,24 +282,69 @@ export function NewRestaurantOrderDrawer({
     open,
     onClose,
     table,
+    initialDraft,
+    recoveryTitle = 'Esta orden no se pudo crear.',
+    recoveryNotice,
+    onSubmitted,
 }: {
     open: boolean
     onClose: () => void
     table?: OrderDrawerTable
+    /** Orden rechazada que se corrige: se abre con todo lo que se había capturado. */
+    initialDraft?: OrderDraft
+    /** Encabezado del aviso al corregirla. */
+    recoveryTitle?: string
+    /** Por qué la rechazó el servidor. */
+    recoveryNotice?: string
+    /** La orden ya quedó en la bandeja de envío. */
+    onSubmitted?: () => void
 }) {
     const catalog = useRestaurantCatalog(open)
     const isSmall = useIsSmallScreen()
-    const router = useRouter()
-    const cart = useOrderCart()
-    const mutation = useCreateRestaurantOrder()
+    const userId = useAuthStore((state) => state.user?.id)
+    const businessId = useAuthStore((state) => state.user?.businessId)
+    // Al corregir una orden rechazada no se usa (ni se pisa) el borrador de la captura normal.
+    const draftKey = initialDraft ? null : orderDraftKey(userId, businessId, table?.id)
+    // Lo que se estaba capturando antes de cerrar el panel o recargar la página.
+    const [restoredDraft, setRestoredDraft] = useState<OrderDraft | null>(() =>
+        initialDraft ? null : loadOrderDraft(draftKey),
+    )
+    const startingDraft = initialDraft ?? restoredDraft
+    const cart = useOrderCart(startingDraft?.lines)
+    const enqueueOrder = useEnqueueRestaurantOrder()
+    const [checkingDiscounts, setCheckingDiscounts] = useState(false)
     const [step, setStep] = useState<1 | 2>(1)
     const [menuId, setMenuId] = useState('')
     const [activeCategory, setActiveCategory] = useState('')
     const [customizing, setCustomizing] = useState<PublicProduct | null>(null)
-    const [customerName, setCustomerName] = useState('')
-    const [customerPhone, setCustomerPhone] = useState('')
-    const [loyaltyRewardId, setLoyaltyRewardId] = useState<string | null>(null)
-    const [notes, setNotes] = useState('')
+    // Receta del producto que se personaliza (la misma de Inventario, solo lectura).
+    const customizingRecipe = useRecipe(
+        customizing ? { kind: 'products', id: customizing.id } : null,
+        // Si ya se precargó al verse en pantalla, el modal la usa sin volver a pedirla.
+        { staleTime: RECIPE_PREFETCH_STALE_MS },
+    )
+    // Primero el catálogo; ya pintado, solo las recetas de los productos que se están viendo.
+    const catalogListRef = useRef<HTMLDivElement>(null)
+    useVisibleRecipePrefetch(catalogListRef, open && catalog.isSuccess && step === 1)
+    const recipe: CustomizeRecipe = {
+        ingredients: customizingRecipe.data?.map((line) => ({
+            ingredientId: line.ingredientId,
+            name: line.ingredientName,
+            quantityLabel: formatQuantity(line.quantity, line.unit),
+        })),
+        isLoading: customizingRecipe.isLoading,
+        isError: customizingRecipe.isError,
+        onRetry: () => void customizingRecipe.refetch(),
+    }
+    const [customerName, setCustomerName] = useState(startingDraft?.customerName ?? '')
+    const [customerPhone, setCustomerPhone] = useState(startingDraft?.customerPhone ?? '')
+    const [loyaltyRewardId, setLoyaltyRewardId] = useState<string | null>(
+        startingDraft?.loyaltyRewardId ?? null,
+    )
+    const [notes, setNotes] = useState(startingDraft?.notes ?? '')
+    const [fulfillmentType, setFulfillmentType] = useState<RestaurantFulfillmentType>(
+        startingDraft?.fulfillmentType ?? 'DINE_IN',
+    )
     const [error, setError] = useState<string | null>(null)
     const [priceChange, setPriceChange] = useState<{
         expectedSubtotal: number
@@ -307,28 +373,120 @@ export function NewRestaurantOrderDrawer({
         setCustomerName('')
         setCustomerPhone('')
         setNotes('')
+        setFulfillmentType('DINE_IN')
+        setLoyaltyRewardId(null)
         setError(null)
         setPriceChange(null)
         setCustomizing(null)
     }
 
+    // Borrador autoguardado: cerrar el panel por accidente o recargar no pierde la captura.
+    const draft: OrderDraft = {
+        lines: cart.lines,
+        customerName,
+        customerPhone,
+        notes,
+        fulfillmentType,
+        loyaltyRewardId,
+        ...(table ? { table } : {}),
+    }
+    const latestDraft = useRef(draft)
+    useEffect(() => {
+        latestDraft.current = draft
+    })
+    // Ya enviada, la orden vive en la bandeja: el borrador no debe reaparecer.
+    const draftDone = useRef(false)
+    const draftJson = JSON.stringify(draft)
+    useEffect(() => {
+        if (!draftKey || draftDone.current) return
+        const timer = window.setTimeout(
+            () => saveOrderDraft(draftKey, latestDraft.current),
+            DRAFT_SAVE_DELAY_MS,
+        )
+        return () => window.clearTimeout(timer)
+    }, [draftKey, draftJson])
+    useEffect(() => {
+        if (!draftKey) return
+        const flush = () => {
+            if (!draftDone.current) saveOrderDraft(draftKey, latestDraft.current)
+        }
+        window.addEventListener('pagehide', flush)
+        return () => {
+            window.removeEventListener('pagehide', flush)
+            // Se cerró el panel: lo último capturado queda guardado.
+            flush()
+        }
+    }, [draftKey])
+
+    function startOver() {
+        clearOrderDraft(draftKey)
+        setRestoredDraft(null)
+        reset()
+    }
+
     function close() {
-        if (mutation.isPending) return
         onClose()
     }
 
-    function addProduct(product: PublicProduct, selections: CartSelection[] = []) {
-        cart.add(product, selections)
+    function addProduct(
+        product: PublicProduct,
+        selections: CartSelection[] = [],
+        details?: CustomizeAddDetails,
+    ) {
+        cart.add(product, selections, details)
         setCustomizing(null)
     }
 
+    // Evita crear dos pedidos si se pulsa dos veces mientras se verifican los descuentos.
+    const creatingRef = useRef(false)
+
+    // Con teclado: Enter en los productos pasa a "Datos del cliente" (como "Continuar"), salvo
+    // que el modal de un producto esté abierto o el foco esté en un campo o botón.
+    useEffect(() => {
+        if (!open || step !== 1 || customizing) return
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (!isPlainEnter(event) || isInteractiveTarget(event.target)) return
+            if (cart.lines.length === 0) return
+            event.preventDefault()
+            setStep(2)
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [open, step, customizing, cart.lines.length])
+
     async function createOrder(skipPriceValidation = false) {
-        if (mutation.isPending || cart.lines.length === 0 || !phoneValid) return
+        if (creatingRef.current) return
+        creatingRef.current = true
+        try {
+            await submitOrder(skipPriceValidation)
+        } finally {
+            creatingRef.current = false
+        }
+    }
+
+    async function submitOrder(skipPriceValidation: boolean) {
+        if (cart.lines.length === 0 || !phoneValid) return
         setError(null)
-        if (!skipPriceValidation && cart.lines.some((line) => line.product.discount)) {
+        if (!userId || !businessId) {
+            setError('No encontramos el negocio de tu cuenta. Recarga la página; tu orden sigue aquí.')
+            return
+        }
+        // Sin conexión no se puede revisar: el servidor recalcula los precios de todos modos.
+        const canCheckDiscounts = typeof navigator === 'undefined' || navigator.onLine !== false
+        if (
+            !skipPriceValidation &&
+            canCheckDiscounts &&
+            cart.lines.some((line) => line.product.discount)
+        ) {
+            setCheckingDiscounts(true)
             try {
-                const refreshedCatalog = await catalog.refetch()
-                const refreshedPrices = catalogDiscountPrices(refreshedCatalog.data)
+                const refreshedCatalog = await withTimeout(
+                    catalog.refetch(),
+                    DISCOUNT_CHECK_TIMEOUT_MS,
+                )
+                const refreshedPrices = catalogDiscountPrices(
+                    refreshedCatalog?.isSuccess ? refreshedCatalog.data : undefined,
+                )
                 const refreshedByProduct = new Map(
                     refreshedPrices.map((product) => [product.productId, product]),
                 )
@@ -349,7 +507,8 @@ export function NewRestaurantOrderDrawer({
                             line.quantity
                     )
                 }, 0)
-                if (Math.abs(currentSubtotal - cart.total) > 0.001) {
+                // Sin catálogo nuevo (tardó o falló) no hay con qué comparar: se sigue.
+                if (refreshedPrices.length > 0 && Math.abs(currentSubtotal - cart.total) > 0.001) {
                     cart.syncDiscounts(refreshedPrices)
                     setPriceChange({
                         expectedSubtotal: cart.total,
@@ -359,16 +518,20 @@ export function NewRestaurantOrderDrawer({
                     return
                 }
             } catch {
-                setError('No pudimos verificar los descuentos actuales. Inténtalo nuevamente.')
-                return
+                // No poder revisar los descuentos no impide crear la orden: el total final lo
+                // calcula el servidor y es el que se ve en la tarjeta.
+            } finally {
+                setCheckingDiscounts(false)
             }
         }
         setPriceChange(null)
+        // Un pedido de mesa siempre es para comer aquí (el servidor rechaza "para llevar").
+        const orderFulfillment: RestaurantFulfillmentType = table ? 'DINE_IN' : fulfillmentType
         const createdAt = new Date().toISOString()
-        const idempotencyKey = crypto.randomUUID()
+        const idempotencyKey = newOrderKey()
         const optimisticOrder: Order = {
             id: `optimistic-${idempotencyKey}`,
-            businessId: useAuthStore.getState().user?.businessId ?? undefined,
+            businessId,
             orderNumber: 0,
             status: 'PENDING',
             source: 'RESTAURANT',
@@ -379,7 +542,7 @@ export function NewRestaurantOrderDrawer({
             customerName: customerName.trim() || null,
             customerPhone: customerPhone.trim() || null,
             notes: notes.trim() || null,
-            fulfillmentType: 'DINE_IN',
+            fulfillmentType: orderFulfillment,
             items: cart.lines.map((line) => ({
                 id: `${idempotencyKey}-${line.key}`,
                 productId: line.product.id,
@@ -392,6 +555,9 @@ export function NewRestaurantOrderDrawer({
                     name: selection.name,
                     price: selection.price,
                 })),
+                ...(line.removedIngredients?.length
+                    ? { removedIngredients: line.removedIngredients }
+                    : {}),
             })),
             statusHistory: [{ status: 'PENDING', createdAt }],
             createdAt,
@@ -405,6 +571,7 @@ export function NewRestaurantOrderDrawer({
             ...(customerName.trim() ? { customerName: customerName.trim() } : {}),
             ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
             ...(notes.trim() ? { notes: notes.trim() } : {}),
+            fulfillmentType: orderFulfillment,
             ...(loyaltyRewardId && customerPhone.trim() ? { loyaltyRewardId } : {}),
             ...(table ? { tableId: table.id } : {}),
             items: cart.lines.map((line) => ({
@@ -424,25 +591,28 @@ export function NewRestaurantOrderDrawer({
                               ),
                       }
                     : {}),
+                ...(line.removedIngredients?.length
+                    ? {
+                          removedIngredientIds: line.removedIngredients.map(
+                              (removed) => removed.ingredientId,
+                          ),
+                      }
+                    : {}),
             })),
         }
-        mutation.mutate(
-            {
-                payload,
-                optimisticOrder,
-                idempotencyKey,
-            },
-            {
-                onError: (requestError) => {
-                    if (
-                        requestError instanceof ApiError &&
-                        (requestError.status === 401 || requestError.code === 'NOT_AUTHENTICATED')
-                    ) {
-                        router.replace('/auth/login')
-                    }
-                },
-            },
-        )
+        // Primero queda guardada en la bandeja (sobrevive a fallos, recargas y sesión vencida)
+        // y después se envía; si algo falla se reintenta o se corrige, nunca se pierde.
+        enqueueOrder({
+            id: idempotencyKey,
+            userId,
+            businessId,
+            payload,
+            optimisticOrder,
+            draft: { ...draft, fulfillmentType: orderFulfillment },
+        })
+        draftDone.current = true
+        clearOrderDraft(draftKey)
+        onSubmitted?.()
         reset()
         onClose()
     }
@@ -502,6 +672,42 @@ export function NewRestaurantOrderDrawer({
                             <X className="size-4" />
                         </button>
                     </header>
+                    {initialDraft ? (
+                        <div
+                            role="alert"
+                            data-cy="new-order-recovery-notice"
+                            className="flex shrink-0 items-start gap-3 border-b border-[#F3C2BD] bg-[#FFF8F7] px-4 py-3 sm:px-7"
+                        >
+                            <AlertCircle
+                                className="mt-0.5 size-4 shrink-0 text-[#B42318]"
+                                aria-hidden="true"
+                            />
+                            <p className="text-sm leading-5 text-[#8F1D14]">
+                                <strong className="font-bold">{recoveryTitle}</strong>{' '}
+                                {recoveryNotice ? `${recoveryNotice} ` : ''}
+                                Todo lo capturado sigue aquí: corrige lo necesario y vuelve a
+                                enviarla.
+                            </p>
+                        </div>
+                    ) : restoredDraft ? (
+                        <div
+                            role="status"
+                            data-cy="new-order-draft-restored"
+                            className="flex shrink-0 items-center gap-3 border-b border-[#DCE5F3] bg-[#EEF3FF] px-4 py-2.5 sm:px-7"
+                        >
+                            <History className="size-4 shrink-0 text-[#2451C5]" aria-hidden="true" />
+                            <p className="min-w-0 flex-1 text-sm leading-5 text-[#243556]">
+                                Retomamos la orden que estabas capturando.
+                            </p>
+                            <button
+                                type="button"
+                                onClick={startOver}
+                                className="shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-bold text-[#2451C5] hover:bg-white"
+                            >
+                                Empezar de cero
+                            </button>
+                        </div>
+                    ) : null}
                     {step === 1 ? (
                         <div
                             className={
@@ -511,6 +717,7 @@ export function NewRestaurantOrderDrawer({
                             }
                         >
                             <div
+                                ref={catalogListRef}
                                 className={`min-w-0 overflow-y-auto ${isSmall ? 'min-h-0 flex-1 space-y-3 p-3' : 'space-y-5 p-5 sm:p-7'}`}
                             >
                                 {catalog.isLoading ? (
@@ -629,11 +836,13 @@ export function NewRestaurantOrderDrawer({
                                                                                                 product,
                                                                                             )
                                                                                         }
+                                                                                        // Siempre abre la personalización: receta, extras y cantidad.
                                                                                         onAdd={() =>
-                                                                                            addProduct(
+                                                                                            setCustomizing(
                                                                                                 product,
                                                                                             )
                                                                                         }
+                                                                                        alwaysCustomize
                                                                                     />
                                                                                 )
                                                                             },
@@ -667,10 +876,12 @@ export function NewRestaurantOrderDrawer({
                             customerName={customerName}
                             customerPhone={customerPhone}
                             notes={notes}
+                            fulfillmentType={table ? undefined : fulfillmentType}
+                            onFulfillmentChange={setFulfillmentType}
                             phoneValid={phoneValid}
                             error={error}
                             priceChange={priceChange}
-                            isSubmitting={mutation.isPending}
+                            isSubmitting={checkingDiscounts}
                             onNameChange={setCustomerName}
                             onPhoneChange={(value) => {
                                 setCustomerPhone(value)
@@ -686,6 +897,7 @@ export function NewRestaurantOrderDrawer({
                             onNotesChange={setNotes}
                             onBack={() => setStep(1)}
                             onSubmit={() => void createOrder()}
+                            autoFocusName={!isSmall}
                             onCancelPriceChange={() => setPriceChange(null)}
                             onContinueAfterPriceChange={() => void createOrder(true)}
                         />
@@ -695,7 +907,11 @@ export function NewRestaurantOrderDrawer({
                             key={customizing.id}
                             product={customizing}
                             onClose={() => setCustomizing(null)}
-                            onAdd={(selections) => addProduct(customizing, selections)}
+                            onAdd={(selections, details) =>
+                                addProduct(customizing, selections, details)
+                            }
+                            recipe={recipe}
+                            withQuantity
                         />
                     )}
                 </section>
@@ -842,6 +1058,11 @@ function CartSummary({
                                             .join(', ')}
                                     </p>
                                 )}
+                                {line.removedIngredients?.length ? (
+                                    <p className="mt-0.5 text-xs font-semibold text-[#B42318]">
+                                        {removedIngredientsLabel(line.removedIngredients)}
+                                    </p>
+                                ) : null}
                                 <p className="mt-1 text-xs font-semibold text-[#65738A]">
                                     {line.product.discount &&
                                         originalUnitPrice(line) > line.unitPrice && (
@@ -874,6 +1095,8 @@ function CartSummary({
                                 <button
                                     type="button"
                                     onClick={() => onChangeQuantity(line.key, -1)}
+                                    // Con el mouse no se queda el foco: Enter sigue siendo "Continuar".
+                                    onMouseDown={(event) => event.preventDefault()}
                                     aria-label={`Quitar una unidad de ${line.product.name}`}
                                     className="pedilo-squish grid size-6 place-items-center text-[#65738A]"
                                 >
@@ -886,6 +1109,7 @@ function CartSummary({
                                 <button
                                     type="button"
                                     onClick={() => onChangeQuantity(line.key, 1)}
+                                    onMouseDown={(event) => event.preventDefault()}
                                     aria-label={`Agregar una unidad de ${line.product.name}`}
                                     className="pedilo-squish grid size-6 place-items-center text-[#2451C5]"
                                 >
@@ -913,16 +1137,19 @@ function CartSummary({
                     className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#2451C5] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                     Continuar
+                    <EnterHint />
                 </button>
             </div>
         </aside>
     )
 }
 
-function CustomerStep({
+export function CustomerStep({
     customerName,
     customerPhone,
     notes,
+    fulfillmentType,
+    onFulfillmentChange,
     phoneValid,
     error,
     priceChange,
@@ -935,10 +1162,14 @@ function CustomerStep({
     onCancelPriceChange,
     onContinueAfterPriceChange,
     loyaltySlot,
+    autoFocusName = false,
 }: {
     customerName: string
     customerPhone: string
     notes: string
+    /** Modalidad del pedido. Sin valor (pedido de mesa) no se muestra el selector. */
+    fulfillmentType?: RestaurantFulfillmentType
+    onFulfillmentChange?: (value: RestaurantFulfillmentType) => void
     phoneValid: boolean
     error: string | null
     priceChange: { expectedSubtotal: number; currentSubtotal: number; difference: number } | null
@@ -952,6 +1183,8 @@ function CustomerStep({
     onContinueAfterPriceChange: () => void
     /** "Aplicar premio" de la tarjeta de lealtad (si el cliente tiene uno). */
     loyaltySlot?: ReactNode
+    /** Con teclado: el nombre recibe el foco; Enter crea el pedido. */
+    autoFocusName?: boolean
 }) {
     const normalizedName = customerName.trim()
     const normalizedNotes = notes.trim()
@@ -985,8 +1218,35 @@ function CustomerStep({
     const showResults = searchEnabled && !suggestions.isError && found.length > 0
     const showDropdown = waiting || showError || showResults
 
+    const canSubmit = !isSubmitting && formValid && !priceChange
+    const formRef = useRef<HTMLFormElement>(null)
+    // Enter con el foco fuera de los campos (p. ej. recién llegado desde los productos) también
+    // crea el pedido. En los campos lo hace el propio formulario.
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (!isPlainEnter(event) || isInteractiveTarget(event.target)) return
+            event.preventDefault()
+            formRef.current?.requestSubmit()
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [])
+
     return (
-        <div className="flex min-h-0 flex-1 flex-col">
+        <form
+            ref={formRef}
+            noValidate
+            onSubmit={(event) => {
+                event.preventDefault()
+                // Igual que el botón: con un cambio de precio pendiente hay que elegir a mano.
+                if (canSubmit) onSubmit()
+            }}
+            onKeyDown={(event) => {
+                // Mantener Enter presionado no crea pedidos de más.
+                if (event.key === 'Enter' && event.repeat) event.preventDefault()
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+        >
             <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-10">
                 <div className="mx-auto max-w-2xl">
                     <button
@@ -996,6 +1256,31 @@ function CustomerStep({
                     >
                         <ArrowLeft className="size-4" /> Volver a productos
                     </button>
+                    {fulfillmentType && onFulfillmentChange && (
+                        <fieldset className="mt-7" data-cy="new-order-fulfillment">
+                            <legend className="font-display text-2xl text-[#12234A]">
+                                ¿Cómo lo recibe?
+                            </legend>
+                            <div className="mt-3 grid grid-cols-2 gap-3">
+                                <FulfillmentChoice
+                                    active={fulfillmentType === 'DINE_IN'}
+                                    onClick={() => onFulfillmentChange('DINE_IN')}
+                                    icon={<Utensils className="size-4" />}
+                                    title="Comer aquí"
+                                    description="Consumo en el local"
+                                    testId="new-order-dine-in"
+                                />
+                                <FulfillmentChoice
+                                    active={fulfillmentType === 'PICKUP'}
+                                    onClick={() => onFulfillmentChange('PICKUP')}
+                                    icon={<ShoppingBag className="size-4" />}
+                                    title="Para llevar"
+                                    description="El cliente lo recoge"
+                                    testId="new-order-pickup"
+                                />
+                            </div>
+                        </fieldset>
+                    )}
                     <h3 className="mt-7 font-display text-2xl text-[#12234A]">Datos del cliente</h3>
                     <div className="mt-3 rounded-xl border border-[#DCE5F3] bg-[#F8FAFE] px-4 py-3 text-sm leading-6 text-[#65738A]">
                         <p className="font-semibold text-[#243556]">
@@ -1019,6 +1304,7 @@ function CustomerStep({
                                         onNameChange(event.target.value)
                                     }}
                                     onFocus={() => setNameFocused(true)}
+                                    autoFocus={autoFocusName}
                                     onBlur={() => setNameFocused(false)}
                                     onKeyDown={(event) => {
                                         if (event.key === 'Escape') setNameFocused(false)
@@ -1123,6 +1409,18 @@ function CustomerStep({
                                 id="restaurant-order-notes"
                                 value={notes}
                                 onChange={(event) => onNotesChange(event.target.value)}
+                                onKeyDown={(event) => {
+                                    // En las notas Enter también crea el pedido; Shift+Enter
+                                    // agrega una línea.
+                                    if (
+                                        event.key !== 'Enter' ||
+                                        event.shiftKey ||
+                                        event.nativeEvent.isComposing
+                                    )
+                                        return
+                                    event.preventDefault()
+                                    if (!event.repeat) formRef.current?.requestSubmit()
+                                }}
                                 placeholder="Ej. Sin cebolla"
                                 maxLength={CUSTOMER_NOTES_MAX_LENGTH}
                                 aria-invalid={!notesValid}
@@ -1134,7 +1432,13 @@ function CustomerStep({
                                 id="restaurant-order-notes-counter"
                                 className={`mt-1 flex items-center justify-between text-[11px] font-normal ${notes.length >= CUSTOMER_NOTES_MAX_LENGTH - 20 ? 'text-[#B42318]' : 'text-[#8996A9]'}`}
                             >
-                                <span>Máximo {CUSTOMER_NOTES_MAX_LENGTH} caracteres</span>
+                                <span>
+                                    Máximo {CUSTOMER_NOTES_MAX_LENGTH} caracteres
+                                    <span className="hidden sm:inline">
+                                        {' '}
+                                        · Shift+Enter: nueva línea
+                                    </span>
+                                </span>
                                 <span className="font-semibold">
                                     {notes.length}/{CUSTOMER_NOTES_MAX_LENGTH}
                                 </span>
@@ -1199,16 +1503,67 @@ function CustomerStep({
                         Volver
                     </button>
                     <button
-                        type="button"
-                        onClick={onSubmit}
-                        disabled={isSubmitting || !formValid || Boolean(priceChange)}
+                        type="submit"
+                        disabled={!canSubmit}
                         className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2451C5] px-5 py-3 text-sm font-bold text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                         {isSubmitting && <LoaderCircle className="size-4 animate-spin" />}
                         {isSubmitting ? 'Creando orden…' : 'Crear orden'}
+                        {!isSubmitting && <EnterHint />}
                     </button>
                 </div>
             </div>
-        </div>
+        </form>
+    )
+}
+
+/** Indica en pantallas con teclado que Enter hace lo mismo que el botón. */
+function EnterHint() {
+    return (
+        <kbd className="hidden rounded-md border border-white/30 bg-white/15 px-1.5 py-0.5 font-sans text-[10px] font-extrabold uppercase tracking-[.06em] sm:inline">
+            Enter
+        </kbd>
+    )
+}
+
+function FulfillmentChoice({
+    active,
+    onClick,
+    icon,
+    title,
+    description,
+    testId,
+}: {
+    active: boolean
+    onClick: () => void
+    icon: ReactNode
+    title: string
+    description: string
+    testId: string
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={active}
+            data-testid={testId}
+            className={`flex min-h-[72px] items-start gap-3 rounded-xl border p-3 text-left transition ${
+                active
+                    ? 'border-[#2451C5] bg-[#EEF3FF] text-[#12234A] ring-2 ring-[#2451C5]/10'
+                    : 'border-[#E0E8F4] bg-white text-[#53647D] hover:border-[#B9CDFD]'
+            }`}
+        >
+            <span
+                className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                    active ? 'bg-[#2451C5] text-white' : 'bg-[#F1F5FA] text-[#71819A]'
+                }`}
+            >
+                {icon}
+            </span>
+            <span>
+                <span className="block text-sm font-bold">{title}</span>
+                <span className="mt-1 block text-xs font-normal text-[#71819A]">{description}</span>
+            </span>
+        </button>
     )
 }
