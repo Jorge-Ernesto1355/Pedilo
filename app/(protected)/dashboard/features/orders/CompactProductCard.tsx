@@ -13,10 +13,13 @@ export function CompactProductCard({
     product,
     onSelect,
     onAdd,
+    alwaysCustomize = false,
 }: {
     product: PublicProduct
     onSelect: () => void
     onAdd: () => void
+    /** El botón abre la personalización (receta, extras y cantidad) aunque no haya opciones. */
+    alwaysCustomize?: boolean
 }) {
     const hasOptions = hasAvailableOptions(product)
     const [feedbackKey, setFeedbackKey] = useState(0)
@@ -27,7 +30,10 @@ export function CompactProductCard({
         <article
             data-cy="public-product-card"
             data-product-id={product.id}
-            className="flex min-w-0 gap-2 rounded-2xl border border-[#E3EAF6] bg-white p-2 shadow-[0_1px_3px_rgb(18_35_74_/_0.06)]"
+            // Toda la tarjeta abre la personalización; los botones internos siguen siendo el
+            // control de teclado y su clic sube hasta aquí (una sola apertura).
+            onClick={alwaysCustomize ? onSelect : undefined}
+            className={`flex min-w-0 gap-2 rounded-2xl border border-[#E3EAF6] bg-white p-2 shadow-[0_1px_3px_rgb(18_35_74_/_0.06)] ${alwaysCustomize ? 'cursor-pointer transition-colors hover:border-[#B9CDFD]' : ''}`}
         >
             <div
                 data-product-image={product.id}
@@ -49,7 +55,7 @@ export function CompactProductCard({
             <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
                 <button
                     type="button"
-                    onClick={onSelect}
+                    onClick={alwaysCustomize ? undefined : onSelect}
                     className="min-w-0 text-left [overflow-wrap:anywhere]"
                 >
                     <h3 className="line-clamp-2 text-[13px] font-semibold leading-4 text-[#12234A]">
@@ -72,14 +78,16 @@ export function CompactProductCard({
                     <button
                         type="button"
                         onClick={
-                            hasOptions
-                                ? onSelect
-                                : () => {
-                                      onAdd()
-                                      setFeedbackKey((current) => current + 1)
-                                  }
+                            alwaysCustomize
+                                ? undefined
+                                : hasOptions
+                                  ? onSelect
+                                  : () => {
+                                        onAdd()
+                                        setFeedbackKey((current) => current + 1)
+                                    }
                         }
-                        aria-label={`${hasOptions ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
+                        aria-label={`${hasOptions ? 'Seleccionar opciones para' : alwaysCustomize ? 'Personalizar y agregar:' : 'Agregar al carrito:'} ${product.name}`}
                         // El ::after amplía el área táctil a 44px sin agrandar el botón.
                         className="relative grid size-7 shrink-0 place-items-center rounded-full bg-[#EEF3FF] text-[#2451C5] transition-[background-color,transform] duration-200 after:absolute after:-inset-2 after:content-[''] hover:bg-[#E2EBFF] active:scale-95"
                     >
