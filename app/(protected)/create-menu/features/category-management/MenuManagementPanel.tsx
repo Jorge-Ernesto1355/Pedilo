@@ -829,7 +829,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                             {selectedMenu.isActive ? 'Activo' : 'Inactivo'}
                                         </p>
                                     </div>
-                                    <div className="flex gap-1">
+                                    <div className="flex shrink-0 gap-1">
                                         <button
                                             type="button"
                                             aria-label="Editar menú"
@@ -847,9 +847,11 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                 })
                                             }
                                             disabled={management.updateMenuStatus.isPending}
-                                            className="rounded-lg px-2 py-1.5 text-xs font-semibold text-[#2451C5] hover:bg-[#EEF3FF] disabled:cursor-wait disabled:opacity-50"
+                                            className="whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold text-[#2451C5] hover:bg-[#EEF3FF] disabled:cursor-wait disabled:opacity-50"
                                         >
-                                            {selectedMenu.isActive ? 'Desactivar' : 'Activar'}
+                                            {selectedMenu.isActive
+                                                ? 'Desactivar menú'
+                                                : 'Activar menú'}
                                         </button>
                                         <button
                                             type="button"
@@ -876,7 +878,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                         className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-[#2451C5] hover:bg-[#EEF3FF]"
                                     >
                                         <Plus className="size-3.5" />
-                                        Agregar
+                                        Agregar categoría
                                     </button>
                                 </div>
                                 {categoryFormOpen && (
@@ -1038,6 +1040,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                             </button>
                                                             <button
                                                                 type="button"
+                                                                aria-label={`${category.isActive ? 'Desactivar' : 'Activar'} categoría ${category.name}`}
                                                                 onClick={() =>
                                                                     management.updateCategoryStatus.mutate(
                                                                         {
@@ -1053,9 +1056,11 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                                     management.reorderCategories
                                                                         .isPending
                                                                 }
-                                                                className="rounded px-1.5 py-1 text-[11px] font-semibold text-[#2451C5] disabled:cursor-wait disabled:opacity-50"
+                                                                className="whitespace-nowrap rounded px-1.5 py-1 text-[11px] font-semibold text-[#2451C5] hover:bg-[#EEF3FF] disabled:cursor-wait disabled:opacity-50"
                                                             >
-                                                                {category.isActive ? 'Off' : 'On'}
+                                                                {category.isActive
+                                                                    ? 'Desactivar'
+                                                                    : 'Activar'}
                                                             </button>
                                                             <button
                                                                 type="button"
