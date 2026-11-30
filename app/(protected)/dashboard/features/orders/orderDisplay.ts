@@ -44,3 +44,6 @@ export function groupOrderOptions(options: OrderItem['options'] = []): OrderOpti
         options: Array.from(choices.values()),
     }))
 }
+
+// La comanda usa el mismo texto que vio quien capturó el pedido.
+export { removedIngredientsLabel } from '@/app/menu/[slug]/features/public-menu/removedIngredients'
