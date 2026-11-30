@@ -15,7 +15,7 @@ import type { ComponentType, SVGProps } from 'react'
 import type { StampIcon, StampShape } from './loyaltyDesign'
 
 // Formas del sello y lista curada de íconos. Todo es SVG: las formas son propias y los
-// íconos vienen de lucide (ya instalado), salvo el taco, dibujado con el mismo trazo.
+// íconos vienen de lucide (ya instalado), salvo el taco y el sushi, dibujados con el mismo trazo.
 
 function starPoints() {
     const points: string[] = []
@@ -94,6 +94,31 @@ function Taco(props: LucideProps) {
     )
 }
 
+// Rollo de maki en vista 3/4: el aro es el arroz y la elipse central, el relleno. El nigiri de
+// perfil se leía como un hongo o un cuenco a 20 px, el rollo se reconoce incluso en el selector.
+function Sushi(props: LucideProps) {
+    const { size = 24, color = 'currentColor', strokeWidth = 2, ...rest } = props
+    return (
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            {...(rest as SVGProps<SVGSVGElement>)}
+        >
+            <ellipse cx="12" cy="8.5" rx="8" ry="3.5" />
+            <path d="M4 8.5v7c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v-7" />
+            <ellipse cx="12" cy="8.5" rx="2.6" ry="1.1" />
+        </svg>
+    )
+}
+
 const ICONS: Record<StampIcon, ComponentType<LucideProps>> = {
     check: Check,
     flame: Flame,
@@ -101,6 +126,7 @@ const ICONS: Record<StampIcon, ComponentType<LucideProps>> = {
     pizza: Pizza,
     burger: Hamburger,
     taco: Taco,
+    sushi: Sushi,
     star: Star,
     heart: Heart,
     crown: Crown,
@@ -114,6 +140,7 @@ export const STAMP_ICON_LABELS: Record<StampIcon, string> = {
     pizza: 'Pizza',
     burger: 'Hamburguesa',
     taco: 'Taco',
+    sushi: 'Sushi',
     star: 'Estrella',
     heart: 'Corazón',
     crown: 'Corona',
