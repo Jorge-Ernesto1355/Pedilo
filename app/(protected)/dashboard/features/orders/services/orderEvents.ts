@@ -193,6 +193,13 @@ function parseFrame(frame: string) {
     return data.length ? { eventName, data: data.join('\n') } : null
 }
 
+/**
+ * El servidor manda un latido cada 25 s. Si pasa este tiempo sin recibir nada, la conexión se
+ * da por perdida (el servidor dejó de responder sin cerrarla) y se reconecta; así la cocina se
+ * entera de que el servicio no está disponible en vez de quedarse esperando.
+ */
+export const ORDER_EVENTS_IDLE_TIMEOUT_MS = 60_000
+
 export async function readOrderEventStream({
     signal,
     onOpen,
@@ -201,8 +208,10 @@ export async function readOrderEventStream({
     onDelivery,
     onTables,
     onStockAlert,
+    idleTimeoutMs = ORDER_EVENTS_IDLE_TIMEOUT_MS,
 }: {
     signal: AbortSignal
+    idleTimeoutMs?: number
     onOpen: () => void
     onOrder: (data: string) => void
     onStatus?: (data: string) => void
@@ -232,9 +241,26 @@ export async function readOrderEventStream({
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    const readWithin = () =>
+        new Promise<Awaited<ReturnType<typeof reader.read>>>((resolve, reject) => {
+            const timer = setTimeout(
+                () => reject(new Error('El servidor dejó de responder.')),
+                idleTimeoutMs,
+            )
+            reader.read().then(
+                (result) => {
+                    clearTimeout(timer)
+                    resolve(result)
+                },
+                (error: unknown) => {
+                    clearTimeout(timer)
+                    reject(error)
+                },
+            )
+        })
     try {
         while (!signal.aborted) {
-            const { value, done } = await reader.read()
+            const { value, done } = await readWithin()
             if (done) break
             buffer += decoder.decode(value, { stream: true })
             if (buffer.length > 65_536)
