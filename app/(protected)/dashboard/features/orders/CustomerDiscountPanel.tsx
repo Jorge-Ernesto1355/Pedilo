@@ -165,7 +165,7 @@ export function CustomerDiscountPanel({ order, currency, customerId, onCancel }:
                     }}
                     className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-[#2438A8] px-4 text-sm font-semibold text-white transition hover:bg-[#1D2F91] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2438A8] focus-visible:ring-offset-2"
                 >
-                    Crear descuento
+                    Crear cupón
                 </button>
             ) : (
                 <div className="mt-4 space-y-4 rounded-xl border border-[#E8EEF6] bg-white p-3.5 sm:p-4">
@@ -297,7 +297,7 @@ export function CustomerDiscountPanel({ order, currency, customerId, onCancel }:
                             {createDiscount.isPending && (
                                 <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                             )}
-                            {createDiscount.isPending ? 'Creando…' : 'Crear descuento'}
+                            {createDiscount.isPending ? 'Creando…' : 'Crear cupón'}
                         </button>
                     </div>
                 </div>
