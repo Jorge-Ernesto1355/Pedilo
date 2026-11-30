@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import type { CartLine, CartSelection, PublicMenuProduct } from './types'
+import type { CartLine, CartRemovedIngredient, CartSelection, PublicMenuProduct } from './types'
 import type { PublicDiscountPrice } from './publicCatalog.types'
 
 function getUnitPrice(product: PublicMenuProduct, selections: CartSelection[]) {
@@ -11,7 +11,12 @@ function getUnitPrice(product: PublicMenuProduct, selections: CartSelection[]) {
     )
 }
 
-function getLineKey(product: PublicMenuProduct, selections: CartSelection[]) {
+function getLineKey(
+    product: PublicMenuProduct,
+    selections: CartSelection[],
+    removedIngredients: CartRemovedIngredient[] = [],
+) {
+    // Mismo producto con otros ingredientes quitados = otro renglón; idéntico = se acumula.
     return [
         product.id,
         ...selections
@@ -20,11 +25,19 @@ function getLineKey(product: PublicMenuProduct, selections: CartSelection[]) {
                     `${selection.kind ?? 'product-option'}:${selection.groupId ?? ''}:${selection.id}:${selection.quantity}`,
             )
             .sort(),
+        ...removedIngredients.map((removed) => `without:${removed.ingredientId}`).sort(),
     ].join(':')
 }
 
-export function useOrderCart() {
-    const [lines, setLines] = useState<CartLine[]>([])
+export type CartAddDetails = {
+    /** Unidades a agregar (1 si se omite). */
+    quantity?: number
+    removedIngredients?: CartRemovedIngredient[]
+}
+
+/** `initialLines`: carrito que se retoma (borrador guardado u orden que se corrige). */
+export function useOrderCart(initialLines?: CartLine[]) {
+    const [lines, setLines] = useState<CartLine[]>(() => initialLines ?? [])
     const totalItems = useMemo(
         () => lines.reduce((total, line) => total + line.quantity, 0),
         [lines],
@@ -34,16 +47,32 @@ export function useOrderCart() {
         [lines],
     )
 
-    function add(product: PublicMenuProduct, selections: CartSelection[] = []) {
-        const key = getLineKey(product, selections)
+    function add(
+        product: PublicMenuProduct,
+        selections: CartSelection[] = [],
+        details: CartAddDetails = {},
+    ) {
+        const quantity = Math.max(1, Math.floor(details.quantity ?? 1))
+        const removedIngredients = details.removedIngredients ?? []
+        const key = getLineKey(product, selections, removedIngredients)
         const unitPrice = getUnitPrice(product, selections)
         setLines((current) => {
             const existing = current.find((line) => line.key === key)
             if (existing)
                 return current.map((line) =>
-                    line.key === key ? { ...line, quantity: line.quantity + 1 } : line,
+                    line.key === key ? { ...line, quantity: line.quantity + quantity } : line,
                 )
-            return [...current, { key, product, quantity: 1, selections, unitPrice }]
+            return [
+                ...current,
+                {
+                    key,
+                    product,
+                    quantity,
+                    selections,
+                    unitPrice,
+                    ...(removedIngredients.length > 0 ? { removedIngredients } : {}),
+                },
+            ]
         })
     }
 
@@ -51,7 +80,7 @@ export function useOrderCart() {
         setLines((current) => {
             const line = current.find((item) => item.key === key)
             if (!line) return current
-            const nextKey = getLineKey(line.product, selections)
+            const nextKey = getLineKey(line.product, selections, line.removedIngredients)
             const nextLine = {
                 ...line,
                 key: nextKey,
