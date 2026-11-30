@@ -67,6 +67,8 @@ export function getOrders(
         tableSessionId?: string
         /** Comanda: una tarjeta por cuenta de mesa con todas sus rondas. */
         groupTables?: boolean
+        /** Tablero de cocina: solo pedidos activos, del más antiguo al más reciente. */
+        kitchen?: boolean
     },
 ) {
     return request(() =>
@@ -92,6 +94,16 @@ export function getOrder(orderId: string, signal?: AbortSignal) {
             ...credentials,
             signal,
         }),
+    ).then((body) => body.order)
+}
+/** Tablero de cocina: "Entregar pedido". El pedido sigue READY y sale de la vista activa. */
+export function handOverOrder(orderId: string) {
+    return request(() =>
+        apiClient.post<{ order: Order }>(
+            `/businesses/orders/${orderId}/hand-over`,
+            {},
+            credentials,
+        ),
     ).then((body) => body.order)
 }
 export function updateOrderStatus(orderId: string, status: OrderStatus) {
