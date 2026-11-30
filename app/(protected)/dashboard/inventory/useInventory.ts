@@ -53,12 +53,18 @@ export function useMovements(ingredientId: string | null, page: number) {
     })
 }
 
-export function useRecipe(target: RecipeTarget | null) {
+/** Clave de la receta en caché: la comparten el editor de Inventario y la precarga de pedidos. */
+export function recipeQueryKey(businessId: string | null | undefined, target: RecipeTarget | null) {
+    return [...inventoryKey(businessId), 'recipe', target?.kind, target?.id] as const
+}
+
+export function useRecipe(target: RecipeTarget | null, options: { staleTime?: number } = {}) {
     const businessId = useAuthStore((state) => state.user?.businessId)
     return useQuery({
-        queryKey: [...inventoryKey(businessId), 'recipe', target?.kind, target?.id],
+        queryKey: recipeQueryKey(businessId, target),
         queryFn: () => getRecipe(businessId as string, target as RecipeTarget),
         enabled: Boolean(businessId && target),
+        staleTime: options.staleTime,
     })
 }
 
