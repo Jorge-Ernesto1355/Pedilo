@@ -4,6 +4,7 @@ import { QtyNumber } from '@/app/components/ui/QtyNumber'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, ChevronUp, Minus, Plus, ShoppingCart } from 'lucide-react'
 import type { useOrderCart } from '@/app/menu/[slug]/features/public-menu/useOrderCart'
+import { removedIngredientsLabel } from '@/app/menu/[slug]/features/public-menu/removedIngredients'
 
 const money = (value: number) => value.toLocaleString('es-MX', { minimumFractionDigits: 2 })
 
@@ -72,6 +73,11 @@ export function MobileCartBar({
                                                 .join(', ')}
                                         </p>
                                     )}
+                                    {line.removedIngredients?.length ? (
+                                        <p className="truncate text-[11px] font-semibold text-[#B42318]">
+                                            {removedIngredientsLabel(line.removedIngredients)}
+                                        </p>
+                                    ) : null}
                                 </div>
                                 <div className="flex h-8 shrink-0 items-center rounded-lg border border-[#DCE5F3]">
                                     <button
