@@ -111,6 +111,12 @@ describe('diseño seguro', () => {
         expect(design.text.title).toBe('<b>Hola</b>')
     })
 
+    it('conserva el ícono de sushi y cae al de la plantilla con uno desconocido', () => {
+        const fallback = designFromTemplate('clasica', 'X').stamp.icon
+        expect(normalizeDesign({ stamp: { icon: 'sushi' } }, 'X').stamp.icon).toBe('sushi')
+        expect(normalizeDesign({ stamp: { icon: 'bomb' } }, 'X').stamp.icon).toBe(fallback)
+    })
+
     it('reparte los sellos en columnas parejas', () => {
         const design = designFromTemplate('clasica', 'X')
         expect(gridColumns(design, 5)).toBe(5)

@@ -212,6 +212,25 @@ describe('Lealtad · editor en Ajustes', () => {
             })
     })
 
+    it('el ícono de sushi sella la tarjeta, se guarda y sobrevive a la recarga', () => {
+        openEditor()
+        openSection('sello')
+        cy.get('[data-cy="loyalty-stamp-icon-sushi"]').should('contain', 'Sushi').click()
+        cy.get('[data-cy="loyalty-stamp-icon-sushi"]').should('have.attr', 'data-checked', 'true')
+        // Los sellos llenos de la vista previa dibujan el rollo (dos elipses: aro y relleno).
+        cy.get(`${previewCard} [data-filled="true"] .lc-ink-icon ellipse`).should('have.length', 6)
+        cy.get(`${previewCard} [data-filled="false"] .lc-ink-icon`).should('not.exist')
+        cy.intercept('PUT', PROGRAM_URL).as('save')
+        cy.get('[data-cy="loyalty-save"]').click()
+        cy.wait('@save').its('response.statusCode').should('eq', 200)
+        cy.reload()
+        cy.get('#tarjeta-de-lealtad').scrollIntoView()
+        cy.get(`${previewCard} [data-filled="true"] .lc-ink-icon ellipse`).should('have.length', 6)
+        owner('GET', '/businesses/loyalty/program')
+            .its('body.program.design.stamp.icon')
+            .should('eq', 'sushi')
+    })
+
     it('salir con cambios sin guardar pide confirmación', () => {
         openEditor()
         cy.window().then((window) => {

@@ -11,12 +11,15 @@ export function ProductCard({
     onSelect,
     onAdd,
     readOnly = false,
+    alwaysCustomize = false,
 }: {
     product: PublicProduct
     onSelect: () => void
     onAdd: () => void
     /** Solo consulta (p. ej. restaurante cerrado): sin abrir opciones ni agregar. */
     readOnly?: boolean
+    /** El botón abre la personalización (receta, extras y cantidad) aunque no haya opciones. */
+    alwaysCustomize?: boolean
 }) {
     const hasOptions = hasAvailableOptions(product)
     const TitleWrapper = readOnly ? 'div' : 'button'
@@ -31,7 +34,10 @@ export function ProductCard({
         <article
             data-cy="public-product-card"
             data-product-id={product.id}
-            className="flex w-full gap-4 border-b border-[#E8EEF6] py-5 text-left last:border-b-0 last:pb-0 first:pt-0 sm:gap-5"
+            // Captura del restaurante: toda la tarjeta abre la personalización; los botones
+            // internos siguen siendo el control de teclado y su clic sube hasta aquí.
+            onClick={alwaysCustomize && !readOnly ? onSelect : undefined}
+            className={`flex w-full gap-4 border-b border-[#E8EEF6] py-5 text-left last:border-b-0 last:pb-0 first:pt-0 sm:gap-5 ${alwaysCustomize && !readOnly ? 'cursor-pointer [&:hover_h3]:text-[#2451C5]' : ''}`}
         >
             <div
                 data-product-image={product.id}
@@ -53,7 +59,12 @@ export function ProductCard({
             <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-4">
                     <TitleWrapper
-                        {...(readOnly ? {} : { type: 'button' as const, onClick: onSelect })}
+                        {...(readOnly
+                            ? {}
+                            : {
+                                  type: 'button' as const,
+                                  onClick: alwaysCustomize ? undefined : onSelect,
+                              })}
                         className="min-w-0 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
                     >
                         <h3 className="font-display text-base tracking-[-.025em] text-[#12234A]">
@@ -118,8 +129,8 @@ export function ProductCard({
                 {!readOnly && (
                     <button
                         type="button"
-                        onClick={hasOptions ? onSelect : handleAdd}
-                        aria-label={`${hasOptions ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
+                        onClick={alwaysCustomize ? undefined : hasOptions ? onSelect : handleAdd}
+                        aria-label={`${hasOptions ? 'Seleccionar opciones para' : alwaysCustomize ? 'Personalizar y agregar:' : 'Agregar al carrito:'} ${product.name}`}
                         className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#EEF3FF] px-3 py-2 text-xs font-bold text-[#2451C5] transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#E2EBFF] active:scale-[.98] sm:min-h-8 sm:px-2.5 sm:py-1.5"
                     >
                         {hasOptions ? (

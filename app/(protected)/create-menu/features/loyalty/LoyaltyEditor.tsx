@@ -40,9 +40,6 @@ import {
     CheckboxField,
     ColorField,
     EditorSection,
-    fieldError,
-    fieldInput,
-    fieldLabel,
     OptionGroup,
     RangeField,
     TextField,
@@ -57,6 +54,7 @@ import {
     validateDraft,
     type LoyaltyDraft,
 } from './loyaltyEditorModel'
+import { RewardProductPicker } from './RewardProductPicker'
 
 const SECTIONS = [
     'plantilla',
@@ -997,40 +995,19 @@ export function LoyaltyEditor({ program, business }: Props) {
                             </div>
                             {draft.rewardType === 'FREE_PRODUCT' ? (
                                 <div className="sm:col-span-2">
-                                    <label htmlFor="loyalty-reward-product" className={fieldLabel}>
-                                        Producto del premio
-                                    </label>
-                                    <select
-                                        id="loyalty-reward-product"
-                                        data-cy="loyalty-reward-product"
-                                        value={draft.rewardProductId ?? ''}
-                                        aria-invalid={Boolean(errors.rewardProductId)}
-                                        onChange={(event) =>
-                                            update('rewardProductId', event.target.value || null)
+                                    <RewardProductPicker
+                                        products={products.data}
+                                        loading={products.isLoading}
+                                        failed={products.isError}
+                                        onRetry={() => void products.refetch()}
+                                        value={draft.rewardProductId}
+                                        fallback={program.rewardProduct}
+                                        stampsRequired={required}
+                                        error={errors.rewardProductId}
+                                        onChange={(productId) =>
+                                            update('rewardProductId', productId)
                                         }
-                                        className={fieldInput}
-                                    >
-                                        <option value="">
-                                            {products.isLoading
-                                                ? 'Cargando productos…'
-                                                : 'Elige un producto'}
-                                        </option>
-                                        {(products.data ?? []).map((product) => (
-                                            <option key={product.id} value={product.id}>
-                                                {product.name} · ${Number(product.price).toFixed(2)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {products.isError ? (
-                                        <span className={fieldError}>
-                                            No pudimos cargar tus productos.
-                                        </span>
-                                    ) : null}
-                                    {errors.rewardProductId ? (
-                                        <span role="alert" className={fieldError}>
-                                            {errors.rewardProductId}
-                                        </span>
-                                    ) : null}
+                                    />
                                 </div>
                             ) : (
                                 <TextField

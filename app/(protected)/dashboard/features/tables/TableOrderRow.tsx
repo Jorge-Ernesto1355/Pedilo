@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Order, OrderStatus } from '@/src/lib/api/order-types'
-import { groupOrderOptions } from '../orders/orderDisplay'
+import { groupOrderOptions, removedIngredientsLabel } from '../orders/orderDisplay'
 import { formatBusinessTime, formatMoney } from '../dashboard-data/formatters'
 
 export const TABLE_TIMEZONE = 'America/Mazatlan'
@@ -63,6 +63,11 @@ export function TableOrderRow({
                     <li key={item.id ?? `${item.productId}-${index}`}>
                         <span className="mr-1 text-xs text-[#8996A9]">{item.quantity}×</span>
                         <span className="font-semibold">{item.productName ?? item.name}</span>
+                        {removedIngredientsLabel(item.removedIngredients) && (
+                            <span className="block pl-5 text-xs font-semibold text-[#B42318]">
+                                {removedIngredientsLabel(item.removedIngredients)}
+                            </span>
+                        )}
                         {groupOrderOptions(item.options).map((group) => (
                             <span key={group.name} className="block pl-5 text-xs text-[#65738A]">
                                 {group.name}:{' '}

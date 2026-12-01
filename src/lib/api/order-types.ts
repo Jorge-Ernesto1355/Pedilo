@@ -91,7 +91,10 @@ export type OrderItem = {
         name?: string
         price?: number
     }>
+    /** "Sin cebolla": ingredientes de la receta que se quitaron en este renglón. */
+    removedIngredients?: OrderItemRemovedIngredient[]
 }
+export type OrderItemRemovedIngredient = { ingredientId: string; name: string }
 export type OrderStatusHistory = { id?: string; status: OrderStatus; createdAt: string }
 export type Order = {
     id: string
@@ -147,6 +150,11 @@ export type Order = {
     cancelledAt?: string | null
     /** Motivo opcional que dio el personal al cancelar (p. ej. al quitarlo de la cuenta). */
     cancelledReason?: string | null
+    /**
+     * Tablero de cocina: cuándo se entregó al cliente. El pedido sigue READY (ventas, lealtad
+     * y cuentas de mesa no cambian); solo sale de la vista activa de cocina.
+     */
+    handedOverAt?: string | null
 }
 export type OrderLoyaltyReward = {
     id: string
@@ -231,6 +239,8 @@ export type RestaurantOrderItemPayload = {
     quantity: number
     optionIds?: string[]
     comboChoiceIds?: string[]
+    /** Ingredientes de la receta del producto que se quitan en este renglón. */
+    removedIngredientIds?: string[]
 }
 export type CreateRestaurantOrderPayload = {
     customerName?: string

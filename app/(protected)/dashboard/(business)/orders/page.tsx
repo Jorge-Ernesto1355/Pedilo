@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
     ArrowRight,
     Armchair,
@@ -43,7 +44,10 @@ import { DashboardErrorState } from '../../components/DashboardErrorState'
 import { OrdersSkeleton } from '../../components/DashboardSkeletons'
 import { EmptyState } from '../../components/EmptyState'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
-import { groupOrderOptions } from '../../features/orders/orderDisplay'
+import {
+    groupOrderOptions,
+    removedIngredientsLabel,
+} from '../../features/orders/orderDisplay'
 import { CustomerDiscountPanel } from '../../features/orders/CustomerDiscountPanel'
 import { TableOrderDecision } from '../../features/orders/tables/TableOrderDecision'
 import { TableAccountCard } from '../../features/orders/tables/TableAccountCard'
@@ -90,6 +94,9 @@ import {
     OrderLoyaltyDiscount,
 } from '../../features/orders/loyalty/OrderLoyaltyChip'
 import { OrderCustomerReward } from '../../features/orders/loyalty/OrderCustomerReward'
+import { KitchenBoard } from '../../features/orders/kitchen/KitchenBoard'
+
+type OrdersView = 'kitchen' | 'history'
 
 type OrderLoyaltyProps = {
     program: LoyaltyProgram | undefined
@@ -162,6 +169,12 @@ function averagePreparationMinutes(orders: Order[]) {
 }
 
 export default function OrdersPage() {
+    // Cocina (tablero por etapas) es la vista principal; el historial completo con búsqueda y
+    // filtros vive en ?vista=historial.
+    const searchParams = useSearchParams()
+    const router = useRouter()
+    const pathname = usePathname()
+    const view: OrdersView = searchParams.get('vista') === 'historial' ? 'history' : 'kitchen'
     const [page, setPage] = useState(1)
     const [status, setStatus] = useState<OrderStatus | undefined>()
     const [period, setPeriod] = useState<OrderPeriod | undefined>()
@@ -192,14 +205,18 @@ export default function OrdersPage() {
         period,
         // Una sola tarjeta por cuenta de mesa, con todas sus rondas.
         groupTables: true,
-    })
+    }, { enabled: view === 'history' })
     const statusCounts = useOrderStatusCounts({
         period,
         search: debouncedSearch || undefined,
         groupTables: true,
-    })
+    }, { enabled: view === 'history' })
     const detail = useOrder(selectedId)
-    const mutation = useOrderStatusMutation()
+    // En Cocina la tarjeta que cambia de columna ya confirma el cambio: solo se avisan errores.
+    const mutation = useOrderStatusMutation({
+        notifySuccess: view === 'history',
+        refetchAfterSuccess: view === 'history',
+    })
     const business = useCurrentBusiness()
     // La tarjeta solo hace falta para el botón "Enviar tarjeta" de pedidos por transferencia:
     // se consulta únicamente cuando hay uno a la vista (o abierto en el detalle).
@@ -244,9 +261,18 @@ export default function OrdersPage() {
         return () => document.removeEventListener('visibilitychange', markVisibleOrders)
     }, [markReviewed, query.data, query.isFetching, query.isSuccess, unseenOrderIds])
 
-    function changeStatus(orderId: string, next: OrderStatus) {
+    function changeView(next: OrdersView) {
+        const params = new URLSearchParams(searchParams.toString())
+        if (next === 'history') params.set('vista', 'historial')
+        else params.delete('vista')
+        const search = params.toString()
+        router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false })
+    }
+
+    function changeStatus(orderId: string, next: OrderStatus, knownOrder?: Order) {
         setMutationErrorOrderId(null)
         const order =
+            knownOrder ??
             query.data?.orders.find((item) => item.id === orderId) ??
             (detail.data?.id === orderId ? detail.data : undefined)
         mutation.mutateStatus(
@@ -273,6 +299,94 @@ export default function OrdersPage() {
         setPage(1)
         clearSearch()
     }
+
+    const viewSwitch = <OrdersViewSwitch view={view} onChange={changeView} />
+    const newOrderButton = (
+        <button
+            type="button"
+            onClick={() => setNewOrderOpen(true)}
+            className="inline-flex h-11 items-center justify-center rounded-full bg-[#1D5BFF] px-5 text-sm font-bold text-white shadow-[0_7px_18px_rgb(29_91_255_/_0.2)] transition hover:bg-[#174BD4] focus:outline-none focus:ring-4 focus:ring-[#1D5BFF]/15"
+        >
+            + Nueva orden
+        </button>
+    )
+    // Detalle, edición, cliente y captura: los mismos en las dos vistas.
+    const overlays = (
+        <>
+            {selectedId && (
+                <OrderDetailModal
+                    order={detail.data}
+                    isLoading={detail.isLoading}
+                    currency={currency}
+                    timezone={timezone}
+                    isUpdating={mutation.pendingOrderIds.has(selectedId)}
+                    hasMutationError={mutationErrorOrderId === selectedId}
+                    errorMessage={
+                        mutation.error ? statusErrorMessage(mutation.error) : undefined
+                    }
+                    onClose={() => setSelectedId(null)}
+                    onStatusChange={changeStatus}
+                    onEdit={setEditingOrder}
+                    onAssignCustomer={setAssigningCustomerOrder}
+                    paymentCard={paymentCardQuery.data?.paymentCard ?? null}
+                    businessName={business.data?.name ?? 'Restaurante'}
+                    loyalty={orderLoyalty}
+                />
+            )}
+            {newOrderOpen && (
+                <LazyNewRestaurantOrderDrawer open onClose={() => setNewOrderOpen(false)} />
+            )}
+            {editingOrder && (
+                <LazyEditOrderModal
+                    order={editingOrder}
+                    onClose={() => setEditingOrder(null)}
+                    onSaved={(updated) => {
+                        setEditingOrder(null)
+                        setSelectedId(updated.id)
+                    }}
+                />
+            )}
+            {assigningCustomerOrder && (
+                <LazyAssignOrderCustomerModal
+                    order={assigningCustomerOrder}
+                    onClose={() => setAssigningCustomerOrder(null)}
+                    onSaved={(updated) => {
+                        setAssigningCustomerOrder(null)
+                        setSelectedId(updated.id)
+                    }}
+                />
+            )}
+        </>
+    )
+
+    if (view === 'kitchen')
+        return (
+            // Escritorio: el tablero ocupa exactamente la pantalla bajo la navegación (85 px + 1
+            // de borde) y cada columna hace scroll por su cuenta. Pantallas chicas: scroll normal
+            // con pestañas.
+            <main className="bg-[#F3F7FB] lg:h-[calc(100svh-86px)] lg:overflow-hidden">
+                <KitchenBoard
+                    onOpenOrder={setSelectedId}
+                    onStatusChange={(orderId, next, order) => changeStatus(orderId, next, order)}
+                    statusPendingIds={mutation.pendingOrderIds}
+                    statusErrorOrderId={mutationErrorOrderId}
+                    statusErrorMessage={
+                        mutation.error ? statusErrorMessage(mutation.error) : undefined
+                    }
+                    onShowApprovals={() => {
+                        setPage(1)
+                        setStatus('PENDING_APPROVAL')
+                        changeView('history')
+                    }}
+                    viewSwitch={viewSwitch}
+                    newOrderButton={newOrderButton}
+                    businessName={business.data?.name ?? 'Restaurante'}
+                    currency={currency}
+                    timezone={timezone}
+                />
+                {overlays}
+            </main>
+        )
 
     // isPending (no isLoading): mientras la query está deshabilitada por falta de businessId
     // no hay datos ni petición; pintar la lista vacía y saltar luego al skeleton parpadea.
@@ -338,6 +452,7 @@ export default function OrdersPage() {
                             <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.055em] text-[#12234A]">
                                 Pedidos
                             </h1>
+                            <div className="mt-3">{viewSwitch}</div>
                             <p className="mt-2 max-w-xl text-sm text-[#65738A]">
                                 Aquí tienes todos los pedidos en curso. Solo presiona “Preparar”
                                 cuando estés listo.
@@ -491,13 +606,7 @@ export default function OrdersPage() {
                                 className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`}
                             />
                         </button>
-                        <button
-                            type="button"
-                            onClick={() => setNewOrderOpen(true)}
-                            className="inline-flex h-11 items-center justify-center rounded-full bg-[#1D5BFF] px-5 text-sm font-bold text-white shadow-[0_7px_18px_rgb(29_91_255_/_0.2)] transition hover:bg-[#174BD4] focus:outline-none focus:ring-4 focus:ring-[#1D5BFF]/15"
-                        >
-                            + Nueva orden
-                        </button>
+                        {newOrderButton}
                     </div>
                 </div>
                 <select
@@ -624,49 +733,7 @@ export default function OrdersPage() {
                         </div>
                     </div>
                 )}
-                {selectedId && (
-                    <OrderDetailModal
-                        order={detail.data}
-                        isLoading={detail.isLoading}
-                        currency={currency}
-                        timezone={timezone}
-                        isUpdating={mutation.pendingOrderIds.has(selectedId)}
-                        hasMutationError={mutationErrorOrderId === selectedId}
-                        errorMessage={
-                            mutation.error ? statusErrorMessage(mutation.error) : undefined
-                        }
-                        onClose={() => setSelectedId(null)}
-                        onStatusChange={changeStatus}
-                        onEdit={setEditingOrder}
-                        onAssignCustomer={setAssigningCustomerOrder}
-                        paymentCard={paymentCardQuery.data?.paymentCard ?? null}
-                        businessName={business.data?.name ?? 'Restaurante'}
-                        loyalty={orderLoyalty}
-                    />
-                )}
-                {newOrderOpen && (
-                    <LazyNewRestaurantOrderDrawer open onClose={() => setNewOrderOpen(false)} />
-                )}
-                {editingOrder && (
-                    <LazyEditOrderModal
-                        order={editingOrder}
-                        onClose={() => setEditingOrder(null)}
-                        onSaved={(updated) => {
-                            setEditingOrder(null)
-                            setSelectedId(updated.id)
-                        }}
-                    />
-                )}
-                {assigningCustomerOrder && (
-                    <LazyAssignOrderCustomerModal
-                        order={assigningCustomerOrder}
-                        onClose={() => setAssigningCustomerOrder(null)}
-                        onSaved={(updated) => {
-                            setAssigningCustomerOrder(null)
-                            setSelectedId(updated.id)
-                        }}
-                    />
-                )}
+                {overlays}
                 <footer className="flex flex-col gap-3 border-t border-[#DCE5F3] pt-5 text-sm text-[#65738A] sm:flex-row sm:items-center sm:justify-between">
                     <span className="inline-flex items-center gap-2 text-base font-semibold text-[#53647D]">
                         <ClipboardList className="size-5" />
@@ -684,6 +751,38 @@ export default function OrdersPage() {
                 </footer>
             </div>
         </main>
+    )
+}
+
+function OrdersViewSwitch({
+    view,
+    onChange,
+}: {
+    view: OrdersView
+    onChange: (view: OrdersView) => void
+}) {
+    const options: { value: OrdersView; label: string }[] = [
+        { value: 'kitchen', label: 'Cocina' },
+        { value: 'history', label: 'Historial' },
+    ]
+    return (
+        <div
+            role="group"
+            aria-label="Vista de pedidos"
+            className="inline-flex rounded-xl border border-[#D7E1EF] bg-white p-1"
+        >
+            {options.map((option) => (
+                <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={view === option.value}
+                    onClick={() => onChange(option.value)}
+                    className={`min-h-9 rounded-lg px-3.5 text-sm font-bold transition ${view === option.value ? 'bg-[#12234A] text-white' : 'text-[#53647D] hover:text-[#12234A]'}`}
+                >
+                    {option.label}
+                </button>
+            ))}
+        </div>
     )
 }
 
@@ -895,6 +994,11 @@ function OrderCard({
                                         {item.productName ?? item.name ?? item.productId}
                                     </span>
                                 </p>
+                                {removedIngredientsLabel(item.removedIngredients) && (
+                                    <p className="mt-1 truncate text-xs font-semibold text-[#B42318]">
+                                        {removedIngredientsLabel(item.removedIngredients)}
+                                    </p>
+                                )}
                                 {groupOrderOptions(item.options).length > 0 && (
                                     <div className="mt-1 space-y-0.5 text-xs text-[#71819A]">
                                         {groupOrderOptions(item.options).map((group) => (
@@ -1002,8 +1106,12 @@ function OrderCard({
                             <LoaderCircle className="size-3.5 animate-spin" /> Guardando orden…
                         </span>
                     ) : isUncertain ? (
-                        <span className="text-xs font-semibold text-[#9A6500]" role="status">
-                            Verifica la lista para confirmar
+                        <span
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A6500]"
+                            role="status"
+                        >
+                            <RefreshCw className="size-3.5" aria-hidden="true" /> Sin confirmar ·
+                            se reintenta sola
                         </span>
                     ) : order.status === 'PENDING_APPROVAL' ? (
                         <TableOrderDecision orderId={order.id} orderNumber={order.orderNumber} />
@@ -1022,7 +1130,11 @@ function OrderCard({
                             {isUpdating ? 'Actualizando…' : meta.actionLabel}
                         </button>
                     ) : null}
-                    {!isCreating && !isUncertain && canCancelOrder(order) && (
+                    {/* Ya lista, la orden está hecha: en el historial no se ofrece cancelarla. */}
+                    {!isCreating &&
+                        !isUncertain &&
+                        order.status !== 'READY' &&
+                        canCancelOrder(order) && (
                         <button
                             type="button"
                             disabled={isUpdating}
@@ -1359,6 +1471,13 @@ function OrderDetailModal({
                                                 {item.quantity} ×{' '}
                                                 {item.productName ?? item.name ?? item.productId}
                                             </p>
+                                            {removedIngredientsLabel(item.removedIngredients) && (
+                                                <p className="mt-1 text-xs font-semibold text-[#B42318]">
+                                                    {removedIngredientsLabel(
+                                                        item.removedIngredients,
+                                                    )}
+                                                </p>
+                                            )}
                                             {groupOrderOptions(item.options).length > 0 && (
                                                 <div className="mt-2 space-y-2">
                                                     {groupOrderOptions(item.options).map(

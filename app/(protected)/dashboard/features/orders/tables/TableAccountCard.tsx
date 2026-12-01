@@ -6,7 +6,7 @@ import { Armchair, ArrowRight, ChefHat, Clock3, LoaderCircle, StickyNote, X } fr
 import type { Order, OrderListTableSession, OrderStatus } from '@/src/lib/api/order-types'
 import { formatBusinessTime, formatMoney } from '../../dashboard-data/formatters'
 import { Confirm } from '../delivery/OrderDeliveryPanel'
-import { groupOrderOptions } from '../orderDisplay'
+import { groupOrderOptions, removedIngredientsLabel } from '../orderDisplay'
 import { nextStatus, statusMeta } from '../orderStatusMeta'
 import { TableOrderDecision } from './TableOrderDecision'
 
@@ -163,6 +163,11 @@ export function TableAccountCard({
                                         <span className="font-bold">
                                             {item.productName ?? item.name ?? item.productId}
                                         </span>
+                                        {removedIngredientsLabel(item.removedIngredients) && (
+                                            <span className="block pl-6 text-xs font-semibold text-[#B42318]">
+                                                {removedIngredientsLabel(item.removedIngredients)}
+                                            </span>
+                                        )}
                                         {groupOrderOptions(item.options).map((group) => (
                                             <span
                                                 key={group.name}

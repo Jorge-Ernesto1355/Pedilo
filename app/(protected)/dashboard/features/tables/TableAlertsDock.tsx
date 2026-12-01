@@ -120,7 +120,7 @@ export function TableAlertsDock() {
                 data-urgent={urgent}
                 onClick={() => setOpen(true)}
                 aria-label={`Avisos de mesas: ${total}. ${headline(data)}`}
-                className={`fixed bottom-[calc(var(--mobile-nav-h)+1rem)] left-4 z-40 flex h-11 max-w-[calc(100vw-11.5rem)] items-center gap-2 rounded-full px-4 text-sm font-bold shadow-[0_8px_24px_rgb(18_35_74_/_0.18)] transition sm:bottom-[calc(var(--mobile-nav-h)+1.5rem)] sm:left-6 sm:max-w-sm ${
+                className={`fixed bottom-[calc(var(--mobile-nav-h)+var(--kitchen-bar-h,0px)+1rem)] left-4 z-40 flex h-11 max-w-[calc(100vw-11.5rem)] items-center gap-2 rounded-full px-4 text-sm font-bold shadow-[0_8px_24px_rgb(18_35_74_/_0.18)] transition sm:bottom-[calc(var(--mobile-nav-h)+var(--kitchen-bar-h,0px)+1.5rem)] sm:left-6 sm:max-w-sm ${
                     urgent
                         ? 'bg-[#C2341F] text-white hover:bg-[#A82B18]'
                         : 'bg-[#FFF1E3] text-[#8A4205] ring-1 ring-[#F2B77E] hover:bg-[#FFE7D0]'
@@ -149,7 +149,7 @@ export function TableAlertsDock() {
         <section
             data-testid="table-alerts-panel"
             aria-label="Avisos de mesas"
-            className="fixed bottom-[calc(var(--mobile-nav-h)+1rem)] left-3 right-3 z-40 flex max-h-[min(70svh,34rem)] flex-col overflow-hidden rounded-2xl border border-[#DCE5F3] bg-white shadow-[0_24px_60px_-20px_rgb(13_36_87_/_0.45)] sm:left-6 sm:right-auto sm:w-[26rem]"
+            className="fixed bottom-[calc(var(--mobile-nav-h)+var(--kitchen-bar-h,0px)+1rem)] left-3 right-3 z-40 flex max-h-[min(70svh,34rem)] flex-col overflow-hidden rounded-2xl border border-[#DCE5F3] bg-white shadow-[0_24px_60px_-20px_rgb(13_36_87_/_0.45)] sm:left-6 sm:right-auto sm:w-[26rem]"
         >
             <header className="flex items-center justify-between gap-3 border-b border-[#E8EEF6] px-4 py-3">
                 <h2 className="text-sm font-bold text-[#12234A]">Avisos de mesas · {total}</h2>

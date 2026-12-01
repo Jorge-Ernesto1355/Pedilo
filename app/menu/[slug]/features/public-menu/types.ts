@@ -11,10 +11,14 @@ export type CartSelection = {
     groupId?: string
     productId?: string
 }
+/** Ingrediente de la receta que el cliente pidió quitar ("Sin cebolla"). */
+export type CartRemovedIngredient = { ingredientId: string; name: string }
 export type CartLine = {
     key: string
     product: PublicProduct
     quantity: number
     selections: CartSelection[]
     unitPrice: number
+    /** Solo de este renglón: la receta del producto no cambia. */
+    removedIngredients?: CartRemovedIngredient[]
 }

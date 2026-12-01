@@ -8,6 +8,7 @@ import { DashboardNav } from '@/app/(protected)/dashboard/DashboardNav'
 import { RedirectedUrls } from '@/src/lib/RedirectUrls'
 import React from 'react'
 import { OrderEventsRuntime } from './dashboard/features/orders/OrderEventsRuntime'
+import { OrderOutboxRuntime } from './dashboard/features/orders/outbox/OrderOutboxRuntime'
 import { GlobalNewOrderButton } from './GlobalNewOrderButton'
 import { TableAlertsDock } from './dashboard/features/tables/TableAlertsDock'
 import { StockAlertsRuntime } from './dashboard/inventory/StockAlertsRuntime'
@@ -39,6 +40,7 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
         <AuthHydration user={user} initialBusiness={toInitialBusiness(currentBusiness)}>
             <div className="has-mobile-nav">
                 <OrderEventsRuntime />
+                <OrderOutboxRuntime />
                 <StockAlertsRuntime />
                 <GlobalNewOrderButton />
                 <TableAlertsDock />
