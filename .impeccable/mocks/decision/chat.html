@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter+Tight:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{font-family:'Inter Tight',sans-serif;color:#12234a;background:#f5f8fc}
+nav{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 64px;border-bottom:1px solid #dce5f3}
+.logo{font:700 24px Sora;letter-spacing:-.04em;display:flex;gap:10px;align-items:center}
+.logo i{width:32px;height:32px;background:#2451c5;border-radius:9px;display:block}
+.links{display:flex;gap:32px;font-weight:600;font-size:15px;color:#65738a}
+.cta{background:#2451c5;color:#fff;font-weight:700;font-size:15px;padding:13px 20px;border-radius:10px}
+main{display:grid;grid-template-columns:640px 1fr;gap:56px;padding:56px 64px 0;height:824px}
+.k{font:500 13px 'IBM Plex Mono';color:#2451c5;letter-spacing:.06em;text-transform:uppercase}
+h1{font:600 84px/0.94 Sora;letter-spacing:-.065em;margin:22px 0 28px}
+h1 s{color:#8996a9;text-decoration-thickness:5px}
+p.lead{font-size:20px;line-height:1.5;color:#4a5878;max-width:520px}
+.btns{display:flex;gap:16px;margin-top:36px;align-items:center}
+.btn{background:#2451c5;color:#fff;font-weight:700;font-size:17px;padding:18px 26px;border-radius:12px}
+.ghost{font-weight:700;font-size:17px;padding:18px 6px}
+.facts{display:flex;gap:28px;margin-top:44px;padding-top:24px;border-top:1px solid #dce5f3;font-size:15px;font-weight:600;color:#4a5878}
+.phone{justify-self:end;width:520px;height:760px;background:#fff;border:1px solid #dce5f3;border-radius:28px 28px 0 0;overflow:hidden;display:flex;flex-direction:column}
+.ph{display:flex;gap:12px;align-items:center;padding:18px 22px;border-bottom:1px solid #eef2f8}
+.av{width:40px;height:40px;border-radius:50%;background:#eaf0ff;display:grid;place-items:center;font:700 15px Sora;color:#2451c5}
+.ph b{display:block;font-size:16px}.ph small{color:#8996a9;font-size:13px}
+.thread{flex:1;padding:22px;display:flex;flex-direction:column;gap:10px;background:#f5f8fc}
+.m{max-width:78%;padding:11px 14px;border-radius:14px;font-size:15px;line-height:1.35;background:#fff;border:1px solid #e3e9f3}
+.m.old{opacity:.38}
+.m.me{align-self:flex-end;background:#e4f4e9;border-color:#cbe8d4}
+.order{align-self:flex-end;width:86%;background:#fff;border:2px solid #2451c5;border-radius:16px;padding:18px 20px;margin-top:8px}
+.order .t{display:flex;justify-content:space-between;font:600 13px 'IBM Plex Mono';color:#2451c5}
+.order h3{font:600 22px Sora;letter-spacing:-.03em;margin:8px 0 12px}
+.row{display:flex;justify-content:space-between;font-size:15px;padding:5px 0;color:#34425f}
+.row.tot{border-top:1px solid #dce5f3;margin-top:8px;padding-top:10px;font-weight:700;color:#12234a;font-size:17px}
+.tag{display:inline-block;margin-top:12px;font-size:13px;font-weight:700;color:#23814c;background:#e4f4e9;padding:6px 10px;border-radius:7px}
+</style></head><body>
+<nav><div class="logo"><i></i>pedilo</div>
+<div class="links"><span>Cómo funciona</span><span>Delivery</span><span>Tarjeta de lealtad</span><span>Preguntas</span></div>
+<div style="display:flex;gap:22px;align-items:center;font-weight:600;color:#65738a">Iniciar sesión<span class="cta">Crear mi menú gratis</span></div></nav>
+<main>
+<section>
+<div class="k">Para restaurantes que venden por WhatsApp</div>
+<h1>Menos <s>“¿qué tienen hoy?”</s><br>Más pedidos listos.</h1>
+<p class="lead">Comparte tu menú, recibe cada pedido completo en WhatsApp, mándalo con tu repartidor y premia a quien vuelve.</p>
+<div class="btns"><span class="btn">Crear mi menú gratis →</span><span class="ghost">Ver cómo funciona →</span></div>
+<div class="facts"><span>✓ Gratis</span><span>✓ Sin app para tu cliente</span><span>✓ Tu repartidor, sin app</span></div>
+</section>
+<div class="phone">
+<div class="ph"><span class="av">TL</span><div><b>Taquería Lupita</b><small>WhatsApp del negocio</small></div></div>
+<div class="thread">
+<div class="m old">Hola, ¿qué tienen hoy?</div>
+<div class="m old">¿Me mandas foto del menú?</div>
+<div class="m old">¿Cuánto cobran de envío a la Del Valle?</div>
+<div class="m me old">Te paso el menú 👇</div>
+<div class="order">
+<div class="t"><span>PEDIDO #1042</span><span>A DOMICILIO</span></div>
+<h3>Ana López</h3>
+<div class="row"><span>4 × Tacos al pastor</span><span>$88</span></div>
+<div class="row"><span>1 × Gringa · sin cebolla</span><span>$65</span></div>
+<div class="row"><span>Envío · 3.2 km</span><span>$35</span></div>
+<div class="row tot"><span>Total</span><span>$188</span></div>
+<span class="tag">Sello 7 de 8 en su tarjeta</span>
+</div>
+</div></div>
+</main>
+</body></html>

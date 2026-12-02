@@ -1,60 +1,44 @@
-import {
-    ArrowRight,
-    Check,
-    ClipboardList,
-    ExternalLink,
-    Link2,
-    Menu,
-    MessageCircle,
-    PackageCheck,
-    Plus,
-    ShoppingBag,
-    Store,
-    UtensilsCrossed,
-} from 'lucide-react'
+import { Check, QrCode } from 'lucide-react'
 import Image from 'next/image'
+import Link from 'next/link'
 import LogoPedilo from '../../public/logoPediloSinfondo.png'
 import FaqList from './components/FaqList'
-import Playground from './components/Playground'
+import HeroThread from './components/HeroThread'
+import KitchenDemo from './components/KitchenDemo'
+import OrderRail from './components/OrderRail'
+import RotatingQuestion from './components/RotatingQuestion'
+import StampDemo from './components/StampDemo'
 
-const menuItems = [
-    { name: 'Chilaquiles verdes', detail: 'Con huevo y frijoles', price: '$95' },
-    { name: 'Molletes gratinados', detail: 'Pan, frijoles y queso', price: '$78' },
-    { name: 'Café de olla', detail: 'Canela y piloncillo', price: '$35' },
+const navLinks = [
+    { href: '#como-funciona', label: 'Cómo funciona' },
+    { href: '#delivery', label: 'Delivery' },
+    { href: '#lealtad', label: 'Tarjeta de lealtad' },
+    { href: '#preguntas', label: 'Preguntas' },
 ]
 
-const steps = [
-    {
-        number: '01',
-        title: 'Arma tu menú',
-        description: 'Agrega productos, precios, fotos y opciones desde tu celular.',
-        icon: Menu,
-    },
-    {
-        number: '02',
-        title: 'Comparte tu enlace',
-        description: 'Ponlo en tu WhatsApp, Instagram, Facebook o código QR.',
-        icon: Link2,
-    },
-    {
-        number: '03',
-        title: 'Recibe el pedido completo',
-        description: 'Pedilo lo ordena y lo manda a tu WhatsApp para que solo confirmes.',
-        icon: ClipboardList,
-    },
+const included = [
+    'Menú en línea con fotos y opciones',
+    'Pedidos completos en tu WhatsApp',
+    'Envíos por distancia con tus repartidores',
+    'Tarjeta de lealtad con tu diseño',
+    'Pedidos desde la mesa con QR',
 ]
 
-function Logo() {
+const focusRing =
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2451c5]'
+
+function Logo({ eager = false }: { eager?: boolean }) {
     return (
         <a
             href="#main-content"
-            className="inline-flex items-center gap-2.5 text-xl font-bold tracking-[-0.04em]"
+            className={`inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-[-0.04em] ${focusRing}`}
         >
             <Image
                 src={LogoPedilo}
-                alt="Logo de Pedilo"
+                alt=""
                 width={36}
                 height={36}
+                loading={eager ? 'eager' : 'lazy'}
                 className="size-9"
             />
             <span>pedilo</span>
@@ -62,497 +46,302 @@ function Logo() {
     )
 }
 
-function ActionLink({
-    children,
-    href,
-    variant = 'primary',
-}: {
-    children: React.ReactNode
-    href: string
-    variant?: 'primary' | 'secondary'
-}) {
+function PrimaryAction({ className = '' }: { className?: string }) {
     return (
-        <a
-            href={href}
-            className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold shadow-[0_8px_20px_rgb(37_84_196_/_0.16)] transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${variant === 'primary' ? 'bg-gradient-to-br from-primary to-[#244fc0] text-primary-foreground hover:shadow-[0_12px_28px_rgb(37_84_196_/_0.24)]' : 'border border-background/25 bg-background/5 text-background shadow-none hover:bg-background/10'}`}
+        <Link
+            href="/auth/register"
+            className={`inline-flex min-h-13 items-center justify-center gap-2 rounded-xl bg-[#2451c5] px-6 text-base font-bold text-white transition-colors hover:bg-[#1e40af] ${focusRing} ${className}`}
         >
-            {children}
-        </a>
-    )
-}
-
-function MenuPreview() {
-    return (
-        <div className="overflow-hidden rounded-[1.75rem] border border-white/80 bg-card/95 shadow-[0_24px_60px_rgb(25_54_120_/_0.14),12px_14px_0_var(--color-accent)] backdrop-blur-sm">
-            <div className="flex items-center justify-between border-b border-border/80 px-5 py-4 sm:px-6">
-                <div className="flex items-center gap-3">
-                    <span className="grid size-9 place-items-center rounded-xl bg-accent text-primary shadow-inner">
-                        <Store className="size-4" />
-                    </span>
-                    <div>
-                        <p className="text-sm font-bold">La Esquina</p>
-                        <p className="text-xs text-muted-foreground">Menú del día</p>
-                    </div>
-                </div>
-                <ShoppingBag className="size-5 text-muted-foreground" />
-            </div>
-            <div className="bg-gradient-to-br from-secondary/80 via-secondary/45 to-[#eef4ff] p-5 sm:p-6">
-                <div className="mb-5 flex items-end justify-between gap-4">
-                    <div>
-                        <p className="mb-1 text-xs font-bold uppercase tracking-[0.14em] text-primary">
-                            Hoy en La Esquina
-                        </p>
-                        <h2 className="font-display text-3xl leading-none tracking-[-0.04em]">
-                            Elige algo rico
-                        </h2>
-                    </div>
-                    <span className="border border-primary/20 bg-card px-2.5 py-1 text-xs font-semibold text-primary">
-                        Abierto
-                    </span>
-                </div>
-                <div className="mb-4 flex gap-2 overflow-x-auto pb-1 text-xs font-semibold">
-                    <span className="shrink-0 bg-primary px-3 py-2 text-primary-foreground">
-                        Más pedidos
-                    </span>
-                    <span className="shrink-0 border border-border bg-card px-3 py-2 text-muted-foreground">
-                        Desayunos
-                    </span>
-                    <span className="shrink-0 border border-border bg-card px-3 py-2 text-muted-foreground">
-                        Bebidas
-                    </span>
-                </div>
-                <div className="space-y-2">
-                    {menuItems.map((item) => (
-                        <div
-                            key={item.name}
-                            className="flex items-center gap-3 rounded-xl border border-border/75 bg-card/95 p-3 shadow-[0_3px_10px_rgb(30_64_175_/_0.04)]"
-                        >
-                            <div className="grid size-11 shrink-0 rounded-lg bg-accent text-primary">
-                                <UtensilsCrossed className="m-auto size-4" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-bold">{item.name}</p>
-                                <p className="truncate text-xs text-muted-foreground">
-                                    {item.detail}
-                                </p>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-sm font-bold">{item.price}</p>
-                                <span
-                                    className="mt-1 inline-flex size-6 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-[0_3px_8px_rgb(37_84_196_/_0.2)]"
-                                    aria-label={`Agregar ${item.name}`}
-                                >
-                                    <Plus className="size-3.5" />
-                                </span>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-t border-border/80 bg-card px-5 py-4 sm:px-6">
-                <div>
-                    <p className="text-xs text-muted-foreground">Tu pedido</p>
-                    <p className="text-sm font-bold">3 productos · $208</p>
-                </div>
-                <span className="rounded-lg bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-[0_5px_12px_rgb(37_84_196_/_0.18)]">
-                    Enviar pedido
-                </span>
-            </div>
-        </div>
-    )
-}
-
-function WhatsAppPreview() {
-    return (
-        <div className="rounded-[1.25rem] border border-[#b8ddc6] bg-[#f3fbf5]/95 p-5 shadow-[0_18px_36px_rgb(22_101_52_/_0.12)] backdrop-blur-sm sm:p-6">
-            <div className="mb-5 flex items-center gap-3 border-b border-[#cfe8d6] pb-4">
-                <span className="grid size-9 place-items-center rounded-full bg-[#d8f3df] text-[#16803d]">
-                    <MessageCircle className="size-5 fill-current" />
-                </span>
-                <div>
-                    <p className="text-sm font-bold text-[#166534]">Pedido nuevo</p>
-                    <p className="text-xs text-[#4b8060]">WhatsApp · hace un momento</p>
-                </div>
-            </div>
-            <p className="mb-4 text-sm font-bold text-[#173b25]">Pedido de Ana López</p>
-            <div className="space-y-2 border-b border-[#cfe8d6] pb-4 text-sm text-[#31583d]">
-                <div className="flex justify-between gap-4">
-                    <span>2 × Chilaquiles verdes</span>
-                    <span>$190</span>
-                </div>
-                <div className="flex justify-between gap-4">
-                    <span>1 × Café de olla</span>
-                    <span>$35</span>
-                </div>
-                <div className="flex justify-between gap-4">
-                    <span>Entrega: pasaré a recoger</span>
-                    <span>—</span>
-                </div>
-            </div>
-            <div className="flex items-center justify-between pt-4 text-sm font-bold text-[#173b25]">
-                <span>Total</span>
-                <span>$225</span>
-            </div>
-        </div>
+            Crear mi menú gratis
+        </Link>
     )
 }
 
 export default function Page() {
     return (
-        <main id="main-content" className="overflow-hidden bg-background">
-            <header className="border-b border-border bg-background">
-                <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5  lg:px-8">
-                    <Logo />
-                    <div className="order-3 flex w-full items-center gap-5 overflow-x-auto text-sm font-semibold text-muted-foreground sm:order-2 sm:w-auto sm:gap-7">
-                        <a
-                            href="#como-funciona"
-                            className="whitespace-nowrap hover:text-foreground"
-                        >
-                            Cómo funciona
-                        </a>
-                        <a href="#para-quien" className="whitespace-nowrap hover:text-foreground">
-                            Para tu negocio
-                        </a>
-                        <a href="#precio" className="whitespace-nowrap hover:text-foreground">
-                            Precio
-                        </a>
-                        <a href="#preguntas" className="whitespace-nowrap hover:text-foreground">
-                            Preguntas
-                        </a>
+        <main id="main-content" className="home-page overflow-x-clip bg-white text-[#12234a]">
+            <header className="border-b border-[#dce5f3] bg-white">
+                <nav
+                    aria-label="Principal"
+                    className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 lg:px-8"
+                >
+                    <Logo eager />
+                    <div className="order-3 -mx-5 flex w-[calc(100%+2.5rem)] gap-6 overflow-x-auto px-5 pb-1 text-sm font-semibold text-[#65738a] lg:order-2 lg:mx-0 lg:w-auto lg:gap-8 lg:overflow-visible lg:px-0 lg:pb-0">
+                        {navLinks.map((link) => (
+                            <a
+                                key={link.href}
+                                href={link.href}
+                                className={`whitespace-nowrap py-2 hover:text-[#12234a] ${focusRing}`}
+                            >
+                                {link.label}
+                            </a>
+                        ))}
                     </div>
-                    <div className="order-2 flex w-full items-center justify-end gap-2 sm:order-3 sm:w-auto sm:gap-3">
-                        <a
+                    <div className="order-2 flex items-center gap-4 lg:order-3">
+                        <Link
                             href="/auth/login"
-                            className="inline-flex min-h-11 items-center whitespace-nowrap px-1 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                            className={`hidden min-h-11 items-center whitespace-nowrap text-sm font-semibold text-[#65738a] hover:text-[#12234a] sm:inline-flex ${focusRing}`}
                         >
                             Iniciar sesión
-                        </a>
-                        <a
+                        </Link>
+                        <Link
                             href="/auth/register"
-                            className="inline-flex min-h-11 items-center whitespace-nowrap bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                            className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-xl bg-[#2451c5] px-4 text-sm font-bold text-white hover:bg-[#1e40af] ${focusRing}`}
                         >
                             Crear mi menú
-                        </a>
+                        </Link>
                     </div>
                 </nav>
             </header>
 
+            {/* Portada: el chat que se ordena solo */}
             <section
-                className="relative overflow-hidden border-b border-border bg-[linear-gradient(135deg,#f4f7ff_0%,#f8fafc_52%,#eef4ff_100%)]"
                 aria-labelledby="hero-title"
+                className="border-b border-[#dce5f3] bg-[#f5f8fc]"
             >
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-24 top-16 size-72 rounded-[5rem] border border-primary/10 bg-primary/[0.035] rotate-12"
-                />
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute bottom-[-8rem] left-[42%] size-64 rounded-full border border-primary/10"
-                />
-                <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 sm:py-16 lg:min-h-[calc(100svh-76px)] lg:grid-cols-[0.9fr_1.1fr] lg:gap-12 lg:px-8 lg:py-8 xl:gap-20">
+                <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-14 pt-10 sm:pt-14 lg:min-h-[calc(100svh-69px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-16 lg:px-8 lg:py-14 xl:gap-24">
                     <div>
-                        <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-                            <span className="h-2 w-2 rounded-sm bg-primary shadow-[0_0_0_4px_rgb(37_84_196_/_0.1)]" />{' '}
-                            Para negocios que venden por WhatsApp
-                        </p>
                         <h1
                             id="hero-title"
-                            className="max-w-xl font-display text-5xl font-semibold leading-[0.98] tracking-[-0.065em] text-[#101c3b] sm:text-6xl lg:text-[72px]"
+                            className="font-display text-[clamp(2.6rem,6.4vw,5.4rem)] font-semibold leading-[0.98] tracking-[-0.04em] text-balance"
                         >
-                            Recibe pedidos claros, directo en WhatsApp.
+                            Menos
+                            <RotatingQuestion />
+                            Más pedidos listos.
                         </h1>
-                        <p className="mt-6 max-w-lg text-base leading-7 text-muted-foreground sm:text-lg">
-                            Crea un menú sencillo, compártelo con tus clientes y deja que Pedilo
-                            ordene cada pedido antes de que llegue a tu teléfono.
+                        <p className="mt-7 max-w-[34rem] text-lg leading-8 text-[#4a5878] sm:text-xl sm:leading-8">
+                            Comparte tu menú, recibe cada pedido completo en WhatsApp, mándalo con
+                            tu repartidor y premia a los clientes que vuelven.
                         </p>
-                        <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-                            <ActionLink href="/auth/register">
-                                Crear mi menú <ArrowRight className="size-4" />
-                            </ActionLink>
+                        <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
+                            <PrimaryAction />
                             <a
                                 href="#como-funciona"
-                                className="inline-flex min-h-12 items-center justify-center gap-2 px-1 text-sm font-bold text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                                className={`inline-flex min-h-13 items-center justify-center gap-2 px-1 text-base font-bold text-[#12234a] hover:text-[#2451c5] ${focusRing}`}
                             >
-                                Ver cómo funciona <ArrowRight className="size-4" />
+                                Ver cómo funciona
                             </a>
                         </div>
-                        <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-                            <Check className="size-4 text-primary" /> Sin app para tus clientes
-                        </p>
+                        <ul className="mt-10 flex flex-col gap-3 border-t border-[#dce5f3] pt-6 text-[15px] font-semibold text-[#34425f] sm:flex-row sm:flex-wrap sm:gap-x-7">
+                            {['Gratis', 'Tu cliente no descarga nada', 'Tu repartidor tampoco'].map(
+                                (fact) => (
+                                    <li key={fact} className="flex items-center gap-2">
+                                        <Check
+                                            className="size-4 text-[#2451c5]"
+                                            aria-hidden="true"
+                                        />{' '}
+                                        {fact}
+                                    </li>
+                                ),
+                            )}
+                        </ul>
                     </div>
-                    <div className="relative mx-auto w-full max-w-[560px] lg:pt-14">
-                        <MenuPreview />
-                        <div className="relative z-10 ml-auto mt-[-1px] w-[88%] max-w-[430px] sm:mr-[-24px] lg:absolute lg:right-[-125] lg:top-100 lg:mt-0 lg:w-[64%] lg:max-w-[360px]">
-                            <WhatsAppPreview />
-                        </div>
-                    </div>
+                    <HeroThread />
+                    <noscript>
+                        <style>
+                            {'.home-thread[data-wait] * { animation-play-state: running; }'}
+                        </style>
+                    </noscript>
                 </div>
             </section>
 
-            <Playground />
-
-            <section className="border-b border-border bg-background">
-                <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-5 text-sm font-semibold text-muted-foreground lg:px-8">
-                    <span className="text-xs uppercase tracking-[0.14em] text-foreground">
-                        Un enlace para vender en
-                    </span>
-                    <span className="flex items-center gap-2">
-                        <MessageCircle className="size-4 text-[#25D366]" /> WhatsApp
-                    </span>
-                    <span className="flex items-center gap-2">
-                        <ExternalLink className="size-4" /> Instagram
-                    </span>
-                    <span className="flex items-center gap-2">
-                        <Store className="size-4" /> Tu local
-                    </span>
-                </div>
-            </section>
-
-            <section
-                className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28"
-                aria-labelledby="problem-title"
-            >
-                <div className="grid gap-10 lg:grid-cols-[0.75fr_1.25fr] lg:gap-24">
-                    <div>
-                        <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-                            Menos mensajes sueltos
-                        </p>
+            {/* El recorrido completo del pedido, con delivery */}
+            <section id="como-funciona" aria-labelledby="rail-title" className="scroll-mt-4">
+                <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
+                    <div
+                        id="delivery"
+                        className="mb-12 grid scroll-mt-8 gap-6 lg:mb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16"
+                    >
                         <h2
-                            id="problem-title"
-                            className="max-w-md font-display text-4xl leading-[1.02] tracking-[-0.05em] sm:text-5xl"
+                            id="rail-title"
+                            className="font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-balance sm:text-6xl"
                         >
-                            Tu negocio ya es mucho trabajo. Tus pedidos no deberían complicarlo más.
+                            Del menú a la puerta.
+                            <br />Y de vuelta por más.
                         </h2>
+                        <p className="text-lg leading-8 text-[#4a5878]">
+                            Así viaja el pedido de Ana. Tú decides hasta dónde entregas y cuánto
+                            cobras; tu repartidor lo lleva desde un enlace.
+                        </p>
                     </div>
-                    <div className="grid gap-8 border-t border-border pt-7 sm:grid-cols-2">
-                        <div>
-                            <p className="mb-3 text-2xl font-bold text-muted-foreground/50">
-                                Antes
-                            </p>
-                            <p className="max-w-xs leading-7 text-muted-foreground">
-                                “¿Cuánto cuesta?”, “¿qué incluye?”, &quot;mandame foto&quot; y
-                                pedidos repartidos entre conversaciones.
-                            </p>
-                        </div>
-                        <div>
-                            <p className="mb-3 text-2xl font-bold text-primary">Con Pedilo</p>
-                            <p className="max-w-xs leading-7 text-muted-foreground">
-                                Tu cliente elige con calma y tú recibes una orden lista para revisar
-                                y confirmar.
-                            </p>
-                        </div>
-                    </div>
+                    <OrderRail />
                 </div>
             </section>
 
+            {/* Demo: pide y gana el sello */}
             <section
-                id="como-funciona"
-                className="bg-foreground text-background"
-                aria-labelledby="steps-title"
+                id="lealtad"
+                aria-labelledby="demo-title"
+                className="scroll-mt-4 border-y border-[#dce5f3] bg-[#f5f8fc]"
             >
                 <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
-                    <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-24">
-                        <div>
-                            <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-                                Así de simple
-                            </p>
-                            <h2
-                                id="steps-title"
-                                className="max-w-md font-display text-4xl leading-[1.02] tracking-[-0.05em] sm:text-5xl"
-                            >
-                                De tu menú al pedido en tres pasos.
-                            </h2>
-                            <p className="mt-5 max-w-md leading-7 text-background/65">
-                                No cambias la forma en que trabajas. Solo le das orden a la parte
-                                que más tiempo te quita.
-                            </p>
-                            <div className="mt-8">
-                                <ActionLink href="/auth/register" variant="secondary">
-                                    Empezar ahora <ArrowRight className="size-4" />
-                                </ActionLink>
+                    <div className="mb-12 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16">
+                        <h2
+                            id="demo-title"
+                            className="font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-balance sm:text-6xl"
+                        >
+                            Pide como tu cliente.
+                            <br />
+                            Mira cómo gana su sello.
+                        </h2>
+                        <p className="text-lg leading-8 text-[#4a5878]">
+                            Es un menú de prueba con la tarjeta de lealtad real de Pedilo. Arma un
+                            pedido, elige cómo lo recibes y envíalo.
+                        </p>
+                    </div>
+                    <StampDemo />
+                </div>
+            </section>
+
+            {/* También en el local: comanda, mesas con QR y horarios */}
+            <section aria-labelledby="local-title">
+                <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-24">
+                    <h2
+                        id="local-title"
+                        className="max-w-2xl font-display text-3xl font-semibold leading-[1.05] tracking-[-0.04em] text-balance sm:text-5xl"
+                    >
+                        Y para lo que pasa dentro de tu local.
+                    </h2>
+                    <div className="mt-12 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-8">
+                        <div className="rounded-3xl bg-[#f5f8fc] p-4 sm:p-8">
+                            <div className="px-2 pt-2 sm:px-0 sm:pt-0">
+                                <h3 className="font-display text-2xl font-semibold tracking-[-0.035em]">
+                                    Tu cocina en tres columnas
+                                </h3>
+                                <p className="mt-3 max-w-md leading-7 text-[#4a5878]">
+                                    Cada pedido entra, se prepara y sale listo. Con Enter pasas el
+                                    siguiente al paso que sigue, sin buscarlo en la pantalla.
+                                </p>
+                            </div>
+                            <div className="mt-6 sm:mt-8">
+                                <KitchenDemo />
                             </div>
                         </div>
-                        <div className="divide-y divide-background/15 border-y border-background/15">
-                            {steps.map(({ number, title, description, icon: Icon }) => (
-                                <div
-                                    key={number}
-                                    className="grid gap-4 py-6 sm:grid-cols-[52px_1fr_auto] sm:items-start"
-                                >
-                                    <span className="font-mono text-sm text-primary">{number}</span>
-                                    <div>
-                                        <h3 className="text-lg font-bold">{title}</h3>
-                                        <p className="mt-2 max-w-md leading-6 text-background/65">
-                                            {description}
+
+                        <div className="grid content-start divide-y divide-[#dce5f3]">
+                            <div className="pb-8">
+                                <h3 className="flex items-center gap-2 font-display text-xl font-semibold tracking-[-0.03em]">
+                                    <QrCode className="size-5 text-[#2451c5]" aria-hidden="true" />
+                                    Pedidos desde la mesa
+                                </h3>
+                                <p className="mt-3 leading-7 text-[#4a5878]">
+                                    Cada mesa tiene su QR. Tus clientes piden y llaman al mesero; tú
+                                    apruebas el pedido antes de que pase a cocina.
+                                </p>
+                                <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-[#dce5f3] bg-white p-4">
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-bold">Mesa 4</p>
+                                        <p className="text-sm text-[#65738a]">
+                                            3 productos · <span className="tabular-nums">$382</span>
                                         </p>
                                     </div>
-                                    <Icon className="hidden size-5 text-primary sm:block" />
+                                    <span className="rounded-lg border border-[#dce5f3] px-3 py-2 text-sm font-bold text-[#65738a]">
+                                        Cancelar
+                                    </span>
+                                    <span className="rounded-lg bg-[#2451c5] px-3 py-2 text-sm font-bold text-white">
+                                        Aprobar
+                                    </span>
                                 </div>
-                            ))}
+                            </div>
+                            <div className="pt-8">
+                                <h3 className="font-display text-xl font-semibold tracking-[-0.03em]">
+                                    Tus horarios, tus reglas
+                                </h3>
+                                <p className="mt-3 leading-7 text-[#4a5878]">
+                                    Abre por turnos, cierra a mano cuando se acabe todo y pon una
+                                    hora para el último pedido.
+                                </p>
+                                <dl className="mt-5 grid grid-cols-3 border-y border-[#dce5f3] text-sm">
+                                    {[
+                                        ['Comida', '13:00–17:00'],
+                                        ['Cena', '19:00–23:00'],
+                                        ['Último pedido', '22:30'],
+                                    ].map(([label, value]) => (
+                                        <div key={label} className="py-3 pr-2">
+                                            <dt className="text-[#65738a]">{label}</dt>
+                                            <dd className="mt-0.5 font-mono font-medium">
+                                                {value}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section
-                id="para-quien"
-                className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28"
-                aria-labelledby="business-title"
-            >
-                <div className="flex flex-col justify-between gap-6 border-b border-border pb-8 sm:flex-row sm:items-end">
-                    <div>
-                        <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-                            Hecho para tu día a día
-                        </p>
-                        <h2
-                            id="business-title"
-                            className="max-w-xl font-display text-4xl leading-[1.02] tracking-[-0.05em] sm:text-5xl"
-                        >
-                            Si vendes algo, Pedilo te ayuda a recibirlo mejor.
-                        </h2>
-                    </div>
-                    <p className="max-w-xs text-sm leading-6 text-muted-foreground">
-                        Comida, repostería, bebidas, productos o pedidos por encargo.
-                    </p>
-                </div>
-                <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-                    {[
-                        [
-                            '01',
-                            'Comida y bebidas',
-                            'Menús que tus clientes pueden consultar antes de escribirte.',
-                        ],
-                        ['02', 'Repostería', 'Muestra sabores, tamaños y opciones con claridad.'],
-                        [
-                            '03',
-                            'Tiendas pequeñas',
-                            'Comparte un solo enlace con tu catálogo actualizado.',
-                        ],
-                        [
-                            '04',
-                            'Pedidos por encargo',
-                            'Recibe los detalles completos desde el primer mensaje.',
-                        ],
-                    ].map(([number, title, description]) => (
-                        <div key={number} className="py-7 sm:px-6 lg:px-7">
-                            <p className="mb-8 font-mono text-xs text-primary">{number}</p>
-                            <h3 className="font-bold">{title}</h3>
-                            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                                {description}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            </section>
-
-            <section
-                id="precio"
-                className="border-y border-border bg-[#f4efe7]"
-                aria-labelledby="price-title"
-            >
-                <div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 lg:grid-cols-[1fr_0.8fr] lg:items-center lg:px-8 lg:py-24">
-                    <div>
-                        <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-                            Empieza sin complicarte
-                        </p>
-                        <h2
-                            id="price-title"
-                            className="max-w-lg font-display text-4xl leading-[1.02] tracking-[-0.05em] sm:text-5xl"
-                        >
-                            Crea tu menú y pruébalo con tus clientes.
-                        </h2>
-                        <p className="mt-5 max-w-md leading-7 text-muted-foreground">
-                            Crea tu cuenta y revisa las opciones disponibles para tu negocio desde
-                            la plataforma.
-                        </p>
-                    </div>
-                    <div className="border border-border bg-card p-6 sm:p-8">
-                        <div className="flex items-center justify-between border-b border-border pb-5">
-                            <span className="font-bold">Lo que puedes organizar</span>
-                            <PackageCheck className="size-5 text-primary" />
-                        </div>
-                        <p className="mt-6 font-display text-4xl tracking-[-0.05em]">Tu menú</p>
-                        <ul className="mt-6 space-y-3 text-sm text-muted-foreground">
-                            <li className="flex gap-2">
-                                <Check className="size-4 shrink-0 text-primary" /> Menú digital
-                            </li>
-                            <li className="flex gap-2">
-                                <Check className="size-4 shrink-0 text-primary" /> Enlace para
-                                compartir
-                            </li>
-                            <li className="flex gap-2">
-                                <Check className="size-4 shrink-0 text-primary" /> Pedidos
-                                organizados para WhatsApp
-                            </li>
-                        </ul>
-                        <a
-                            href="/auth/register"
-                            className="mt-8 flex min-h-12 items-center justify-center gap-2 bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-primary/90"
-                        >
-                            Crear mi menú <ArrowRight className="size-4" />
-                        </a>
-                    </div>
-                </div>
-            </section>
-
+            {/* Preguntas */}
             <section
                 id="preguntas"
-                className="mx-auto max-w-3xl px-5 py-20 lg:py-28"
                 aria-labelledby="faq-title"
+                className="scroll-mt-4 border-t border-[#dce5f3]"
             >
-                <div className="mb-10">
-                    <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-                        Antes de empezar
-                    </p>
+                <div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20 lg:px-8 lg:py-28">
                     <h2
                         id="faq-title"
-                        className="font-display text-4xl tracking-[-0.05em] sm:text-5xl"
+                        className="font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] sm:text-5xl"
                     >
-                        Preguntas frecuentes
+                        Lo que nos preguntan antes de empezar.
                     </h2>
+                    <FaqList />
                 </div>
-                <FaqList />
             </section>
 
-            <section className="bg-primary text-primary-foreground" aria-labelledby="cta-title">
-                <div className="mx-auto flex max-w-4xl flex-col items-start gap-8 px-5 py-16 sm:flex-row sm:items-end sm:justify-between lg:px-8 lg:py-20">
+            {/* Cierre: precio y acción */}
+            <section id="precio" aria-labelledby="price-title" className="bg-[#2451c5] text-white">
+                <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-end lg:gap-20 lg:px-8 lg:py-28">
                     <div>
-                        <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-primary-foreground/70">
-                            Tu siguiente pedido
-                        </p>
                         <h2
-                            id="cta-title"
-                            className="max-w-xl font-display text-4xl leading-[1.02] tracking-[-0.05em] sm:text-5xl"
+                            id="price-title"
+                            className="font-display text-[clamp(4rem,13vw,10rem)] font-semibold leading-[0.85] tracking-[-0.04em]"
                         >
-                            Empieza a recibir pedidos con más claridad.
+                            Gratis.
                         </h2>
+                        <p className="mt-8 max-w-xl text-xl leading-8 text-[#dbe5ff]">
+                            Todo lo que viste en esta página, sin pagar nada.
+                        </p>
+                        <Link
+                            href="/auth/register"
+                            className="mt-9 inline-flex min-h-13 items-center gap-2 rounded-xl bg-white px-6 text-base font-bold text-[#12234a] transition-colors hover:bg-[#eaf0ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        >
+                            Crear mi menú gratis
+                        </Link>
                     </div>
-                    <a
-                        href="/auth/register"
-                        className="inline-flex min-h-12 shrink-0 items-center gap-2 bg-primary-foreground px-5 text-sm font-bold text-primary hover:bg-primary-foreground/90"
-                    >
-                        Crear mi menú <ArrowRight className="size-4" />
-                    </a>
+                    <ul className="divide-y divide-white/20! border-y border-white/20!">
+                        {included.map((item) => (
+                            <li
+                                key={item}
+                                className="flex items-center gap-3 py-3.5 text-base font-semibold"
+                            >
+                                <Check
+                                    className="size-4 shrink-0 text-[#b9cbff]"
+                                    aria-hidden="true"
+                                />
+                                {item}
+                            </li>
+                        ))}
+                    </ul>
                 </div>
             </section>
 
-            <footer className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-10 lg:px-8">
-                <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
+            <footer className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-12 lg:px-8">
+                <div className="flex flex-col justify-between gap-8 sm:flex-row sm:items-start">
                     <div>
                         <Logo />
-                        <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
-                            Una forma más clara de recibir pedidos y seguir atendiendo a tus
-                            clientes por WhatsApp.
+                        <p className="mt-4 max-w-xs text-sm leading-6 text-[#65738a]">
+                            Pedidos claros en WhatsApp para restaurantes y negocios de comida.
                         </p>
-                        <div className="mt-4 flex flex-col gap-1 text-sm text-muted-foreground">
+                        <div className="mt-4 flex flex-col gap-1 text-sm text-[#65738a]">
                             <a
                                 href="mailto:soporte@pedilo.mx"
-                                className="w-fit hover:text-foreground"
+                                className="w-fit hover:text-[#12234a]"
                             >
                                 soporte@pedilo.mx
                             </a>
                             <a
                                 href="mailto:privacidad@pedilo.mx"
-                                className="w-fit hover:text-foreground"
+                                className="w-fit hover:text-[#12234a]"
                             >
                                 privacidad@pedilo.mx
                             </a>
@@ -560,44 +349,28 @@ export default function Page() {
                     </div>
                     <nav
                         aria-label="Información legal y navegación"
-                        className="flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-muted-foreground"
+                        className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm font-semibold text-[#65738a] sm:flex sm:max-w-xl sm:flex-wrap sm:justify-end"
                     >
-                        <a href="#como-funciona" className="hover:text-foreground">
-                            Cómo funciona
-                        </a>
-                        <a href="#precio" className="hover:text-foreground">
-                            Precio
-                        </a>
-                        <a href="#preguntas" className="hover:text-foreground">
-                            Preguntas
-                        </a>
-                        <a href="/auth/login" className="hover:text-foreground">
-                            Iniciar sesión
-                        </a>
-                        <a href="/privacidad" className="hover:text-foreground">
-                            Privacidad
-                        </a>
-                        <a href="/terminos" className="hover:text-foreground">
-                            Términos de clientes
-                        </a>
-                        <a href="/terminos-restaurantes" className="hover:text-foreground">
-                            Términos de restaurantes
-                        </a>
-                        <a href="/arco" className="hover:text-foreground">
-                            Derechos ARCO
-                        </a>
-                        <a href="/productos-y-contenido" className="hover:text-foreground">
-                            Productos y contenido
-                        </a>
-                        <a href="/propiedad-intelectual" className="hover:text-foreground">
-                            Propiedad intelectual
-                        </a>
-                        <a href="/marketing" className="hover:text-foreground">
-                            Marketing
-                        </a>
+                        {[
+                            ['#como-funciona', 'Cómo funciona'],
+                            ['#lealtad', 'Tarjeta de lealtad'],
+                            ['#preguntas', 'Preguntas'],
+                            ['/auth/login', 'Iniciar sesión'],
+                            ['/privacidad', 'Privacidad'],
+                            ['/terminos', 'Términos de clientes'],
+                            ['/terminos-restaurantes', 'Términos de restaurantes'],
+                            ['/arco', 'Derechos ARCO'],
+                            ['/productos-y-contenido', 'Productos y contenido'],
+                            ['/propiedad-intelectual', 'Propiedad intelectual'],
+                            ['/marketing', 'Marketing'],
+                        ].map(([href, label]) => (
+                            <Link key={href} href={href} className="hover:text-[#12234a]">
+                                {label}
+                            </Link>
+                        ))}
                     </nav>
                 </div>
-                <div className="border-t border-border pt-6 text-xs text-muted-foreground">
+                <div className="border-t border-[#dce5f3] pt-6 text-xs text-[#65738a]">
                     © 2026 Pedilo
                 </div>
             </footer>
