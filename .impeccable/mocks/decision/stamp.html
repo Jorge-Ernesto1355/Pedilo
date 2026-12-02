@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter+Tight:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{font-family:'Inter Tight',sans-serif;color:#12234a;background:#f5f8fc}
+nav{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 64px;border-bottom:1px solid #dce5f3;background:#fff}
+.logo{font:700 24px Sora;letter-spacing:-.04em;display:flex;gap:10px;align-items:center}
+.logo i{width:32px;height:32px;background:#2451c5;border-radius:9px;display:block}
+.links{display:flex;gap:32px;font-weight:600;font-size:15px;color:#65738a}
+.cta{background:#2451c5;color:#fff;font-weight:700;font-size:15px;padding:13px 20px;border-radius:10px}
+.head{display:flex;justify-content:space-between;align-items:end;padding:44px 64px 32px}
+h1{font:600 72px/0.95 Sora;letter-spacing:-.06em}
+.head p{max-width:400px;font-size:18px;line-height:1.5;color:#4a5878}
+.btn{display:inline-block;margin-top:18px;background:#2451c5;color:#fff;font-weight:700;font-size:16px;padding:16px 24px;border-radius:12px}
+.stage{display:grid;grid-template-columns:560px 120px 1fr;margin:0 64px;height:560px;align-items:start}
+.menu{background:#fff;border:1px solid #dce5f3;border-radius:22px;overflow:hidden;height:540px}
+.mh{padding:18px 22px;border-bottom:1px solid #eef2f8;display:flex;justify-content:space-between}
+.mh b{font:600 18px Sora}.mh span{font-size:13px;color:#23814c;font-weight:700}
+.tabs{display:flex;gap:8px;padding:14px 22px}
+.tabs span{font-size:13px;font-weight:700;padding:8px 12px;border:1px solid #dce5f3;border-radius:8px;color:#65738a}
+.tabs span:first-child{background:#12234a;color:#fff;border-color:#12234a}
+.it{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:12px 22px}
+.ph{width:64px;height:64px;border-radius:12px;background:#e9dcc6}
+.it b{display:block;font-size:16px}.it small{color:#65738a;font-size:13px}
+.q{font-weight:700;font-size:15px;display:flex;gap:10px;align-items:center}.q i{width:28px;height:28px;border-radius:8px;background:#2451c5;display:block}
+.mode{display:grid;grid-template-columns:1fr 1fr;margin:10px 22px;border:1px solid #dce5f3;border-radius:10px;overflow:hidden;font-size:14px;font-weight:700;text-align:center}
+.mode span{padding:11px}.mode span.on{background:#eaf0ff;color:#2451c5}
+.send{margin:14px 22px;background:#2451c5;color:#fff;border-radius:12px;padding:16px 18px;display:flex;justify-content:space-between;font-weight:700}
+.arrow{align-self:center;text-align:center;font:500 12px 'IBM Plex Mono';color:#2451c5}
+.arrow div{height:2px;background:#2451c5;margin:10px 16px}
+.card{background:#f8f4ec;border:1px solid #e6dcc8;border-radius:24px;padding:40px 44px;height:400px;margin-top:40px}
+.card h2{font:600 40px 'Source Serif 4';color:#10224a}
+.card small{display:block;color:#4a5878;font-size:16px;margin-top:6px}
+.st{display:grid;grid-template-columns:repeat(4,72px);gap:20px;margin-top:34px}
+.st i{width:72px;height:72px;border-radius:50%;background:#1e40af;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:700}
+.st i.e{background:none;border:2px dashed #8a97b1;color:#8a97b1}
+.st i.new{box-shadow:0 0 0 6px #eaf0ff}
+.cap{margin-top:16px;font:500 13px 'IBM Plex Mono';color:#65738a}
+</style></head><body>
+<nav><div class="logo"><i></i>pedilo</div>
+<div class="links"><span>Cómo funciona</span><span>Delivery</span><span>Tarjeta de lealtad</span><span>Preguntas</span></div>
+<div style="display:flex;gap:22px;align-items:center;font-weight:600;color:#65738a">Iniciar sesión<span class="cta">Crear mi menú gratis</span></div></nav>
+<div class="head"><h1>Pídele a tu taquería<br>favorita. Así de fácil.</h1>
+<div><p>Prueba el menú como lo vería tu cliente: elige, pide a domicilio y mira cómo gana su sello.</p><span class="btn">Crear mi menú gratis →</span></div></div>
+<div class="stage">
+<div class="menu"><div class="mh"><b>Taquería Lupita</b><span>Abierto</span></div>
+<div class="tabs"><span>Tacos</span><span>Gringas</span><span>Bebidas</span></div>
+<div class="it"><span class="ph"></span><span><b>Tacos al pastor</b><small>Piña, cebolla y cilantro · $22</small></span><span class="q">4<i></i></span></div>
+<div class="it"><span class="ph"></span><span><b>Gringa</b><small>Pastor y queso · $65</small></span><span class="q">1<i></i></span></div>
+<div class="it"><span class="ph"></span><span><b>Agua de horchata</b><small>Medio litro · $30</small></span><span class="q"><i></i></span></div>
+<div class="mode"><span>Paso a recoger</span><span class="on">A domicilio · $35</span></div>
+<div class="send"><span>Enviar pedido</span><span>$188</span></div></div>
+<div class="arrow">PEDIDO<div></div>+1 SELLO</div>
+<div class="card"><h2>Taquería Lupita</h2><small>Tarjeta de lealtad · Ana</small>
+<div class="st"><i>✓</i><i>✓</i><i>✓</i><i>✓</i><i>✓</i><i>✓</i><i class="new">✓</i><i class="e">8</i></div>
+<div class="cap">7 DE 8 · AL OCTAVO: 4 TACOS GRATIS</div></div>
+</div>
+</body></html>

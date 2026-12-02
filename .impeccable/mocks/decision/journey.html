@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter+Tight:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{font-family:'Inter Tight',sans-serif;color:#12234a;background:#fff}
+nav{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 64px;border-bottom:1px solid #dce5f3}
+.logo{font:700 24px Sora;letter-spacing:-.04em;display:flex;gap:10px;align-items:center}
+.logo i{width:32px;height:32px;background:#2451c5;border-radius:9px;display:block}
+.links{display:flex;gap:32px;font-weight:600;font-size:15px;color:#65738a}
+.cta{background:#2451c5;color:#fff;font-weight:700;font-size:15px;padding:13px 20px;border-radius:10px}
+.top{display:grid;grid-template-columns:1fr 420px;gap:64px;padding:52px 64px 40px;align-items:end}
+.k{font:500 13px 'IBM Plex Mono';color:#2451c5;letter-spacing:.06em;text-transform:uppercase}
+h1{font:600 76px/0.95 Sora;letter-spacing:-.06em;margin-top:18px}
+.side p{font-size:19px;line-height:1.5;color:#4a5878}
+.btn{display:inline-block;margin-top:24px;background:#2451c5;color:#fff;font-weight:700;font-size:17px;padding:18px 26px;border-radius:12px}
+.rail{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr 1fr 1fr;gap:0;margin:0 64px;border-top:2px solid #12234a;height:400px}
+.st{padding:18px 18px 0;border-right:1px solid #dce5f3}
+.st:last-child{border-right:0}
+.n{font:500 13px 'IBM Plex Mono';color:#8996a9}
+.st h3{font:600 19px Sora;letter-spacing:-.03em;margin:8px 0 6px}
+.st p{font-size:14px;line-height:1.4;color:#65738a}
+.st.on{background:#f5f8fc}
+.st.on .n{color:#2451c5}
+.ui{margin-top:16px;background:#fff;border:1px solid #dce5f3;border-radius:14px;padding:14px}
+.it{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #eef2f8;font-size:15px}
+.it b{font-weight:700}.add{width:26px;height:26px;border-radius:7px;background:#2451c5;color:#fff;display:grid;place-items:center;font-weight:700}
+.mini{margin-top:14px;height:120px;border-radius:12px;background:#eaf0ff;position:relative;overflow:hidden}
+.ring{position:absolute;border:1.5px dashed #2451c5;border-radius:50%}
+.pin{position:absolute;width:12px;height:12px;border-radius:50%;background:#2451c5}
+.fee{font:600 26px Sora;margin-top:10px;letter-spacing:-.03em}
+.dots{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.dots i{width:22px;height:22px;border-radius:50%;background:#1e40af}.dots i.e{background:none;border:1.5px dashed #8a97b1}
+.wa{margin-top:14px;background:#e4f4e9;border-radius:12px;padding:12px;font-size:13px;line-height:1.4;color:#173b25}
+</style></head><body>
+<nav><div class="logo"><i></i>pedilo</div>
+<div class="links"><span>Cómo funciona</span><span>Delivery</span><span>Tarjeta de lealtad</span><span>Preguntas</span></div>
+<div style="display:flex;gap:22px;align-items:center;font-weight:600;color:#65738a">Iniciar sesión<span class="cta">Crear mi menú gratis</span></div></nav>
+<div class="top">
+<div><div class="k">Pedido #1042 · Taquería Lupita</div>
+<h1>Del menú a la puerta,<br>y de vuelta por más.</h1></div>
+<div class="side"><p>Pedilo ordena todo el camino de un pedido: lo recibes en WhatsApp, lo mandas con tu repartidor y tu cliente gana su sello.</p><span class="btn">Crear mi menú gratis →</span></div>
+</div>
+<div class="rail">
+<div class="st on"><div class="n">01 · MENÚ</div><h3>Ana elige desde tu enlace</h3>
+<div class="ui"><div class="it"><span><b>Tacos al pastor</b><br>$22 c/u</span><span class="add">+</span></div><div class="it"><span><b>Gringa</b><br>sin cebolla</span><span class="add">+</span></div><div class="it" style="border:0"><span><b>Agua de horchata</b><br>$30</span><span class="add">+</span></div></div></div>
+<div class="st"><div class="n">02 · ENVÍO</div><h3>Marca su casa</h3><p>El envío se calcula por distancia.</p>
+<div class="mini"><span class="ring" style="width:90px;height:90px;left:40px;top:15px"></span><span class="ring" style="width:150px;height:150px;left:10px;top:-15px"></span><span class="pin" style="left:79px;top:54px"></span></div><div class="fee">$35</div></div>
+<div class="st"><div class="n">03 · WHATSAPP</div><h3>Te llega completo</h3>
+<div class="wa">Pedido de Ana López<br>4 × Tacos al pastor<br>1 × Gringa · sin cebolla<br><b>Total $188</b></div></div>
+<div class="st"><div class="n">04 · REPARTO</div><h3>Tu repartidor lo toma</h3><p>Le mandas un enlace. Sin app, con mapa.</p></div>
+<div class="st"><div class="n">05 · ENTREGADO</div><h3>Lo ves en tu panel</h3><p>En camino → Entregado.</p></div>
+<div class="st"><div class="n">06 · SELLO</div><h3>Ana gana su sello</h3><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="e"></i></div><p style="margin-top:10px">Al octavo, su premio.</p></div>
+</div>
+</body></html>
