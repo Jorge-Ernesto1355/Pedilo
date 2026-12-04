@@ -41,6 +41,9 @@ function applyUpdate(order: Order, update: OrderStatusUpdate, optimistic = false
     }
 }
 
+/** Estados que ocupan una columna del tablero de cocina. */
+const KITCHEN_BOARD_STATUSES: readonly OrderStatus[] = ['PENDING', 'PREPARING', 'READY']
+
 function keyParams(key: QueryKey) {
     const value = key[2]
     return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
@@ -130,6 +133,13 @@ export function reconcileOrderStatusInCache(
         }
 
         const containsOrder = value.orders.some((order) => order.id === update.id)
+        // Un pedido que entra a cocina sin estar en el tablero (por ejemplo, uno del QR recién
+        // aprobado) no se puede acomodar desde la caché: se vuelve a leer la lista.
+        if (params.kitchen && !containsOrder) {
+            if (!optimistic && KITCHEN_BOARD_STATUSES.includes(update.status))
+                void client.invalidateQueries({ queryKey: key, exact: true })
+            continue
+        }
         const hasSourceInSameScope = sourceQueryKeys.some((sourceKey) => {
             const sourceParams = keyParams(sourceKey)
             return (
