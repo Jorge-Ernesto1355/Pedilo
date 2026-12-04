@@ -1,13 +1,12 @@
 'use client'
 
-import { QtyNumber } from '@/app/components/ui/QtyNumber'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import {
     AlertTriangle,
     Banknote,
     LoaderCircle,
-    Minus,
     Plus,
     Receipt,
     Save,
@@ -512,56 +511,41 @@ export function EditOrderModal({
                                                 >
                                                     <Trash2 className="size-4" />
                                                 </button>
-                                                <div className="flex items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setDraftItems((current) =>
-                                                                current.map((value, itemIndex) =>
-                                                                    itemIndex === index
-                                                                        ? {
-                                                                              ...value,
-                                                                              quantity: Math.max(
-                                                                                  1,
-                                                                                  value.quantity -
-                                                                                      1,
-                                                                              ),
-                                                                          }
-                                                                        : value,
-                                                                ),
-                                                            )
-                                                        }
-                                                        className="pedilo-squish grid size-8 place-items-center rounded-lg border border-[#D7E1EF]"
-                                                        aria-label={`Disminuir cantidad de ${item.name}`}
-                                                    >
-                                                        <Minus className="size-4" />
-                                                    </button>
-                                                    <QtyNumber
-                                                        className="w-6 text-center font-bold"
-                                                        value={item.quantity}
-                                                    />
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setDraftItems((current) =>
-                                                                current.map((value, itemIndex) =>
-                                                                    itemIndex === index
-                                                                        ? {
-                                                                              ...value,
-                                                                              quantity:
-                                                                                  value.quantity +
-                                                                                  1,
-                                                                          }
-                                                                        : value,
-                                                                ),
-                                                            )
-                                                        }
-                                                        className="pedilo-squish grid size-8 place-items-center rounded-lg border border-[#D7E1EF]"
-                                                        aria-label={`Aumentar cantidad de ${item.name}`}
-                                                    >
-                                                        <Plus className="size-4" />
-                                                    </button>
-                                                </div>
+                                                <QuantityStepper
+                                                    variant="split"
+                                                    value={item.quantity}
+                                                    min={1}
+                                                    onDecrement={() =>
+                                                        setDraftItems((current) =>
+                                                            current.map((value, itemIndex) =>
+                                                                itemIndex === index
+                                                                    ? {
+                                                                          ...value,
+                                                                          quantity: Math.max(
+                                                                              1,
+                                                                              value.quantity - 1,
+                                                                          ),
+                                                                      }
+                                                                    : value,
+                                                            ),
+                                                        )
+                                                    }
+                                                    onIncrement={() =>
+                                                        setDraftItems((current) =>
+                                                            current.map((value, itemIndex) =>
+                                                                itemIndex === index
+                                                                    ? {
+                                                                          ...value,
+                                                                          quantity:
+                                                                              value.quantity + 1,
+                                                                      }
+                                                                    : value,
+                                                            ),
+                                                        )
+                                                    }
+                                                    decrementLabel={`Disminuir cantidad de ${item.name}`}
+                                                    incrementLabel={`Aumentar cantidad de ${item.name}`}
+                                                />
                                                 <span className="w-24 text-right font-semibold text-[#243556]">
                                                     {formatMoney(
                                                         item.unitPrice * item.quantity,
@@ -1069,30 +1053,16 @@ function OptionEditor({
                                                 {option.name} · +
                                                 {formatMoney(Number(option.price), 'MXN')}
                                             </span>
-                                            <span className="flex shrink-0 items-center gap-2">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onChange(option.id, -1)}
-                                                    disabled={quantity === 0}
-                                                    aria-label={`Quitar ${option.name}`}
-                                                    className="pedilo-squish grid size-7 place-items-center rounded-full border border-[#D7E1EF] text-[#53647D] disabled:opacity-35"
-                                                >
-                                                    −
-                                                </button>
-                                                <QtyNumber
-                                                    className="w-4 text-center font-bold text-[#243556]"
-                                                    value={quantity}
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onChange(option.id, 1)}
-                                                    disabled={quantity >= option.maxSelections}
-                                                    aria-label={`Agregar ${option.name}`}
-                                                    className="pedilo-squish grid size-7 place-items-center rounded-full bg-[#2451C5] text-white disabled:opacity-35"
-                                                >
-                                                    +
-                                                </button>
-                                            </span>
+                                            <QuantityStepper
+                                                size="compact"
+                                                value={quantity}
+                                                min={0}
+                                                max={option.maxSelections}
+                                                onDecrement={() => onChange(option.id, -1)}
+                                                onIncrement={() => onChange(option.id, 1)}
+                                                decrementLabel={`Quitar ${option.name}`}
+                                                incrementLabel={`Agregar ${option.name}`}
+                                            />
                                         </div>
                                     )
                                 })}

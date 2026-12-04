@@ -1,6 +1,6 @@
 'use client'
 
-import { QtyNumber } from '@/app/components/ui/QtyNumber'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
     AlertCircle,
@@ -8,9 +8,7 @@ import {
     FolderOpen,
     History,
     LoaderCircle,
-    Minus,
     PackageOpen,
-    Plus,
     RotateCcw,
     ShoppingBag,
     Utensils,
@@ -1037,31 +1035,15 @@ function CartSummary({
                                     )}
                                 </p>
                             </div>
-                            <div className="flex h-8 items-center gap-1 rounded-lg border border-[#DCE5F3] px-1">
-                                <button
-                                    type="button"
-                                    onClick={() => onChangeQuantity(line.key, -1)}
-                                    // Con el mouse no se queda el foco: Enter sigue siendo "Continuar".
-                                    onMouseDown={(event) => event.preventDefault()}
-                                    aria-label={`Quitar una unidad de ${line.product.name}`}
-                                    className="pedilo-squish grid size-6 place-items-center text-[#65738A]"
-                                >
-                                    <Minus className="size-3" />
-                                </button>
-                                <QtyNumber
-                                    className="w-4 text-center text-xs font-bold text-[#12234A]"
-                                    value={line.quantity}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => onChangeQuantity(line.key, 1)}
-                                    onMouseDown={(event) => event.preventDefault()}
-                                    aria-label={`Agregar una unidad de ${line.product.name}`}
-                                    className="pedilo-squish grid size-6 place-items-center text-[#2451C5]"
-                                >
-                                    <Plus className="size-3" />
-                                </button>
-                            </div>
+                            <QuantityStepper
+                                size="compact"
+                                preserveFocus
+                                value={line.quantity}
+                                onDecrement={() => onChangeQuantity(line.key, -1)}
+                                onIncrement={() => onChangeQuantity(line.key, 1)}
+                                decrementLabel={`Quitar una unidad de ${line.product.name}`}
+                                incrementLabel={`Agregar una unidad de ${line.product.name}`}
+                            />
                         </div>
                     ))
                 )}

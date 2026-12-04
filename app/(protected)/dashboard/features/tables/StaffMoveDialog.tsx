@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Minus, Plus, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { Modal } from '@/app/components/ui/Modal'
 import { normalizeApiError } from '@/app/auth/lib/client/api-error'
 import { getUserFriendlyError } from '@/src/lib/errors/user-friendly-error'
 import type { Order } from '@/src/lib/api/order-types'
 import { formatMoney } from '../dashboard-data/formatters'
 import { staffMoveTable, type DiningTable, type StaffMoveMode } from './tablesApi'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 
 const PARTY = { min: 1, max: 20 }
 /** Pedidos que se pueden mover (los rechazados y cancelados se quedan en el historial). */
@@ -312,38 +313,24 @@ export function StaffMoveDialog({
                             <span className="text-sm font-semibold text-[#243556]">
                                 ¿Cuántas personas se cambian?
                             </span>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    aria-label="Una persona menos"
-                                    disabled={partySize <= PARTY.min}
-                                    onClick={() => {
-                                        setForce(false)
-                                        setPartySize((value) => Math.max(PARTY.min, value - 1))
-                                    }}
-                                    className="grid size-10 place-items-center rounded-xl border border-[#D7E1EF] outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF]/30 disabled:opacity-40"
-                                >
-                                    <Minus className="size-4" />
-                                </button>
-                                <span
-                                    data-testid="staff-move-party"
-                                    className="w-8 text-center text-lg font-bold"
-                                >
-                                    {partySize}
-                                </span>
-                                <button
-                                    type="button"
-                                    aria-label="Una persona más"
-                                    disabled={partySize >= PARTY.max}
-                                    onClick={() => {
-                                        setForce(false)
-                                        setPartySize((value) => Math.min(PARTY.max, value + 1))
-                                    }}
-                                    className="grid size-10 place-items-center rounded-xl border border-[#D7E1EF] outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF]/30 disabled:opacity-40"
-                                >
-                                    <Plus className="size-4" />
-                                </button>
-                            </div>
+                            <QuantityStepper
+                                variant="split"
+                                size="md"
+                                value={partySize}
+                                min={PARTY.min}
+                                max={PARTY.max}
+                                onDecrement={() => {
+                                    setForce(false)
+                                    setPartySize((value) => Math.max(PARTY.min, value - 1))
+                                }}
+                                onIncrement={() => {
+                                    setForce(false)
+                                    setPartySize((value) => Math.min(PARTY.max, value + 1))
+                                }}
+                                decrementLabel="Una persona menos"
+                                incrementLabel="Una persona más"
+                                valueTestId="staff-move-party"
+                            />
                         </div>
                         {overCapacity && (
                             <div

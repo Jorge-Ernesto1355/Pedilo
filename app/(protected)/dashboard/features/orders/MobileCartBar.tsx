@@ -1,8 +1,8 @@
 'use client'
 
-import { QtyNumber } from '@/app/components/ui/QtyNumber'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowRight, ChevronUp, Minus, Plus, ShoppingCart } from 'lucide-react'
+import { ArrowRight, ChevronUp, ShoppingCart } from 'lucide-react'
 import type { useOrderCart } from '@/app/menu/[slug]/features/public-menu/useOrderCart'
 import { removedIngredientsLabel } from '@/app/menu/[slug]/features/public-menu/removedIngredients'
 
@@ -79,28 +79,14 @@ export function MobileCartBar({
                                         </p>
                                     ) : null}
                                 </div>
-                                <div className="flex h-8 shrink-0 items-center rounded-lg border border-[#DCE5F3]">
-                                    <button
-                                        type="button"
-                                        onClick={() => cart.changeQuantity(line.key, -1)}
-                                        aria-label={`Quitar una unidad de ${line.product.name}`}
-                                        className="pedilo-squish grid size-8 place-items-center text-[#65738A]"
-                                    >
-                                        <Minus className="size-3.5" />
-                                    </button>
-                                    <QtyNumber
-                                        className="w-4 text-center text-xs font-bold text-[#12234A]"
-                                        value={line.quantity}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => cart.changeQuantity(line.key, 1)}
-                                        aria-label={`Agregar una unidad de ${line.product.name}`}
-                                        className="pedilo-squish grid size-8 place-items-center text-[#2451C5]"
-                                    >
-                                        <Plus className="size-3.5" />
-                                    </button>
-                                </div>
+                                <QuantityStepper
+                                    size="compact"
+                                    value={line.quantity}
+                                    onDecrement={() => cart.changeQuantity(line.key, -1)}
+                                    onIncrement={() => cart.changeQuantity(line.key, 1)}
+                                    decrementLabel={`Quitar una unidad de ${line.product.name}`}
+                                    incrementLabel={`Agregar una unidad de ${line.product.name}`}
+                                />
                                 <span className="w-[4.5rem] shrink-0 text-right text-[13px] font-bold text-[#12234A]">
                                     ${money(line.unitPrice * line.quantity)}
                                 </span>
