@@ -382,7 +382,9 @@ describe('Catálogo · menú, categoría, productos y opciones', () => {
 
         cy.get('button[aria-label="Editar Quesadilla de queso"]').click()
         cy.wait('@listGroups')
-        cy.contains('button', 'Crear grupo').click()
+        // La página también tiene "Crear grupo" en el panel de grupos globales: aquí es el
+        // del producto que se está editando.
+        cy.get('[role="dialog"]').last().contains('button', 'Crear grupo').click()
         cy.get('[role="dialog"]').last().find('input[placeholder="Ej. Extras"]').type('Extras')
         cy.get('#draft-option-name').type('Aguacate')
         cy.get('#draft-option-price').clear().type('20')

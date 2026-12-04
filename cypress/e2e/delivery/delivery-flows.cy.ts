@@ -26,7 +26,7 @@ function orderCard(order: Order) {
 /** Comanda con el menú de compartir del teléfono simulado (captura el mensaje). */
 function visitOrders() {
     loginAsDeliveryOwner(seed)
-    cy.visit('/dashboard/orders', {
+    cy.visit('/dashboard/orders?vista=historial', {
         onBeforeLoad(win) {
             Object.defineProperty(win.navigator, 'share', {
                 configurable: true,

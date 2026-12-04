@@ -62,7 +62,7 @@ describe('Flujo completo de nueva orden desde el dashboard', () => {
         cy.location('pathname').should('eq', '/dashboard')
 
         cy.then(installOrderFlowApi)
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@orders')
         cy.contains('h1', 'Pedidos').should('be.visible')
 
@@ -95,6 +95,7 @@ describe('Flujo completo de nueva orden desde el dashboard', () => {
                 customerName: 'Juan E2E',
                 customerPhone: '6681234567',
                 notes: 'Sin cebolla',
+                fulfillmentType: 'DINE_IN',
                 items: [
                     {
                         productId: product.id,

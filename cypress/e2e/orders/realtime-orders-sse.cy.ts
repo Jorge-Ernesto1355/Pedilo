@@ -177,7 +177,7 @@ describe('Órdenes en tiempo real por SSE', () => {
         installOrderAndStreamApi(state)
 
         cy.login()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@ordersList')
         cy.contains('h1', 'Pedidos').should('be.visible')
         cy.window().then((window) => {

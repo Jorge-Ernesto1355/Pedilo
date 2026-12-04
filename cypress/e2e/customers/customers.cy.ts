@@ -168,8 +168,13 @@ describe('Clientes · gestión completa', () => {
     })
 
     it('muestra Clientes en el navbar y carga el listado', () => {
-        cy.get('a[href="/dashboard/customers"]').should('contain.text', 'Clientes')
-        cy.get('a[href="/dashboard/customers"]').should('not.contain.text', 'Customers')
+        // Clientes vive en el menú "Más" de la navegación.
+        cy.get('button[aria-label="Más secciones"]').filter(':visible').click()
+        cy.get('a[href="/dashboard/customers"]')
+            .filter(':visible')
+            .should('contain.text', 'Clientes')
+            .and('not.contain.text', 'Customers')
+        cy.get('body').type('{esc}')
         cy.contains('Ana García').should('be.visible')
         cy.contains('6681234567').should('be.visible')
         cy.contains('Ana García')

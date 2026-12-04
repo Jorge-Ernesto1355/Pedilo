@@ -90,7 +90,7 @@ describe('Cambio rápido de estados de órdenes', () => {
 
         cy.login()
         cy.then(() => installStatusApi(state, counters))
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@listOrders')
 
         orderCard().within(() => {
@@ -140,7 +140,7 @@ describe('Cambio rápido de estados de órdenes', () => {
 
         cy.login()
         cy.then(() => installStatusApi(state, counters))
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@listOrders')
 
         orderCard().within(() => {
@@ -176,7 +176,7 @@ describe('Cambio rápido de estados de órdenes', () => {
             cy.viewport(width, height)
             cy.login()
             cy.then(() => installStatusApi(state, counters))
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.wait('@listOrders')
             cy.scrollTo('top')
             assertPageFitsViewport()

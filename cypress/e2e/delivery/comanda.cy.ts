@@ -29,7 +29,7 @@ function orderCard(order: Order) {
 function visitOrders(options: { share?: 'stub' | 'missing'; now?: number } = {}) {
     loginAsDeliveryOwner(seed)
     if (options.now) cy.clock(options.now, ['Date'])
-    cy.visit('/dashboard/orders', {
+    cy.visit('/dashboard/orders?vista=historial', {
         onBeforeLoad(win) {
             if (options.share === 'stub') {
                 Object.defineProperty(win.navigator, 'share', {

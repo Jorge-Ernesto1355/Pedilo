@@ -174,7 +174,7 @@ describe('Búsqueda de órdenes', () => {
     beforeEach(() => {
         cy.login()
         cy.then(installSearchApi)
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@allOrders')
     })
 

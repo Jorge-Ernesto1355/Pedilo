@@ -119,7 +119,7 @@ describe('Nueva orden desde Pedidos: optimistic UI granular', () => {
     beforeEach(() => {
         cy.login()
         cy.then(installBaseApi)
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@orders')
     })
 
@@ -262,9 +262,8 @@ describe('Nueva orden desde Pedidos: optimistic UI granular', () => {
         submitOrder()
         cy.contains('article', 'Nueva orden').should('be.visible')
         cy.wait('@createRestaurantOrder')
-        cy.get('article')
-            .should('be.visible')
-            .and('contain', 'Verifica la lista para confirmar')
+        // Con resultado incierto la tarjeta se queda y el pedido se reintenta solo.
+        cy.contains('article', 'Sin confirmar').should('be.visible').and('contain', 'se reintenta sola')
         cy.contains('No pudimos confirmar la orden').should('be.visible')
     })
 

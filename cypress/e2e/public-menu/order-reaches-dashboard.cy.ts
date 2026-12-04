@@ -188,7 +188,7 @@ describe('Pedido público visible en el dashboard', () => {
         cy.then(() => {
             installDashboardOrderApi(createdOrder)
         })
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@getDashboardOrders')
 
         cy.get('article')

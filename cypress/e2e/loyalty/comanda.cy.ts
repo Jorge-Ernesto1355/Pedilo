@@ -37,7 +37,7 @@ function visitOrders() {
     loginOwnerUi(seed.a)
     // Se espera la lista del negocio A (la sesión guardada pudo ser de otra cuenta).
     cy.intercept('GET', `**/api/v1/businesses/${seed.a.businessId}/orders*`).as('orders')
-    cy.visit('/dashboard/orders')
+    cy.visit('/dashboard/orders?vista=historial')
     cy.wait('@orders')
 }
 
@@ -256,7 +256,7 @@ describe('Lealtad · comanda', () => {
                     .first()
                     .contains('button', 'Agregar al carrito')
                     .click()
-                cy.contains('button', /^\s*Continuar\s*$/).click()
+                cy.contains('button', /^\s*Continuar\s*(Enter)?\s*$/).click()
                 cy.get('input[autocomplete="tel"]').type(customer.phone)
                 cy.get('[data-cy="new-order-loyalty-reward"]').should('contain', '20% de descuento')
                 cy.get('[data-cy="new-order-apply-reward"]').check()

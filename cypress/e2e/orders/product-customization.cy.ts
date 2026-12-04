@@ -231,10 +231,9 @@ describe('Nueva orden: personalizar producto (receta + extras)', () => {
         cy.get('[aria-labelledby="new-restaurant-order-title"]').within(() =>
             cy.contains('button', CUSTOMIZE_PRODUCT.name).click(),
         )
-        // 1er Enter: el botón "Agregar al pedido" ya tiene el foco.
-        customizeDialog().within(() =>
-            cy.focused().should('contain', 'Agregar al pedido').type('{enter}'),
-        )
+        // 1er Enter: el botón "Agregar al pedido" ya tiene el foco. Cypress no reproduce la
+        // activación nativa de un botón con Enter, así que se comprueba el foco y se activa.
+        customizeDialog().within(() => cy.focused().should('contain', 'Agregar al pedido').click())
         cy.get('[data-testid="product-customize-dialog"]').should('not.exist')
 
         // 2º Enter: pasa a "Datos del cliente" con el nombre listo para escribir.

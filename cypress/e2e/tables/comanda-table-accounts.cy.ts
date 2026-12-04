@@ -97,7 +97,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
                         .its('status')
                         .should('eq', 201)
                     loginAsTablesOwner()
-                    cy.visit('/dashboard/orders')
+                    cy.visit('/dashboard/orders?vista=historial')
 
                     // Las dos rondas de la mesa 1 están en la MISMA tarjeta.
                     accountOf(first.orderNumber)
@@ -144,7 +144,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
         qrRound(seed, tables[0]!, seed.catalog.tacosId).then((first) => {
             qrRound(seed, tables[0]!, seed.catalog.aguaId).then((second) => {
                 loginAsTablesOwner()
-                cy.visit('/dashboard/orders')
+                cy.visit('/dashboard/orders?vista=historial')
                 accountOf(first.orderNumber)
                     .find('[data-cy="table-account-round"]')
                     .should('have.length', 2)
@@ -192,7 +192,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
             qrRound(seed, tables[0]!, seed.catalog.aguaId).then((second) => {
                 approve(seed, second.id)
                 loginAsTablesOwner()
-                cy.visit('/dashboard/orders')
+                cy.visit('/dashboard/orders?vista=historial')
                 const cancelButton = () =>
                     round(second.orderNumber).find(
                         `[aria-label="Cancelar pedido #${second.orderNumber}"]`,
@@ -218,7 +218,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
 
     it('los conteos de las pestañas cuentan cuentas, no rondas', () => {
         loginAsTablesOwner()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         pillCount('Todos').then((todos) =>
             pillCount('Pendientes').then((pendientes) =>
                 pillCount('Listas').then((listas) =>
@@ -260,7 +260,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
             approve(seed, first.id)
             qrRound(seed, tables[0]!, seed.catalog.aguaId).then((second) => {
                 loginAsTablesOwner()
-                cy.visit('/dashboard/orders')
+                cy.visit('/dashboard/orders?vista=historial')
                 cy.get('input[type="search"]').type(String(first.orderNumber))
                 accountOf(first.orderNumber)
                     .find('[data-cy="table-account-round"]')
@@ -277,7 +277,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
                 approve(seed, second.id)
                 setStatus(seed, second.id, 'CANCELLED')
                 loginAsTablesOwner()
-                cy.visit('/dashboard/orders')
+                cy.visit('/dashboard/orders?vista=historial')
                 pill('Cancelados').click()
                 cy.contains('article', `#${pad(second.orderNumber)}`)
                     .should('be.visible')
@@ -294,7 +294,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
             setStatus(seed, first.id, 'PREPARING')
             setStatus(seed, first.id, 'READY')
             loginAsTablesOwner()
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             // Una ronda lista es un renglón: al tocarlo abre el detalle del pedido.
             round(first.orderNumber).click()
             cy.get('[role="dialog"]').should('contain.text', `#${pad(first.orderNumber)}`)
@@ -308,7 +308,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
         qrRound(seed, tables[0]!, seed.catalog.tacosId).then((first) => {
             approve(seed, first.id)
             loginAsTablesOwner()
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             accountOf(first.orderNumber)
                 .find('[data-cy="table-account-round"]')
                 .should('have.length', 1)
@@ -327,7 +327,7 @@ describe('Comanda · una tarjeta por cuenta de mesa', () => {
             approve(seed, first.id)
             qrRound(seed, tables[0]!, seed.catalog.aguaId).then((second) => {
                 loginAsTablesOwner()
-                cy.visit('/dashboard/orders')
+                cy.visit('/dashboard/orders?vista=historial')
                 accountOf(first.orderNumber).scrollIntoView().should('be.visible')
                 cy.document().then((doc) => {
                     expect(doc.documentElement.scrollWidth, 'sin scroll horizontal').to.be.at.most(

@@ -63,7 +63,7 @@ describe('Página de pedidos · estados y recuperación', () => {
 
     it('muestra el estado vacío con filtros, contadores y acción de nueva orden', () => {
         installOrderApi()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@mainOrders')
 
         cy.contains('h1', 'Pedidos').should('be.visible')
@@ -76,7 +76,7 @@ describe('Página de pedidos · estados y recuperación', () => {
 
     it('muestra el estado vacío de búsqueda y permite limpiar el filtro', () => {
         installOrderApi()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@mainOrders')
 
         cy.get('input[aria-label="Buscar pedidos por número, nombre o teléfono"]')
@@ -91,7 +91,7 @@ describe('Página de pedidos · estados y recuperación', () => {
 
     it('muestra error y recupera la lista al reintentar', () => {
         installOrderApi({ empty: false, failMain: true })
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@mainOrders')
         cy.contains('[role="alert"]', 'No pudimos cargar tus pedidos').should('be.visible')
         cy.contains('button', 'Intentar de nuevo').click()

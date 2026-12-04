@@ -65,7 +65,7 @@ describe('Humo · tarjeta de lealtad y sello', () => {
             )
 
             // Dueño: termina el pedido y le da el sello.
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.contains('article', customer, { timeout: 15_000 }).should('contain', 'Pendiente')
             cy.contains('article', customer).contains('button', 'Preparar').click()
             cy.wait('@updateOrderStatus').its('response.statusCode').should('be.oneOf', [200, 204])

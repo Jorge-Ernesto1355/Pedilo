@@ -89,7 +89,7 @@ describe('Dashboard · escenario E2E persistente', () => {
                 request.alias = 'getDashboardOrders'
             }
         })
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.readFile<SeedManifest>('test-results/dashboard-seed-manifest.json').then((manifest) => {
             cy.wait('@getDashboardOrders').then(({ response }) => {
                 expect(response?.statusCode).to.be.oneOf([200, 304])

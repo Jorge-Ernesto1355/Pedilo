@@ -162,7 +162,7 @@ function discountPanel() {
 
 function openDiscountCreator() {
     cy.login()
-    cy.visit('/dashboard/orders')
+    cy.visit('/dashboard/orders?vista=historial')
     cy.wait('@ordersList')
     orderCard().contains('button', `#${String(order.orderNumber).padStart(3, '0')}`).click()
     cy.wait('@getOrderDetail')
@@ -209,7 +209,7 @@ describe('Descuentos personales para clientes', () => {
             body: { discount: null },
         }).as('getCustomerDiscount')
         cy.login()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@ordersList')
         orderCard().contains('button', `#${String(order.orderNumber).padStart(3, '0')}`).click()
         cy.wait('@getOrderDetail')
@@ -233,7 +233,7 @@ describe('Descuentos personales para clientes', () => {
             )
         })
         cy.login()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@ordersList')
         orderCard().contains('button', `#${String(order.orderNumber).padStart(3, '0')}`).click()
         cy.wait('@getOrderDetail')
@@ -266,7 +266,7 @@ describe('Descuentos personales para clientes', () => {
         }).as('getRedeemedCustomerDiscount')
 
         cy.login()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@ordersList')
         orderCard(discountedOrder)
             .should('contain', 'Cupón canjeado')
@@ -287,9 +287,9 @@ describe('Descuentos personales para clientes', () => {
         openDiscountCreator()
         discountPanel().contains('button', 'Porcentaje').should('have.attr', 'aria-pressed', 'true')
         discountPanel().find('input[aria-label="Porcentaje personalizado"]').clear().type('0')
-        discountPanel().contains('button', 'Crear cupón').should('be.disabled')
+        discountPanel().contains('button', 'Crear descuento').should('be.disabled')
         discountPanel().find('input[aria-label="Porcentaje personalizado"]').clear().type('101')
-        discountPanel().contains('button', 'Crear cupón').should('be.disabled')
+        discountPanel().contains('button', 'Crear descuento').should('be.disabled')
     })
 
     it('advierte cuando el porcentaje es cero, negativo o supera el 100%', () => {
@@ -306,17 +306,17 @@ describe('Descuentos personales para clientes', () => {
         percentageInput().clear().type('0')
         discountPanel().find('[role="alert"]').should('contain', 'debe ser mayor que 0%')
         discountPanel().should('not.contain', '0% de descuento')
-        discountPanel().contains('button', 'Crear cupón').should('be.disabled')
+        discountPanel().contains('button', 'Crear descuento').should('be.disabled')
 
         percentageInput().clear().type('-5')
         discountPanel().find('[role="alert"]').should('contain', 'no puede superar el 100%')
         discountPanel().should('not.contain', '-5% de descuento')
-        discountPanel().contains('button', 'Crear cupón').should('be.disabled')
+        discountPanel().contains('button', 'Crear descuento').should('be.disabled')
 
         percentageInput().clear().type('101')
         discountPanel().find('[role="alert"]').should('contain', 'no puede superar el 100%')
         discountPanel().should('not.contain', '101% de descuento')
-        discountPanel().contains('button', 'Crear cupón').should('be.disabled')
+        discountPanel().contains('button', 'Crear descuento').should('be.disabled')
     })
 
     it('limita el porcentaje personalizado a tres dígitos', () => {
@@ -332,7 +332,7 @@ describe('Descuentos personales para clientes', () => {
             .clear()
             .type('1000')
             .should('have.value', '100')
-        discountPanel().contains('button', 'Crear cupón').should('not.be.disabled')
+        discountPanel().contains('button', 'Crear descuento').should('not.be.disabled')
     })
 
     it('rechaza decimales y conserva únicamente números enteros', () => {
@@ -364,7 +364,7 @@ describe('Descuentos personales para clientes', () => {
         }).as('createPercentageDiscount')
         openDiscountCreator()
         discountPanel().contains('button', '20%').click()
-        discountPanel().contains('button', 'Crear cupón').click()
+        discountPanel().contains('button', 'Crear descuento').click()
         cy.wait('@createPercentageDiscount')
         discountPanel().should('contain', 'Descuento creado correctamente').and('contain', '20% de descuento')
     })
@@ -380,7 +380,7 @@ describe('Descuentos personales para clientes', () => {
             request.reply({ statusCode: 201, delay: 700, body: { discount: state.discount } })
         }).as('createLoadingDiscount')
         openDiscountCreator()
-        discountPanel().contains('button', 'Crear cupón').click()
+        discountPanel().contains('button', 'Crear descuento').click()
         discountPanel().contains('button', 'Creando…').should('be.disabled')
         discountPanel().contains('button', 'Cancelar').should('be.disabled')
         cy.wait('@createLoadingDiscount')
@@ -401,7 +401,7 @@ describe('Descuentos personales para clientes', () => {
         discountPanel().contains('button', 'Cantidad fija').click()
         discountPanel().find('input[aria-label="Cantidad fija personalizada"]').should('have.value', '20')
         discountPanel().contains('button', '$50').click()
-        discountPanel().contains('button', 'Crear cupón').click()
+        discountPanel().contains('button', 'Crear descuento').click()
         cy.wait('@createFixedDiscount')
         discountPanel().should('contain', 'Descuento creado correctamente').and('contain', '$50.00 de descuento')
     })
@@ -423,11 +423,11 @@ describe('Descuentos personales para clientes', () => {
             )
         })
         openDiscountCreator()
-        discountPanel().contains('button', 'Crear cupón').click()
+        discountPanel().contains('button', 'Crear descuento').click()
         cy.wait('@createDiscountFailure')
         discountPanel().find('[role="alert"]').should('contain', 'No pudimos crear el descuento')
         discountPanel().find('input[aria-label="Porcentaje personalizado"]').should('have.value', '10')
-        discountPanel().contains('button', 'Crear cupón').click()
+        discountPanel().contains('button', 'Crear descuento').click()
         cy.wait('@createDiscountRetry')
         discountPanel().should('contain', 'Descuento creado correctamente')
         cy.then(() => expect(attempts).to.eq(2))
@@ -456,7 +456,7 @@ describe('Descuentos personales para clientes', () => {
         }).as('createCustomerDiscount')
 
         cy.login()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@ordersList')
         orderCard()
             .contains('button', `#${String(order.orderNumber).padStart(3, '0')}`)
@@ -474,10 +474,10 @@ describe('Descuentos personales para clientes', () => {
         cy.contains('section', 'Haz que vuelva').contains('button', 'Crear cupón').click()
         cy.contains('button', 'Cantidad fija').click()
         cy.get('input[aria-label="Cantidad fija personalizada"]').clear().type('0')
-        cy.contains('button', 'Crear cupón').should('be.disabled')
+        cy.contains('button', 'Crear descuento').should('be.disabled')
         cy.get('input[aria-label="Cantidad fija personalizada"]').clear().type('50')
         cy.contains('El cliente recibirá').should('contain', '$50.00 de descuento')
-        cy.contains('button', 'Crear cupón').click()
+        cy.contains('button', 'Crear descuento').click()
 
         cy.wait('@createCustomerDiscount')
         cy.contains('Descuento creado correctamente').should('be.visible')
@@ -611,7 +611,7 @@ describe('Descuentos personales para clientes', () => {
             })
         }).as('createCustomerDiscount')
         cy.login()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@ordersList')
         orderCard()
             .contains('button', `#${String(order.orderNumber).padStart(3, '0')}`)
@@ -619,7 +619,7 @@ describe('Descuentos personales para clientes', () => {
         cy.wait('@getOrderDetail')
         cy.wait('@getCustomerDiscount')
         cy.contains('section', 'Haz que vuelva').contains('button', 'Crear cupón').click()
-        cy.contains('button', 'Crear cupón').click()
+        cy.contains('button', 'Crear descuento').click()
 
         cy.wait('@createCustomerDiscount')
         cy.contains('Este cliente ya tiene un descuento disponible para su próximo pedido.').should(
@@ -628,7 +628,7 @@ describe('Descuentos personales para clientes', () => {
         cy.wait('@refreshCustomerDiscount')
         cy.contains('15% de descuento').should('be.visible')
         cy.then(() => expect(createCalls).to.eq(1))
-        cy.contains('button', 'Crear cupón').should('not.exist')
+        cy.contains('button', 'Crear descuento').should('not.exist')
     })
 
     it('calcula y aplica el porcentaje sobre el subtotal confirmado por el backend', () => {

@@ -213,8 +213,8 @@ function openProductModal() {
 }
 
 function closeProductModal() {
-    cy.get('[role="dialog"] button[aria-label="Cerrar"]').click()
-    cy.get('[role="dialog"]').should('not.exist')
+    cy.get('[role="dialog"] button[aria-label="Cerrar"]').filter(':visible').click()
+    cy.get('[role="dialog"]:visible').should('not.exist')
 }
 
 function submitProduct(name: string, price: string, description = '') {

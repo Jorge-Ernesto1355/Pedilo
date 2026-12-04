@@ -246,7 +246,7 @@ describe('Mesas · cambio de mesa (pantallas)', () => {
                 cy.contains('Cambio de mesa aprobado').should('be.visible')
                 cy.get('[data-testid="table-move-request"]').should('not.exist')
 
-                cy.visit('/dashboard/orders')
+                cy.visit('/dashboard/orders?vista=historial')
                 cy.contains('article', `#${String(body.order.orderNumber).padStart(3, '0')}`)
                     .find('[data-cy="order-table"]')
                     .should('contain.text', `Mesa ${to!.number}`)

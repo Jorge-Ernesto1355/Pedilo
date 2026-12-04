@@ -150,7 +150,7 @@ describe('Dashboard · datos históricos sembrados', () => {
             url: '**/businesses/*/orders*',
             query: { status: 'CANCELLED' },
         }).as('cancelledOrders')
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@ordersInitial')
         cy.contains('button', /^Cancelados/).click()
         cy.wait('@cancelledOrders').then(({ request, response }) => {

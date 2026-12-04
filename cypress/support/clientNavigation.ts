@@ -18,12 +18,22 @@ export function waitForProtectedShellHydration() {
 export function visitViaClientNavigation(pathname: string) {
     cy.visit('/dashboard/account')
     waitForProtectedShellHydration()
-    // Escritorio o móvil: se usa el enlace de la navegación visible en el viewport actual.
-    cy.get(
-        `nav[aria-label="Navegación principal"] a[href="${pathname}"], nav[aria-label="Navegación móvil"] a[href="${pathname}"]`,
-    )
+    // Escritorio o móvil: se usa la navegación visible en el viewport actual. Las secciones
+    // que no viven en la barra (Ventas, Clientes, Productos…) se abren desde "Más".
+    const bars = 'nav[aria-label="Navegación principal"], nav[aria-label="Navegación móvil"]'
+    cy.get(bars)
         .filter(':visible')
         .first()
-        .click()
-    cy.location('pathname').should('eq', pathname)
+        .then(($bar) => {
+            const direct = $bar.find(`a[href="${pathname}"]:visible`)
+            if (direct.length) {
+                cy.wrap(direct.first()).click()
+                return
+            }
+            cy.wrap($bar).find('button[aria-label="Más secciones"]').click()
+            // El panel de "Más" se monta en un portal, fuera de la barra.
+            cy.get(`a[href="${pathname}"]`).filter(':visible').first().click()
+        })
+    // En local, `next dev` compila la ruta la primera vez y el cambio puede tardar.
+    cy.location('pathname', { timeout: 20_000 }).should('eq', pathname)
 }

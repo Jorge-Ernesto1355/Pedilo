@@ -85,7 +85,7 @@ describe('Flujo local · combo con opciones, pedido público y dashboard', () =>
                 .and('contain', '¡Tu pedido está listo!')
 
             // Dueño: la orden aparece en el dashboard con el combo y la opción elegida.
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.contains('article', customer, { timeout: 15_000 }).should('contain', 'Pendiente')
             cy.contains('article', customer).find('button').first().click()
             cy.get('[role="dialog"][aria-labelledby="order-detail-title"]', { timeout: 15_000 })

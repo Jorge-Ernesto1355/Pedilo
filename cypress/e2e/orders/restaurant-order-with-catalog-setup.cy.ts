@@ -179,6 +179,7 @@ function installOrderApi(state: CatalogState) {
             customerName: 'Juan E2E',
             customerPhone: '6681234567',
             notes: 'Sin cebolla',
+            fulfillmentType: 'DINE_IN',
             items: [{ productId, quantity: 2, optionIds: [] }],
         })
         expect(request.body).not.to.have.any.keys(
@@ -296,7 +297,7 @@ describe('E2E completo: crear catálogo y ordenar desde Pedidos', () => {
         cy.contains(product.name).should('be.visible')
 
         installOrderApi(state)
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@orders')
         cy.contains('h1', 'Pedidos').should('be.visible')
         cy.contains('button', '+ Nueva orden').click()

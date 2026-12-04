@@ -81,7 +81,7 @@ describe('Nueva orden desde el dashboard', () => {
     // Las simulaciones de cada prueba se registran antes de visitar: el catálogo se precarga en
     // segundo plano poco después de entrar.
     function visitOrders() {
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@orders')
     }
 

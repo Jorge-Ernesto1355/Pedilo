@@ -237,6 +237,31 @@ function settleTable(api: string, businessId: string, table: ApiTable) {
     cy.request('POST', `${api}/businesses/tables/${table.id}/session/close`)
 }
 
+/**
+ * Atiende llamadas y rechaza solicitudes de cambio pendientes. Hoy el backend conserva las
+ * solicitudes de una mesa eliminada, y sin esto se acumulan en los avisos entre corridas.
+ */
+function clearPendingAlerts(api: string) {
+    cy.request<{ calls: Array<{ id: string }>; moveRequests: Array<{ id: string }> }>(
+        `${api}/businesses/tables/alerts`,
+    ).then(({ body }) => {
+        body.calls.forEach(({ id }) =>
+            cy.request({
+                method: 'POST',
+                url: `${api}/businesses/tables/calls/${id}/attend`,
+                failOnStatusCode: false,
+            }),
+        )
+        body.moveRequests.forEach(({ id }) =>
+            cy.request({
+                method: 'POST',
+                url: `${api}/businesses/tables/move-requests/${id}/reject`,
+                failOnStatusCode: false,
+            }),
+        )
+    })
+}
+
 export type TablesSeed = { api: string; businessId: string; slug: string; catalog: TablesCatalog }
 
 /** Deja la cuenta con su negocio, su catálogo y sin mesas. Termina con esa sesión abierta. */
@@ -283,6 +308,7 @@ export function seedTablesFull(
                         settleTable(api, businessId, table)
                         cy.request('DELETE', `${api}/businesses/tables/${table.id}`)
                     })
+                    clearPendingAlerts(api)
                     return cy.wrap({ api, businessId, slug: account.slug, catalog })
                 }),
             )

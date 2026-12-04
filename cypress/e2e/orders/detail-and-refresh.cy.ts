@@ -126,7 +126,7 @@ describe('Detalle e historial de órdenes', () => {
 
         cy.login()
         cy.then(() => installDashboardApi(state))
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@listOrders')
         orderCard().contains('button', `#${String(orderNumber).padStart(3, '0')}`).click()
         cy.wait('@getOrderDetail')
@@ -170,7 +170,7 @@ describe('Persistencia de órdenes después de refresh', () => {
 
         cy.login()
         cy.then(() => installDashboardApi(state, [history[0]]))
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@listOrders')
 
         orderCard().contains('button', 'Preparar').click()
@@ -204,7 +204,7 @@ describe('Detalle de órdenes en móvil', () => {
             cy.viewport(width, height)
             cy.login()
             cy.then(() => installDashboardApi(state))
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.wait('@listOrders')
             assertPageFitsViewport()
 

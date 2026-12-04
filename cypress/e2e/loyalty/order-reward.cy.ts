@@ -37,7 +37,7 @@ function orderCard(order: OrderRef) {
 function visitOrders() {
     loginOwnerUi(seed.a)
     cy.intercept('GET', `**/api/v1/businesses/${seed.a.businessId}/orders*`).as('orders')
-    cy.visit('/dashboard/orders')
+    cy.visit('/dashboard/orders?vista=historial')
     cy.wait('@orders')
 }
 
@@ -70,7 +70,7 @@ function newOrderCustomerStep() {
         .first()
         .contains('button', 'Agregar al carrito')
         .click()
-    cy.contains('button', /^\s*Continuar\s*$/).click()
+    cy.contains('button', /^\s*Continuar\s*(Enter)?\s*$/).click()
 }
 
 describe('Lealtad · premio del cliente en pedidos', () => {

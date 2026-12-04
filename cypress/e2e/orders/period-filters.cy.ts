@@ -36,7 +36,17 @@ function installPeriodApi() {
         const limit = url.searchParams.get('limit')
         expect(['1', '5', '10', '20']).to.include(limit)
         if (period) expect(['today', '7d', '30d', 'lastMonth']).to.include(period)
-        if (status) expect(['PENDING', 'PREPARING', 'READY', 'CANCELLED']).to.include(status)
+        if (status)
+            expect([
+                'PENDING',
+                'PREPARING',
+                'READY',
+                'OUT_FOR_DELIVERY',
+                'DELIVERED',
+                'CANCELLED',
+                'PENDING_APPROVAL',
+                'REJECTED',
+            ]).to.include(status)
         expect(url.searchParams.has('CONFIRMED')).to.eq(false)
 
         request.alias = limit === '10' ? 'filteredOrders' : 'dashboardOrders'
@@ -68,7 +78,7 @@ describe('Filtros de periodo de órdenes', () => {
     beforeEach(() => {
         cy.login()
         cy.then(installPeriodApi)
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@filteredOrders')
     })
 

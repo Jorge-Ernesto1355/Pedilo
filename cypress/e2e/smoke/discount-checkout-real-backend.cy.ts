@@ -90,7 +90,7 @@ describe('Humo · descuento visible en el checkout', () => {
             })
 
             // Dueño: la orden quedó cobrada con el precio rebajado.
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.contains('article', customer, { timeout: 15_000 })
                 .should('contain', 'Pendiente')
                 .and('contain', '$180.00')

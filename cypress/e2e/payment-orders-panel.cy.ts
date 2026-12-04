@@ -8,7 +8,7 @@ function visitOrders(currentOrder: ReturnType<typeof order>, card: unknown = pay
     cy.intercept('GET', '**/api/v1/businesses/mine', { statusCode: 200, body: { business: { id: paymentBusinessId, name: 'Restaurante Cypress Transferencias' } } })
     cy.intercept('GET', '**/api/v1/businesses/*/orders*', { statusCode: 200, body: { orders: [currentOrder], page: 1, limit: 10, total: 1 } }).as('ordersList')
     cy.intercept('GET', '**/api/v1/businesses/settings', { statusCode: 200, body: { currency: 'MXN', timezone: 'America/Mazatlan', whatsapp: '+526691234567' } })
-    cy.visit('/dashboard/orders'); cy.wait('@ordersList')
+    cy.visit('/dashboard/orders?vista=historial'); cy.wait('@ordersList')
 }
 
 describe('Tarjeta para transferencias · panel de pedidos', () => {

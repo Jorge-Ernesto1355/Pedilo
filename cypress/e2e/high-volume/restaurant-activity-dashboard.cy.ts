@@ -223,7 +223,7 @@ describe('High volume · restaurante con actividad real y métricas', () => {
                     request.alias = 'getHighVolumeOrders'
                 }
             })
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.wait('@getHighVolumeOrders').then(({ response }) => {
                 expect(response?.statusCode).to.eq(200)
                 expect(response?.body.total).to.be.at.least(15)
@@ -235,7 +235,7 @@ describe('High volume · restaurante con actividad real y métricas', () => {
             cy.get('article').should('have.length.at.least', 1)
 
             // Process 13 orders to READY, leave one PREPARING and one PENDING.
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.wait('@getHighVolumeOrders')
             createdOrders.slice(0, 13).forEach((order) => {
                 searchOrdersInput()

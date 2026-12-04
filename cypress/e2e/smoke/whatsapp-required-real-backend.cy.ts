@@ -83,7 +83,7 @@ describe('Humo · el negocio necesita WhatsApp para recibir pedidos', () => {
                 .should('be.visible')
                 .and('contain', '¡Tu pedido está listo!')
 
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.contains('article', customer, { timeout: 15_000 }).should('contain', 'Pendiente')
             cy.get('article').should('have.length', 1)
         })

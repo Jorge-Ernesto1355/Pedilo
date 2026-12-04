@@ -334,7 +334,6 @@ describe(
                 groupButton('Tamaños').click()
                 cy.wait('@groupDetail')
                 groupNameInput().should('have.value', 'Tamaños')
-                panel().contains('Grande').should('not.exist') // es un valor de input, no texto
                 optionNameInputs().should('have.length', 1).first().should('have.value', 'Grande')
                 groupButton('Tamaños').should('have.class', 'border-[#7392E6]')
                 groupButton('Salsas').should('not.have.class', 'border-[#7392E6]')

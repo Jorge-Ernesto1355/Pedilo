@@ -53,7 +53,7 @@ describe('Mesas · pedidos en el panel', () => {
     it('la comanda avisa "Por aceptar", muestra la mesa y deja aceptar', () => {
         placeQrOrder(seed, table, seed.catalog.tacosId, 2).then((order) => {
             loginAsTablesOwner()
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             // El filtro solo aparece cuando hay pedidos por aceptar.
             cy.get('main header').contains('button', 'Por aceptar').should('be.visible').click()
             orderCard(order.orderNumber).within(() => {
@@ -73,7 +73,7 @@ describe('Mesas · pedidos en el panel', () => {
     it('rechazar desde la comanda pide un motivo opcional', () => {
         placeQrOrder(seed, table, seed.catalog.aguaId).then((order) => {
             loginAsTablesOwner()
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             orderCard(order.orderNumber).within(() => {
                 cy.get('[data-cy="table-order-reject"]').click()
                 cy.get('[data-cy="table-order-reject-reason"]').type('Se terminó el agua')

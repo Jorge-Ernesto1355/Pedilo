@@ -279,7 +279,7 @@ describe('Flujo completo de combo: creación, pedido y detalle', () => {
             cy.intercept('GET', `**/businesses/orders/${orderId}`, { statusCode: 200, body: { order: createdOrder } }).as('getComboOrderDetail')
         })
         cy.login()
-        cy.visit('/dashboard/orders')
+        cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@getComboOrders')
         cy.get('article').contains('button', '#9001').click()
         cy.wait('@getComboOrderDetail')

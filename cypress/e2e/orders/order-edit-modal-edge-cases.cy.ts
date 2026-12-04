@@ -393,7 +393,8 @@ describe('Edición de órdenes · casos borde', () => {
     describe('cantidades y líneas de producto', () => {
         it('no baja la cantidad de 1 con el botón de disminuir', () => {
             openEdit()
-            cy.get('[aria-label="Disminuir cantidad de Hamburguesa Edge"]').click().click()
+            // En 1 el botón queda deshabilitado: ya no hay nada que restar.
+            cy.get('[aria-label="Disminuir cantidad de Hamburguesa Edge"]').should('be.disabled')
             items().first().find('span.text-center').should('have.text', '1')
             reviewButton().should('be.disabled')
         })
@@ -1023,7 +1024,7 @@ describe('Edición de órdenes · casos borde', () => {
         it('no ofrece editar órdenes canceladas', () => {
             cy.login()
             cy.then(() => installApi({ order: { status: 'CANCELLED' } }))
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.wait('@ordersList')
             cy.contains('article', '#812').find('button').contains('#812').click()
             cy.wait('@orderDetail')

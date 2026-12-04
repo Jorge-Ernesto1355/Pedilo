@@ -32,7 +32,8 @@ describe('Mesas · móvil', () => {
         cy.get('nav[aria-label="Navegación móvil"] a').then(($links) => {
             // "Pedidos" va elevado unos píxeles a propósito; una segunda fila estaría ~64 px abajo.
             const tops = Array.from($links, (link) => link.getBoundingClientRect().top)
-            expect($links).to.have.length(8)
+            // Productos, Ventas, Clientes, Descuentos y Logros viven en "Más".
+            expect($links).to.have.length(4)
             expect(
                 Math.max(...tops) - Math.min(...tops),
                 'todos los enlaces en la misma fila',
@@ -92,9 +93,13 @@ describe('Mesas · escritorio', () => {
                 const account = doc
                     .querySelector('header button[aria-haspopup="menu"]')!
                     .getBoundingClientRect()
-                expect(links).to.have.length(8)
+                const more = doc
+                    .querySelector('nav[aria-label="Navegación principal"] button[aria-label="Más secciones"]')!
+                    .getBoundingClientRect()
+                expect(links).to.have.length(4)
                 expect(logo.right, 'logo antes del menú').to.be.at.most(links[0]!.left)
-                expect(links[7]!.right, 'menú antes de la cuenta').to.be.at.most(account.left)
+                expect(links[3]!.right, '"Más" después de los enlaces').to.be.at.most(more.left)
+                expect(more.right, 'menú antes de la cuenta').to.be.at.most(account.left)
                 expect(account.right, 'cuenta dentro de la pantalla').to.be.at.most(width)
                 // "Editar menú" en una sola línea.
                 const editMenu = doc

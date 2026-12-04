@@ -579,7 +579,7 @@ describe('Edición granular de combos', () => {
         group().contains('button', 'Agregar opción al grupo').click()
         cy.wait('@addOption')
         group().find('[data-testid="combo-option-choice-edit-iced-tea"]').should('be.visible')
-        group().find('[data-testid="combo-option-choice-edit-iced-tea"] button').click()
+        group().find('[data-testid="combo-option-choice-edit-iced-tea"] button[aria-label^="Quitar "]').click()
         cy.wait('@removeOption')
         group().find('[data-testid="combo-option-choice-edit-iced-tea"]').should('not.exist')
     })

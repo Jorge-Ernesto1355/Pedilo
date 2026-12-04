@@ -188,7 +188,7 @@ describe('Mesas · cambio de mesa del mesero (panel)', () => {
             cy.get('[data-testid="table-detail-title"]').should('have.text', `Mesa ${to!.number}`)
             cy.get('[data-testid="table-detail-total"]').should('contain.text', '$50.00')
 
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.contains('article', `#${String(order.orderNumber).padStart(3, '0')}`)
                 .find('[data-cy="order-table"]')
                 .should('contain.text', `Mesa ${to!.number}`)

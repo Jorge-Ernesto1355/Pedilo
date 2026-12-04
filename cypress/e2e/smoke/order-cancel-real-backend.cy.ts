@@ -37,7 +37,7 @@ describe('Humo · cancelar un pedido', () => {
             createProduct({ name: 'Torta Cancelar', description: 'Torta de prueba.', price: 85 })
             configureWhatsapp()
 
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.contains('button', '+ Nueva orden').should('be.visible').click()
             cy.get('[role="dialog"][aria-labelledby="new-restaurant-order-title"]')
                 .should('be.visible')

@@ -45,7 +45,7 @@ describe('Humo · pedido del dueño desde el dashboard', () => {
             })
             configureWhatsapp()
 
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.contains('h1', 'Pedidos').should('be.visible')
             cy.contains('button', '+ Nueva orden').should('be.visible').click()
             cy.get(drawer)

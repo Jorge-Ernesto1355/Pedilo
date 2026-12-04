@@ -108,7 +108,7 @@ describe('Flujo completo · usuario nuevo hasta orden lista', () => {
                 request.alias = search ? 'searchOrders' : 'listOrders'
                 request.continue()
             })
-            cy.visit('/dashboard/orders')
+            cy.visit('/dashboard/orders?vista=historial')
             cy.wait('@listOrders').its('response.statusCode').should('eq', 200)
             cy.contains('article', 'Cliente Cypress', { timeout: 15_000 }).should(
                 'contain',
