@@ -1,7 +1,7 @@
 'use client'
 
+import { Segmented } from '@/app/components/ui/segmented/Segmented'
 import type { DateRange } from '../dashboard-data/dashboardData.types'
-import RubberSegment from './DateRangeFilterAnimate'
 
 const options: { value: DateRange; label: string }[] = [
     { value: 'today', label: 'Hoy' },
@@ -22,30 +22,12 @@ export function DateRangeFilter({
     label = 'Periodo de ventas',
 }: DateRangeFilterProps) {
     return (
-        <div
-            className="flex w-full overflow-x-auto rounded-xl border border-[#C9D7EA] bg-white p-1 shadow-[0_8px_22px_rgb(20_48_105_/_0.08)] sm:w-auto"
-            aria-label={label}
-            role="group"
-        >
-            <RubberSegment
-                items={options}
-                value={value}
-                onChange={(nextValue) => onChange(nextValue as DateRange)}
-                trackColor="#FFFFFF"
-                thumbColor="#2451C5"
-                textColor="#65738A"
-                activeTextColor="#FFFFFF"
-                size="md"
-                radius={12}
-                inset={3}
-                equalSlots
-                stretch={100}
-                squash={3}
-                speed={1}
-                glide={75}
-                draggable
-                disabled={false}
-            />
-        </div>
+        <Segmented
+            label={label}
+            options={options}
+            value={value}
+            onChange={onChange}
+            block="mobile"
+        />
     )
 }
