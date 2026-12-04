@@ -551,7 +551,7 @@ export function GroupModal({
                                     aria-label="Máximo de unidades de la opción"
                                     {...register('optionMaxSelections')}
                                 />
-                                <button
+                                <button data-tooltip="Agrega la opción que escribiste"
                                     type="button"
                                     onClick={addDraft}
                                     disabled={isSaving}
@@ -601,7 +601,7 @@ export function GroupModal({
                                                     ` · ${draftRecipes[option.name.toLowerCase()].length} ingredientes`}
                                             </span>
                                         </span>
-                                        <button
+                                        <button data-tooltip="Quita esta opción"
                                             type="button"
                                             onClick={() =>
                                                 setDraftOptions((current) =>
@@ -712,7 +712,7 @@ export function OptionGroupCard({
                         Límites configurados individualmente por opción
                     </p>
                 </div>
-                <button
+                <button data-tooltip="Edita este grupo de opciones"
                     type="button"
                     onClick={() => onEditGroup(group)}
                     disabled={optionMutationPending}
@@ -734,7 +734,7 @@ export function OptionGroupCard({
                 >
                     {group.isActive ? 'Desactivar' : 'Activar'}
                 </button>
-                <button
+                <button data-tooltip="Elimina este grupo de opciones"
                     type="button"
                     onClick={() => {
                         if (window.confirm('¿Eliminar este grupo de opciones?'))
@@ -812,7 +812,7 @@ export function OptionGroupCard({
                                 >
                                     Ingredientes
                                 </button>
-                                <button
+                                <button data-tooltip="Edita esta opción"
                                     type="button"
                                     onClick={() => setOption(item)}
                                     disabled={optionMutationPending}
@@ -820,7 +820,7 @@ export function OptionGroupCard({
                                 >
                                     <Pencil className="size-3.5 text-[#65738A]" />
                                 </button>
-                                <button
+                                <button data-tooltip="Elimina esta opción"
                                     type="button"
                                     onClick={() => {
                                         if (window.confirm('¿Eliminar esta opción?'))
@@ -963,7 +963,7 @@ export function OptionGroupsEditor({
                 <div>
                     <div className="flex items-center gap-2">
                         <h4 className="font-display text-base text-[#12234A]">Opciones y extras</h4>
-                        <button
+                        <button data-tooltip="Muestra un ejemplo de extras"
                             type="button"
                             onClick={() => setShowExample((current) => !current)}
                             aria-expanded={showExample}

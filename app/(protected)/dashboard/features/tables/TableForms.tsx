@@ -49,6 +49,7 @@ export function CapacityField({
     return (
         <div className="flex items-center gap-2">
             <button
+                data-tooltip="Resta una persona a la capacidad"
                 type="button"
                 aria-label="Una persona menos"
                 disabled={!Number.isNaN(numeric) && numeric <= min}
@@ -67,6 +68,7 @@ export function CapacityField({
                 className={`${inputClass} text-center`}
             />
             <button
+                data-tooltip="Suma una persona a la capacidad"
                 type="button"
                 aria-label="Una persona más"
                 disabled={!Number.isNaN(numeric) && numeric >= max}

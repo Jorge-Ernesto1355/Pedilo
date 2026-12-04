@@ -3,20 +3,15 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import type { ComponentProps } from 'react'
 import Image from 'next/image'
 import { useQueryClient } from '@tanstack/react-query'
 import {
     Armchair,
-    BarChart3,
     Boxes,
     ChevronDown,
     LayoutDashboard,
     Menu,
-    Package,
-    Percent,
     ShoppingBag,
-    Users,
     Volume2,
     VolumeX,
 } from 'lucide-react'
@@ -29,46 +24,25 @@ import { useOrderEventsStore } from '@/store/orderEventsStore'
 import { useOpenStockAlerts } from './inventory/useInventory'
 import { getOrderSoundPreferenceKey } from './features/orders/services/orderEvents'
 import { DashboardNavSkeleton } from '@/components/AppLoadingSkeleton'
+import { IntentLink } from './components/IntentLink'
+import { DashboardMoreMenu, DashboardMoreTab } from './components/DashboardMoreMenu'
+import { HelpSearchTrigger } from './features/help/HelpSearchTrigger'
 import {
     tableAlertsCount,
     useTableAlerts,
 } from './features/tables/TableAlertsDock'
 
-// Prefetch por intención: sin precargar al entrar en el viewport; al pasar el
-// cursor, enfocar o tocar, la ruta vuelve al prefetch por defecto (hasta su loading.tsx).
-function IntentLink({ onMouseEnter, onFocus, onTouchStart, ...props }: Omit<ComponentProps<typeof Link>, 'prefetch'>) {
-    const [intent, setIntent] = useState(false)
-
-    return (
-        <Link
-            {...props}
-            prefetch={intent ? null : false}
-            onMouseEnter={(event) => {
-                setIntent(true)
-                onMouseEnter?.(event)
-            }}
-            onFocus={(event) => {
-                setIntent(true)
-                onFocus?.(event)
-            }}
-            onTouchStart={(event) => {
-                setIntent(true)
-                onTouchStart?.(event)
-            }}
-        />
-    )
-}
-
+// Lo que se usa en cada turno va siempre a la vista. Productos, Ventas, Clientes, Descuentos y
+// Logros viven en "Más" (ver DashboardMoreMenu).
 const links = [
     { href: '/dashboard', label: 'Resumen', icon: LayoutDashboard },
-    { href: '/dashboard/sales', label: 'Ventas', icon: BarChart3 },
     { href: '/dashboard/orders', label: 'Pedidos', icon: ShoppingBag },
     { href: '/dashboard/tables', label: 'Mesas', icon: Armchair },
-    { href: '/dashboard/customers', label: 'Clientes', icon: Users },
-    { href: '/dashboard/products', label: 'Productos', icon: Package },
     { href: '/dashboard/inventory', label: 'Inventario', icon: Boxes },
-    { href: '/dashboard/discounts', label: 'Descuentos', icon: Percent },
 ]
+
+// Por debajo de este ancho la barra solo muestra íconos; el nombre va en aria-label y title.
+const NAV_LABEL_CLASS = 'hidden min-[1180px]:inline'
 
 function getInitials(name: string) {
     const initials = name
@@ -187,12 +161,14 @@ export function DashboardNav() {
 
     return (
         <>
-            <header className="relative z-50 overflow-visible border-b border-[#DCE5F3] bg-white/90 backdrop-blur">
+            {/* Sin backdrop-blur: la barra no es sticky (no hay nada que desenfocar debajo) y en Safari
+                el filtro hacía que toda la barra saltara un par de píxeles al animarse la lupa. */}
+            <header className="relative z-50 overflow-visible border-b border-[#DCE5F3] bg-white/90">
                 <div className="mx-auto flex h-[85px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-10">
                     <Link
                         href="/dashboard"
                         prefetch={false}
-                        className="flex items-center gap-2.5 text-4xl font-black tracking-[-.06em] text-[#12234A]"
+                        className="flex shrink-0 items-center gap-2.5 text-4xl font-black tracking-[-.06em] text-[#12234A]"
                     >
                         <Image
                             src="/logoPediloSinfondo.png"
@@ -220,7 +196,6 @@ export function DashboardNav() {
                                 <IntentLink
                                     key={link.href}
                                     href={link.href}
-                                        // Por debajo de 1360 px solo caben los íconos: el nombre va en aria-label y title.
                                         aria-label={
                                             isOrders && unseenCount > 0
                                                 ? `Pedidos, ${unseenCount} nuevas órdenes`
@@ -232,7 +207,7 @@ export function DashboardNav() {
                                     className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${active ? 'bg-[#EAF0FF] text-[#1E40AF]' : 'text-[#65738A] hover:bg-[#F5F8FC] hover:text-[#1E40AF]'}`}
                                 >
                                     <Icon className="size-4 shrink-0" />
-                                    <span className="hidden min-[1360px]:inline">{link.label}</span>
+                                    <span className={NAV_LABEL_CLASS}>{link.label}</span>
                                     {isOrders && unseenCount > 0 && (
                                         <span className="rounded-full bg-[#C94040] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white" aria-label={`${unseenCount} nuevas órdenes`}>
                                             {unseenCount > 99 ? '99+' : unseenCount}
@@ -260,8 +235,10 @@ export function DashboardNav() {
                                 </IntentLink>
                             )
                         })}
+                        <DashboardMoreMenu pathname={pathname} showLabel={NAV_LABEL_CLASS} />
                     </nav>
                     <div className="flex items-center gap-3">
+                        <HelpSearchTrigger />
                         <span
                             className="group relative hidden size-8 items-center justify-center rounded-full outline-none lg:inline-flex"
                             tabIndex={0}
@@ -297,6 +274,7 @@ export function DashboardNav() {
                                 type="button"
                                 ref={accountButtonRef}
                                 aria-label={`Abrir menú de ${displayedBusinessName}`}
+                                title={displayedBusinessName}
                                 aria-expanded={accountMenuOpen}
                                 aria-haspopup="menu"
                                 onClick={() => {
@@ -316,8 +294,9 @@ export function DashboardNav() {
                                 >
                                     {businessLogoUrl ? null : getInitials(displayedBusinessName)}
                                 </span>
-                                {/* Entre md y lg la barra ya lleva 8 enlaces: solo caben avatar y flecha. */}
-                                <span className="block max-w-[130px] truncate sm:max-w-none md:max-lg:hidden">
+                                {/* En el celular (junto a la lupa) y entre md y lg solo caben avatar y flecha; ahí el
+                                    nombre va en el encabezado del menú. */}
+                                <span className="hidden truncate sm:block md:max-lg:hidden">
                                     {displayedBusinessName}
                                 </span>
                                 <ChevronDown
@@ -334,6 +313,9 @@ export function DashboardNav() {
                                         className="fixed z-[9999] min-w-48 -translate-x-full rounded-xl border border-[#DCE5F3] bg-white p-1.5 shadow-[0_16px_35px_rgb(18_35_74_/_0.14)]"
                                         style={{ top: menuPosition.top, left: menuPosition.left }}
                                     >
+                                        <p className="hidden max-w-60 truncate border-b border-[#E8EEF6] px-3 pb-2.5 pt-1.5 text-xs font-semibold text-[#65738A] max-sm:block md:max-lg:block">
+                                            {displayedBusinessName}
+                                        </p>
                                         <Link
                                             href="/create-menu"
                                             prefetch={false}
@@ -395,7 +377,7 @@ export function DashboardNav() {
             >
                 <div
                     className="mx-auto grid h-[64px] max-w-md items-stretch"
-                    style={{ gridTemplateColumns: `repeat(${links.length}, minmax(0, 1fr))` }}
+                    style={{ gridTemplateColumns: `repeat(${links.length + 1}, minmax(0, 1fr))` }}
                 >
                     {links.map((link) => {
                         const Icon = link.icon
@@ -456,6 +438,7 @@ export function DashboardNav() {
                             </IntentLink>
                         )
                     })}
+                    <DashboardMoreTab pathname={pathname} />
                 </div>
             </nav>
         </>

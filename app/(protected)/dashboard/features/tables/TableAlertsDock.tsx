@@ -154,6 +154,7 @@ export function TableAlertsDock() {
             <header className="flex items-center justify-between gap-3 border-b border-[#E8EEF6] px-4 py-3">
                 <h2 className="text-sm font-bold text-[#12234A]">Avisos de mesas · {total}</h2>
                 <button
+                    data-tooltip="Minimiza los avisos de mesas"
                     type="button"
                     aria-label="Minimizar avisos"
                     onClick={() => setOpen(false)}

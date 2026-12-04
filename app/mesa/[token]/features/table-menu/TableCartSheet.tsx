@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Minus, Pencil, Plus, Send } from 'lucide-react'
+import { Pencil, Send } from 'lucide-react'
 import { Modal } from '@/app/components/ui/Modal'
 import type { CartLine } from '@/app/menu/[slug]/features/public-menu/types'
 import { money } from './money'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 
 export type PriceChange = { expectedSubtotal: number; currentSubtotal: number }
 
@@ -117,29 +118,16 @@ export function TableCartSheet({
                                     </button>
                                 )}
                             </div>
-                            <div className="flex items-center gap-1.5">
-                                <button
-                                    type="button"
-                                    aria-label={`Quitar uno de ${line.product.name}`}
-                                    disabled={submitting}
-                                    onClick={() => onChangeQuantity(line.key, -1)}
-                                    className="grid size-10 place-items-center rounded-xl border border-[#D7E1EF] text-[#243556]"
-                                >
-                                    <Minus className="size-4" />
-                                </button>
-                                <span className="w-6 text-center font-bold text-[#12234A]">
-                                    {line.quantity}
-                                </span>
-                                <button
-                                    type="button"
-                                    aria-label={`Agregar otro de ${line.product.name}`}
-                                    disabled={submitting}
-                                    onClick={() => onChangeQuantity(line.key, 1)}
-                                    className="grid size-10 place-items-center rounded-xl border border-[#D7E1EF] text-[#243556]"
-                                >
-                                    <Plus className="size-4" />
-                                </button>
-                            </div>
+                            <QuantityStepper
+                                variant="split"
+                                size="md"
+                                value={line.quantity}
+                                disabled={submitting}
+                                onDecrement={() => onChangeQuantity(line.key, -1)}
+                                onIncrement={() => onChangeQuantity(line.key, 1)}
+                                decrementLabel={`Quitar uno de ${line.product.name}`}
+                                incrementLabel={`Agregar otro de ${line.product.name}`}
+                            />
                         </li>
                     ))}
                 </ul>

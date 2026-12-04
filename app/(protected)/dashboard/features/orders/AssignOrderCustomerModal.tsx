@@ -81,6 +81,7 @@ export function AssignOrderCustomerModal({
                             </h2>
                         </div>
                         <button
+                            data-tooltip="Cierra sin asignar cliente"
                             type="button"
                             onClick={onClose}
                             className="grid size-10 place-items-center rounded-xl text-[#65738A] hover:bg-[#F2F5FA]"

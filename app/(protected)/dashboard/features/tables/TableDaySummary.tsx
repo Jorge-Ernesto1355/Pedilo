@@ -81,6 +81,7 @@ export function TableDaySummary({ tableId }: { tableId: string }) {
                     aria-label="Cambiar de día"
                 >
                     <button
+                        data-tooltip="Muestra el resumen del día anterior"
                         type="button"
                         data-testid="table-day-prev"
                         disabled={!summary}
@@ -111,6 +112,7 @@ export function TableDaySummary({ tableId }: { tableId: string }) {
                         )}
                     </p>
                     <button
+                        data-tooltip="Muestra el resumen del día siguiente"
                         type="button"
                         data-testid="table-day-next"
                         disabled={!summary || summary.isToday}

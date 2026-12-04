@@ -118,6 +118,7 @@ export function Modal({
                                 )}
                             </div>
                             <button
+                                data-tooltip="Cierra esta ventana"
                                 ref={closeButtonRef}
                                 type="button"
                                 onClick={onClose}

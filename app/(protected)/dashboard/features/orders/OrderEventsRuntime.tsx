@@ -56,6 +56,7 @@ function ActiveOrderEventsRuntime() {
                         </Link>
                     </div>
                     <button
+                        data-tooltip="Cierra el aviso de la nueva orden"
                         type="button"
                         onClick={dismiss}
                         aria-label="Cerrar aviso de nueva orden"

@@ -90,6 +90,7 @@ function OptionRow({
                     </span>
                 </label>
                 <button
+                    data-tooltip="Elimina esta opción"
                     type="button"
                     onClick={onRemove}
                     className="mb-5 grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#F2C7C7] text-[#B42318]"
@@ -459,6 +460,7 @@ export function GlobalOptionGroupsPanel({ businessId }: { businessId?: string })
                         {groups.length}/{MAX_GROUPS}
                     </span>
                     <button
+                        data-tooltip="Vuelve a cargar los grupos"
                         type="button"
                         onClick={() => void load()}
                         className="rounded-xl border border-[#DCE5F3] p-2.5 text-[#2451C5]"

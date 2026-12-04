@@ -243,6 +243,7 @@ export function AddCategoryModal({
                             )}
                         </div>
                         <button
+                            data-tooltip="Agrega la categoría que escribiste"
                             type="button"
                             onClick={() => void addCategory()}
                             aria-label="Agregar categoría"
@@ -273,6 +274,7 @@ export function AddCategoryModal({
                                         )}
                                     </div>
                                     <button
+                                        data-tooltip="Quita esta categoría de la lista"
                                         type="button"
                                         onClick={() =>
                                             setDraftCategories((current) =>

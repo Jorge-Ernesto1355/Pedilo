@@ -195,6 +195,7 @@ export default function StampDemo() {
                                 {qty > 0 ? (
                                     <div className="flex items-center gap-1 rounded-xl border border-[#dce5f3] p-1">
                                         <button
+                                            data-tooltip="Quita una unidad"
                                             type="button"
                                             onClick={() => changeQuantity(product.id, -1)}
                                             aria-label={`Quitar un ${product.name}`}
@@ -209,6 +210,7 @@ export default function StampDemo() {
                                             {qty}
                                         </span>
                                         <button
+                                            data-tooltip="Agrega una unidad"
                                             type="button"
                                             onClick={() => changeQuantity(product.id, 1)}
                                             aria-label={`Agregar otro ${product.name}`}
@@ -219,6 +221,7 @@ export default function StampDemo() {
                                     </div>
                                 ) : (
                                     <button
+                                        data-tooltip="Agrega este producto al pedido"
                                         type="button"
                                         onClick={() => changeQuantity(product.id, 1)}
                                         aria-label={`Agregar ${product.name}`}

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Combo image URLs are user-provided previews. */
 'use client'
 
-import { QtyNumber } from '@/app/components/ui/QtyNumber'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 import { useId, useMemo, useState } from 'react'
 import {
     Check,
@@ -885,6 +885,17 @@ export function ComboManagerModal({
                             >
                                 {currentCombo.includedProducts.map((item) => {
                                     const quantity = item.quantity ?? 1
+                                    const changeIncludedQuantity = (next: number) =>
+                                        actions.updateIncludedQuantity.mutate(
+                                            { comboId: combo!.id, includedId: item.id, quantity: next },
+                                            {
+                                                onError: (error) =>
+                                                    notify.error({
+                                                        title: 'No se pudo actualizar la cantidad',
+                                                        description: friendlyError(error),
+                                                    }),
+                                            },
+                                        )
                                     return (
                                         <div
                                             key={item.id}
@@ -900,62 +911,21 @@ export function ComboManagerModal({
                                                 </p>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <button
-                                                    type="button"
-                                                    aria-label={`Disminuir cantidad de ${item.product.name}`}
-                                                    disabled={busy || quantity <= 1}
-                                                    onClick={() =>
-                                                        actions.updateIncludedQuantity.mutate(
-                                                            {
-                                                                comboId: combo!.id,
-                                                                includedId: item.id,
-                                                                quantity: quantity - 1,
-                                                            },
-                                                            {
-                                                                onError: (error) =>
-                                                                    notify.error({
-                                                                        title: 'No se pudo actualizar la cantidad',
-                                                                        description:
-                                                                            friendlyError(error),
-                                                                    }),
-                                                            },
-                                                        )
-                                                    }
-                                                    className="pedilo-squish grid size-8 place-items-center rounded-md border border-[#D7E1EF] text-[#53647D] disabled:opacity-40"
-                                                >
-                                                    −
-                                                </button>
-                                                <QtyNumber
-                                                    data-testid={`combo-edit-included-quantity-${item.productId}`}
-                                                    className={`min-w-6 text-center text-sm font-bold ${quantity >= 10 ? 'text-[#B42318]' : 'text-[#243556]'}`}
+                                                <QuantityStepper
+                                                    variant="split"
                                                     value={quantity}
+                                                    min={1}
+                                                    max={10}
+                                                    disabled={busy}
+                                                    holdToRepeat={false}
+                                                    onDecrement={() => changeIncludedQuantity(quantity - 1)}
+                                                    onIncrement={() => changeIncludedQuantity(quantity + 1)}
+                                                    decrementLabel={`Disminuir cantidad de ${item.product.name}`}
+                                                    incrementLabel={`Aumentar cantidad de ${item.product.name}`}
+                                                    valueTestId={`combo-edit-included-quantity-${item.productId}`}
+                                                    valueClassName={quantity >= 10 ? 'text-[#B42318]' : 'text-[#243556]'}
                                                 />
-                                                <button
-                                                    type="button"
-                                                    aria-label={`Aumentar cantidad de ${item.product.name}`}
-                                                    disabled={busy || quantity >= 10}
-                                                    onClick={() =>
-                                                        actions.updateIncludedQuantity.mutate(
-                                                            {
-                                                                comboId: combo!.id,
-                                                                includedId: item.id,
-                                                                quantity: quantity + 1,
-                                                            },
-                                                            {
-                                                                onError: (error) =>
-                                                                    notify.error({
-                                                                        title: 'No se pudo actualizar la cantidad',
-                                                                        description:
-                                                                            friendlyError(error),
-                                                                    }),
-                                                            },
-                                                        )
-                                                    }
-                                                    className={`pedilo-squish grid size-8 place-items-center rounded-md border text-sm font-bold ${quantity >= 10 ? 'cursor-not-allowed border-[#F3C2BD] text-[#B42318]' : 'border-[#D7E1EF] text-[#2451C5]'}`}
-                                                >
-                                                    +
-                                                </button>
-                                                <button
+                                                <button data-tooltip="Quita este producto del combo"
                                                     type="button"
                                                     aria-label={`Quitar ${item.product.name} de productos incluidos`}
                                                     disabled={
@@ -1127,7 +1097,7 @@ export function ComboManagerModal({
                                                 >
                                                     Editar grupo
                                                 </button>
-                                                <button
+                                                <button data-tooltip="Elimina este grupo del combo"
                                                     type="button"
                                                     aria-label={`Eliminar grupo ${group.name}`}
                                                     className="grid size-9 place-items-center rounded-lg text-[#79869A] hover:bg-[#FDECEC] hover:text-[#B42318]"
@@ -1246,7 +1216,7 @@ export function ComboManagerModal({
                                                     >
                                                         Ingredientes
                                                     </button>
-                                                    <button
+                                                    <button data-tooltip="Quita este producto del grupo"
                                                         type="button"
                                                         aria-label={`Quitar ${choice.product.name} de ${group.name}`}
                                                         disabled={
@@ -1717,40 +1687,22 @@ export function ComboManagerModal({
                                                 <span className="min-w-0 truncate text-sm font-semibold text-[#243556]">
                                                     {products.find((item) => item.id === id)?.name}
                                                 </span>
-                                                <div className="flex items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        aria-label={`Disminuir cantidad de ${products.find((item) => item.id === id)?.name ?? 'producto'}`}
-                                                        onClick={() =>
-                                                            setIncludedQuantities((current) => ({
-                                                                ...current,
-                                                                [id]: Math.max(1, quantity - 1),
-                                                            }))
-                                                        }
-                                                        className="pedilo-squish grid size-8 place-items-center rounded-lg border border-[#D7E1EF] text-[#53647D]"
-                                                    >
-                                                        −
-                                                    </button>
-                                                    <QtyNumber
-                                                        data-testid={`combo-included-quantity-${id}`}
-                                                        className={`min-w-6 text-center text-sm font-bold ${atProductLimit ? 'text-[#B42318]' : 'text-[#243556]'}`}
-                                                        value={quantity}
-                                                    />
-                                                    <button
-                                                        type="button"
-                                                        aria-label={`Aumentar cantidad de ${products.find((item) => item.id === id)?.name ?? 'producto'}`}
-                                                        disabled={atProductLimit}
-                                                        onClick={() =>
-                                                            setIncludedQuantities((current) => ({
-                                                                ...current,
-                                                                [id]: Math.min(10, quantity + 1),
-                                                            }))
-                                                        }
-                                                        className={`pedilo-squish grid size-8 place-items-center rounded-lg border text-sm font-bold ${atProductLimit ? 'cursor-not-allowed border-[#F3C2BD] text-[#B42318]' : 'border-[#D7E1EF] text-[#2451C5]'}`}
-                                                    >
-                                                        +
-                                                    </button>
-                                                </div>
+                                                <QuantityStepper
+                                                    variant="split"
+                                                    value={quantity}
+                                                    min={1}
+                                                    max={10}
+                                                    onDecrement={() =>
+                                                        setIncludedQuantities((current) => ({ ...current, [id]: Math.max(1, quantity - 1) }))
+                                                    }
+                                                    onIncrement={() =>
+                                                        setIncludedQuantities((current) => ({ ...current, [id]: Math.min(10, quantity + 1) }))
+                                                    }
+                                                    decrementLabel={`Disminuir cantidad de ${products.find((item) => item.id === id)?.name ?? 'producto'}`}
+                                                    incrementLabel={`Aumentar cantidad de ${products.find((item) => item.id === id)?.name ?? 'producto'}`}
+                                                    valueTestId={`combo-included-quantity-${id}`}
+                                                    valueClassName={atProductLimit ? 'text-[#B42318]' : 'text-[#243556]'}
+                                                />
                                                 <div className="w-full">
                                                     <RecipeDisclosure
                                                         target={{ kind: 'products', id }}
@@ -1813,7 +1765,7 @@ export function ComboManagerModal({
                                                         .join(', ')}
                                                 </p>
                                             </div>
-                                            <button
+                                            <button data-tooltip="Quita este grupo del combo"
                                                 type="button"
                                                 aria-label={`Quitar grupo ${group.name}`}
                                                 onClick={() =>

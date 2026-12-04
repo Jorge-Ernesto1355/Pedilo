@@ -1,0 +1,236 @@
+/* Control segmentado: diseño de UI Peak (variante "filled", forma de pastilla),
+   con los colores de Pedilo. Sin JavaScript usa el marcador de CSS; con él, el líquido. */
+
+/* Bordes del marcador, contados en opciones: para la segunda de tres son 1 y 2. */
+@property --seg-a {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+}
+@property --seg-b {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+.seg {
+    --seg-pad: 3px;
+    --seg-r: 999px;
+    --seg-h: 44px;
+    --seg-accent: #2451c5;
+    --seg-on-accent: #ffffff;
+    --seg-ink: #12234a;
+    --seg-ink-2: #65738a;
+    --seg-fill: #ffffff;
+    /* Una línea de contacto en el borde y dos capas amplias y muy suaves debajo. */
+    --seg-shadow:
+        0 0 0 1px rgb(18 35 74 / 0.05), 0 1px 2px rgb(18 35 74 / 0.06),
+        0 10px 20px -6px rgb(18 35 74 / 0.06), 0 28px 56px -16px rgb(18 35 74 / 0.06);
+    --seg-fast: 140ms;
+    --seg-base: 220ms;
+    --seg-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    /* Resorte suave que se pasa un poco y se asienta. */
+    --seg-spring: linear(
+        0,
+        0.076 4.5%,
+        0.247 9.1%,
+        0.446 13.6%,
+        0.634 18.2%,
+        0.789 22.7%,
+        0.905 27.3%,
+        0.982 31.8%,
+        1.028 36.4%,
+        1.049 40.9%,
+        1.054 45.5%,
+        1.05 50%,
+        1.04 54.5%,
+        1.029 59.1%,
+        1.019 63.6%,
+        1.011 68.2%,
+        1.005 72.7%,
+        1.001 77.3%,
+        0.998 81.8%,
+        0.997 86.4%,
+        0.997 90.9%,
+        0.997 95.5%,
+        1
+    );
+    /* `--seg-n` (opciones) y `--seg-i` (elegida) llegan en `style`. */
+    --seg-a: var(--seg-i);
+    --seg-b: calc(var(--seg-i) + 1);
+
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding: var(--seg-pad);
+    border-radius: var(--seg-r);
+    background: var(--seg-fill);
+    box-shadow: var(--seg-shadow);
+    color: var(--seg-ink-2);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    touch-action: pan-y;
+    transition:
+        --seg-a 340ms var(--seg-spring),
+        --seg-b 340ms var(--seg-spring);
+}
+.seg[data-size='sm'] {
+    --seg-h: 36px;
+    font-size: 14px;
+}
+.seg[data-size='lg'] {
+    --seg-h: 52px;
+    font-size: 16px;
+}
+
+.option,
+.inkOption {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    padding: 4px 16px;
+    text-align: center;
+}
+.seg[data-size='sm'] :is(.option, .inkOption) {
+    padding-inline: 12px;
+}
+.seg[data-size='lg'] :is(.option, .inkOption) {
+    padding-inline: 22px;
+}
+/* Un texto que no cabe en su parte se parte en dos líneas; nunca invade la de al lado. */
+.text {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.option {
+    position: relative;
+    min-height: calc(var(--seg-h) - 2 * var(--seg-pad));
+    margin: 0;
+    border: 0;
+    border-radius: calc(var(--seg-r) - var(--seg-pad));
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    outline: none;
+    transition: color var(--seg-base) var(--seg-ease);
+}
+.option:focus-visible {
+    outline: 2px solid var(--seg-accent);
+    outline-offset: 2px;
+}
+
+/* Al pasar sobre una opción no elegida se ve un lugar tenue donde caería el marcador. */
+.option::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--seg-ink) 7%, transparent);
+    opacity: 0;
+    transition: opacity var(--seg-fast) var(--seg-ease);
+}
+@media (hover: hover) {
+    .option:hover:not([aria-checked='true']) {
+        color: var(--seg-ink);
+    }
+    .seg:not([data-drag]) .option:hover:not([aria-checked='true'])::before {
+        opacity: 1;
+    }
+}
+
+/* Marcador de CSS (antes de que cargue el líquido). */
+.seg::before {
+    --seg-w: calc((100% - 2 * var(--seg-pad)) / var(--seg-n));
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: var(--seg-pad);
+    bottom: var(--seg-pad);
+    /* max() evita que el resorte saque al marcador del riel. */
+    left: max(var(--seg-pad), calc(var(--seg-pad) + var(--seg-w) * var(--seg-a)));
+    right: max(var(--seg-pad), calc(var(--seg-pad) + var(--seg-w) * (var(--seg-n) - var(--seg-b))));
+    border-radius: calc(var(--seg-r) - var(--seg-pad));
+    background: var(--seg-accent);
+    transition: transform var(--seg-fast) var(--seg-ease);
+}
+.seg:has(> .option:active)::before {
+    transform: scale(0.96);
+}
+.seg:not([data-liquid]) > .option[aria-checked='true'] {
+    color: var(--seg-on-accent);
+}
+
+/* Marcador líquido: la forma la dibuja el script. */
+.seg[data-liquid]::before {
+    display: none;
+}
+.liquid {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    fill: var(--seg-accent);
+}
+/* Copia de los textos en el color elegido, recortada con la forma del marcador. */
+.ink {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding: var(--seg-pad);
+    color: var(--seg-on-accent);
+    pointer-events: none;
+}
+.seg:not([data-liquid]) :is(.liquid, .ink) {
+    display: none;
+}
+.seg[data-drag],
+.seg[data-drag] .option {
+    cursor: grabbing;
+}
+
+/* Ocupa todo el ancho: siempre, o solo en móvil (debajo de `sm` de Tailwind). */
+.seg[data-block='always'] {
+    display: grid;
+    width: 100%;
+}
+.seg[data-block='always'] :is(.option, .inkOption) {
+    padding-inline: 6px;
+}
+@media (width < 40rem) {
+    .seg[data-block='mobile'] {
+        display: grid;
+        width: 100%;
+    }
+    .seg[data-block='mobile'] :is(.option, .inkOption) {
+        padding-inline: 6px;
+    }
+}
+
+/* Reducir movimiento: el marcador salta, nada se estira ni se aplasta. */
+@media (prefers-reduced-motion: reduce) {
+    .seg {
+        transition: none;
+    }
+    .seg::before,
+    .seg:has(> .option:active)::before {
+        transform: none;
+        transition: none;
+    }
+}

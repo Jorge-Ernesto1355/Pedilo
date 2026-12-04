@@ -12,6 +12,7 @@ import { OrderOutboxRuntime } from './dashboard/features/orders/outbox/OrderOutb
 import { GlobalNewOrderButton } from './GlobalNewOrderButton'
 import { TableAlertsDock } from './dashboard/features/tables/TableAlertsDock'
 import { StockAlertsRuntime } from './dashboard/inventory/StockAlertsRuntime'
+import { AchievementsRuntime } from './dashboard/features/achievements/AchievementsRuntime'
 
 function toInitialBusiness(
     result: Awaited<ReturnType<typeof getCurrentBusiness>>,
@@ -42,6 +43,7 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
                 <OrderEventsRuntime />
                 <OrderOutboxRuntime />
                 <StockAlertsRuntime />
+                <AchievementsRuntime />
                 <GlobalNewOrderButton />
                 <TableAlertsDock />
                 <div className="dashboard-shell min-h-screen">

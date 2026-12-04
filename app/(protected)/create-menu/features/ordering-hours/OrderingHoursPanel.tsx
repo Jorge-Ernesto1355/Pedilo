@@ -307,6 +307,7 @@ function OrderingHoursForm({ saved }: { saved: OrderingHours }) {
                                                     />
                                                     {shifts.length > 1 && (
                                                         <button
+                                                            data-tooltip="Quita este turno del día"
                                                             type="button"
                                                             aria-label={`Quitar turno de ${DAY_NAMES[day]}`}
                                                             onClick={() =>

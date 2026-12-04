@@ -11,7 +11,7 @@ export function LoadingBlock({ className = '' }: { className?: string }) {
 export function DashboardNavSkeleton() {
     return (
         <header
-            className="relative z-50 border-b border-[#DCE5F3] bg-white/90 backdrop-blur"
+            className="relative z-50 border-b border-[#DCE5F3] bg-white/90"
             aria-busy="true"
         >
             <div className="mx-auto flex h-[85px] max-w-[1440px] items-center justify-between px-4 sm:px-8 lg:px-10">

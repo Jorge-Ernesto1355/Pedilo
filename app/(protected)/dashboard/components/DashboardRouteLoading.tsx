@@ -11,6 +11,7 @@ import {
     SalesSkeleton,
 } from './DashboardSkeletons'
 import { DiscountsPageSkeleton } from './DashboardSkeletons'
+import { AchievementsSkeleton } from '../features/achievements/AchievementsSkeleton'
 
 export function DashboardRouteLoading() {
     const pathname = usePathname()
@@ -23,6 +24,7 @@ export function DashboardRouteLoading() {
     if (pathname.startsWith('/dashboard/discounts')) return <DiscountsPageSkeleton />
     if (pathname.startsWith('/dashboard/insights')) return <InsightsSkeleton />
     if (pathname.startsWith('/dashboard/account')) return <AccountSkeleton />
+    if (pathname.startsWith('/dashboard/achievements')) return <AchievementsSkeleton />
 
     return <OverviewSkeleton />
 }

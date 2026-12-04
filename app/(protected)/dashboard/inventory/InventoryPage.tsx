@@ -468,6 +468,7 @@ function RowActions({
                 Conteo o merma
             </button>
             <button
+                data-tooltip="Muestra los movimientos de este insumo"
                 type="button"
                 onClick={onHistory}
                 aria-label={`Historial de ${ingredient.name}`}
@@ -476,6 +477,7 @@ function RowActions({
                 <History className="size-4" />
             </button>
             <button
+                data-tooltip="Edita este insumo"
                 type="button"
                 onClick={onEdit}
                 aria-label={`Editar ${ingredient.name}`}

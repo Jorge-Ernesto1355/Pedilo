@@ -365,7 +365,7 @@ function CategoryProducts({
                                         ? 'Disponible'
                                         : 'No disponible'}
                                 </button>
-                                <button
+                                <button data-tooltip="Edita este producto"
                                     type="button"
                                     aria-label={`Editar ${product.name}`}
                                     onClick={() => {
@@ -378,7 +378,7 @@ function CategoryProducts({
                                 >
                                     <Pencil className="size-3.5" />
                                 </button>
-                                <button
+                                <button data-tooltip="Elimina este producto"
                                     type="button"
                                     aria-label={`Eliminar ${product.name}`}
                                     onClick={() => removeProduct(product)}
@@ -728,7 +728,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                         Tus menús
                     </h2>
                 </div>
-                <button
+                <button data-tooltip="Vuelve a cargar los menús"
                     type="button"
                     onClick={() => void menusQuery.refetch()}
                     aria-label="Actualizar menús"
@@ -830,7 +830,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                         </p>
                                     </div>
                                     <div className="flex shrink-0 gap-1">
-                                        <button
+                                        <button data-tooltip="Edita este menú"
                                             type="button"
                                             aria-label="Editar menú"
                                             onClick={startEditingMenu}
@@ -853,7 +853,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                 ? 'Desactivar menú'
                                                 : 'Activar menú'}
                                         </button>
-                                        <button
+                                        <button data-tooltip="Elimina este menú"
                                             type="button"
                                             aria-label="Eliminar menú"
                                             onClick={confirmDeleteMenu}
@@ -1022,7 +1022,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                                     <ChevronUp className="size-3.5" />
                                                                 )}
                                                             </button>
-                                                            <button
+                                                            <button data-tooltip="Edita esta categoría"
                                                                 type="button"
                                                                 aria-label={`Editar ${category.name}`}
                                                                 onClick={() =>
@@ -1062,7 +1062,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                                     ? 'Desactivar'
                                                                     : 'Activar'}
                                                             </button>
-                                                            <button
+                                                            <button data-tooltip="Elimina esta categoría"
                                                                 type="button"
                                                                 aria-label={`Eliminar ${category.name}`}
                                                                 onClick={() => {

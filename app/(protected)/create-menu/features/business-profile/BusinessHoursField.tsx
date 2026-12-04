@@ -1,6 +1,7 @@
 'use client'
 
 import { Clock } from 'lucide-react'
+import { Chips } from '@/app/components/ui/chips/Chips'
 import { useFormContext, useWatch } from 'react-hook-form'
 import type { BusinessProfileValues } from './businessProfile.schema'
 
@@ -14,6 +15,7 @@ export function BusinessHoursField() {
         formState: { errors },
     } = useFormContext<BusinessProfileValues>()
     const hours = useWatch({ control, name: 'businessHours' })
+    const days = hours?.days ?? []
 
     function toggleDay(index: number) {
         const day = hours?.days[index]
@@ -45,20 +47,15 @@ export function BusinessHoursField() {
                     Tus clientes verán cuándo pueden hacer pedidos.
                 </p>
             </div>
-            <div className="mb-4 grid grid-cols-7 gap-1.5" role="group" aria-label="Días abiertos">
-                {hours?.days.map((day, index) => (
-                    <button
-                        key={day.key}
-                        type="button"
-                        role="checkbox"
-                        aria-checked={day.enabled}
-                        onClick={() => toggleDay(index)}
-                        className={`rounded-lg border py-2 text-center text-xs font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2451C5]/15 ${day.enabled ? 'border-[#2451C5] bg-[#EEF3FF] text-[#1E40AF]' : 'border-[#DCE5F3] bg-white text-[#8996A9] hover:border-[#AEBFE0]'}`}
-                    >
-                        {day.label}
-                    </button>
-                ))}
-            </div>
+            <Chips
+                label="Días abiertos"
+                size="sm"
+                columns
+                className="mb-4"
+                options={days.map((day) => ({ value: day.key, label: day.label }))}
+                value={days.filter((day) => day.enabled).map((day) => day.key)}
+                onChange={(_, key) => toggleDay(days.findIndex((day) => day.key === key))}
+            />
             {errors.businessHours?.days && (
                 <p role="alert" className="mb-3 text-xs text-[#B42318]">
                     {errors.businessHours.days.message}

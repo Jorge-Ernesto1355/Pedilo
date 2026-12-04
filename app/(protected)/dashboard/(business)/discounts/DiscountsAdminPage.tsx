@@ -171,6 +171,7 @@ export default function DiscountsAdminPage() {
                     >
                         {notice}
                         <button
+                            data-tooltip="Cierra este mensaje"
                             type="button"
                             aria-label="Cerrar mensaje"
                             onClick={() => setNotice('')}
@@ -276,6 +277,7 @@ export default function DiscountsAdminPage() {
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <button
+                                            data-tooltip="Muestra los productos con este descuento"
                                             type="button"
                                             onClick={() =>
                                                 setExpanded(
@@ -302,6 +304,7 @@ export default function DiscountsAdminPage() {
                                             </button>
                                         )}
                                         <button
+                                            data-tooltip="Edita este descuento"
                                             type="button"
                                             disabled={
                                                 action.isPending || discount.status !== 'ACTIVE'
@@ -313,6 +316,7 @@ export default function DiscountsAdminPage() {
                                             <Edit3 className="size-4" />
                                         </button>
                                         <button
+                                            data-tooltip="Elimina este descuento"
                                             type="button"
                                             disabled={
                                                 action.isPending || discount.status === 'DELETED'

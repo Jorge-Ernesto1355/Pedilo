@@ -206,6 +206,8 @@ export function ProductPagination({
             </span>
             <div className="flex gap-2">
                 <button
+                    data-tooltip="Ve a la página anterior"
+                    aria-label="Página anterior"
                     type="button"
                     disabled={page <= 1}
                     onClick={() => onChange(page - 1)}
@@ -214,6 +216,8 @@ export function ProductPagination({
                     <ChevronLeft className="size-4" />
                 </button>
                 <button
+                    data-tooltip="Ve a la página siguiente"
+                    aria-label="Página siguiente"
                     type="button"
                     disabled={page >= totalPages}
                     onClick={() => onChange(page + 1)}

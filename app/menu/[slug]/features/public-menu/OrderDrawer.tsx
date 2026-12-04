@@ -1,7 +1,7 @@
 'use client'
 
-import { QtyNumber } from '@/app/components/ui/QtyNumber'
-import { Minus, Pencil, Plus, ShoppingBag, X } from 'lucide-react'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
+import { Pencil, ShoppingBag, X } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -448,6 +448,7 @@ export function OrderDrawer({
                                     </h2>
                                 </div>
                                 <button
+                                    data-tooltip="Cierra el resumen del pedido"
                                     type="button"
                                     onClick={closeDrawer}
                                     ref={closeButtonRef}
@@ -569,32 +570,17 @@ export function OrderDrawer({
                                                             Editar
                                                         </button>
                                                     )}
-                                                    <div className="flex h-11 items-center gap-1 rounded-lg border border-[#DCE5F3] px-1 sm:h-8 sm:gap-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                onChangeQuantity(line.key, -1)
-                                                            }
-                                                            aria-label={`Quitar una unidad de ${line.product.name}`}
-                                                            className="pedilo-squish grid size-10 place-items-center rounded text-[#65738A] hover:bg-[#F5F8FC] sm:size-6"
-                                                        >
-                                                            <Minus className="size-3" />
-                                                        </button>
-                                                        <QtyNumber
-                                                            className="w-4 text-center text-xs font-bold text-[#12234A]"
-                                                            value={line.quantity}
-                                                        />
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                onChangeQuantity(line.key, 1)
-                                                            }
-                                                            aria-label={`Agregar una unidad de ${line.product.name}`}
-                                                            className="pedilo-squish grid size-10 place-items-center rounded text-[#2451C5] hover:bg-[#EAF0FF] sm:size-6"
-                                                        >
-                                                            <Plus className="size-3" />
-                                                        </button>
-                                                    </div>
+                                                    <QuantityStepper
+                                                        value={line.quantity}
+                                                        onDecrement={() =>
+                                                            onChangeQuantity(line.key, -1)
+                                                        }
+                                                        onIncrement={() =>
+                                                            onChangeQuantity(line.key, 1)
+                                                        }
+                                                        decrementLabel={`Quitar una unidad de ${line.product.name}`}
+                                                        incrementLabel={`Agregar una unidad de ${line.product.name}`}
+                                                    />
                                                 </div>
                                             </motion.div>
                                         ))}

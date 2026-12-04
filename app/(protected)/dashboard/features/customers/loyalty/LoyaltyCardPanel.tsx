@@ -147,6 +147,7 @@ export function LoyaltyCardPanel({
                         ) : null}
                     </div>
                     <button
+                        data-tooltip="Cierra la tarjeta de lealtad"
                         ref={closeRef}
                         type="button"
                         onClick={onClose}

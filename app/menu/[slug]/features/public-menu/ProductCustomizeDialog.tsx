@@ -1,8 +1,8 @@
 'use client'
 
 import { Checkbox } from '@/app/components/ui/Checkbox'
-import { QtyNumber } from '@/app/components/ui/QtyNumber'
-import { AlertCircle, Info, Minus, Plus, X } from 'lucide-react'
+import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
+import { AlertCircle, Info, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { PublicProduct } from './publicCatalog.types'
 import {
@@ -222,6 +222,7 @@ export function ProductCustomizeDialog({
                         )}
                     </div>
                     <button
+                        data-tooltip="Cierra sin agregar al pedido"
                         type="button"
                         onClick={onClose}
                         aria-label="Cerrar personalización"
@@ -374,45 +375,28 @@ export function ProductCustomizeDialog({
                                                                 {optionMin}–{optionMax}
                                                             </span>
                                                         </span>
-                                                        <div className="flex min-h-11 items-center gap-1 rounded-lg border border-[#DCE5F3] px-1 sm:min-h-8 sm:gap-2">
-                                                            <button
-                                                                type="button"
-                                                                disabled={quantity <= optionMin}
-                                                                onClick={() =>
-                                                                    changeQuantity(
-                                                                        group.id,
-                                                                        option.id,
-                                                                        -1,
-                                                                    )
-                                                                }
-                                                                aria-label={`Quitar ${option.name}`}
-                                                                className="pedilo-squish grid size-10 place-items-center rounded text-[#65738A] hover:bg-[#F5F8FC] disabled:opacity-30 sm:size-6"
-                                                            >
-                                                                <Minus className="size-3.5" />
-                                                            </button>
-                                                            <QtyNumber
-                                                                className="w-4 text-center text-xs font-bold text-[#12234A]"
-                                                                value={quantity}
-                                                            />
-                                                            <button
-                                                                type="button"
-                                                                disabled={
-                                                                    !option.isAvailable ||
-                                                                    quantity >= optionMax
-                                                                }
-                                                                onClick={() =>
-                                                                    changeQuantity(
-                                                                        group.id,
-                                                                        option.id,
-                                                                        1,
-                                                                    )
-                                                                }
-                                                                aria-label={`Agregar ${option.name}`}
-                                                                className="pedilo-squish grid size-10 place-items-center rounded text-[#2451C5] hover:bg-[#EAF0FF] disabled:opacity-30 sm:size-6"
-                                                            >
-                                                                <Plus className="size-3.5" />
-                                                            </button>
-                                                        </div>
+                                                        <QuantityStepper
+                                                            value={quantity}
+                                                            min={optionMin}
+                                                            max={optionMax}
+                                                            incrementDisabled={!option.isAvailable}
+                                                            onDecrement={() =>
+                                                                changeQuantity(
+                                                                    group.id,
+                                                                    option.id,
+                                                                    -1,
+                                                                )
+                                                            }
+                                                            onIncrement={() =>
+                                                                changeQuantity(
+                                                                    group.id,
+                                                                    option.id,
+                                                                    1,
+                                                                )
+                                                            }
+                                                            decrementLabel={`Quitar ${option.name}`}
+                                                            incrementLabel={`Agregar ${option.name}`}
+                                                        />
                                                     </div>
                                                 )
                                             })}
@@ -450,35 +434,21 @@ export function ProductCustomizeDialog({
                             </span>
                         </div>
                         <div className="flex items-center gap-2 sm:gap-3">
-                            <div className="flex min-h-12 shrink-0 items-center gap-0.5 rounded-xl border border-[#DCE5F3] px-1">
-                                <button
-                                    type="button"
-                                    disabled={quantity <= 1}
-                                    onClick={() =>
-                                        setQuantity((current) => Math.max(1, current - 1))
-                                    }
-                                    aria-label="Quitar una unidad"
-                                    className="pedilo-squish grid size-9 place-items-center rounded-lg text-[#65738A] hover:bg-[#F5F8FC] disabled:opacity-30 sm:size-10"
-                                >
-                                    <Minus className="size-4" />
-                                </button>
-                                <QtyNumber
-                                    className="w-6 text-center text-sm font-bold text-[#12234A]"
-                                    value={quantity}
-                                    data-testid="customize-quantity"
-                                />
-                                <button
-                                    type="button"
-                                    disabled={quantity >= 100}
-                                    onClick={() =>
-                                        setQuantity((current) => Math.min(100, current + 1))
-                                    }
-                                    aria-label="Agregar una unidad"
-                                    className="pedilo-squish grid size-9 place-items-center rounded-lg text-[#2451C5] hover:bg-[#EAF0FF] disabled:opacity-30 sm:size-10"
-                                >
-                                    <Plus className="size-4" />
-                                </button>
-                            </div>
+                            <QuantityStepper
+                                size="md"
+                                value={quantity}
+                                min={1}
+                                max={100}
+                                onDecrement={() =>
+                                    setQuantity((current) => Math.max(1, current - 1))
+                                }
+                                onIncrement={() =>
+                                    setQuantity((current) => Math.min(100, current + 1))
+                                }
+                                decrementLabel="Quitar una unidad"
+                                incrementLabel="Agregar una unidad"
+                                valueTestId="customize-quantity"
+                            />
                             <button
                                 type="button"
                                 // Enter agrega en cuanto se abre: producto → Enter es la ruta más corta.

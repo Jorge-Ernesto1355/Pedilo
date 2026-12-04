@@ -122,6 +122,7 @@ export default function TablesPage() {
                     >
                         {notice}
                         <button
+                            data-tooltip="Cierra este mensaje"
                             type="button"
                             aria-label="Cerrar mensaje"
                             onClick={() => setNotice('')}
@@ -332,6 +333,7 @@ export default function TablesPage() {
                                         QR
                                     </button>
                                     <button
+                                        data-tooltip="Edita esta mesa"
                                         type="button"
                                         data-testid="table-edit-open"
                                         aria-label={`Editar mesa ${table.number}`}
@@ -341,6 +343,7 @@ export default function TablesPage() {
                                         <Pencil className="size-4" />
                                     </button>
                                     <button
+                                        data-tooltip="Elimina esta mesa"
                                         type="button"
                                         data-testid="table-delete-open"
                                         aria-label={`Eliminar mesa ${table.number}`}

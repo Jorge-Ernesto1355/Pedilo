@@ -547,7 +547,7 @@ export default function OrdersPage() {
                             className="h-11 w-full rounded-xl border border-[#D7E1EF] bg-white py-2.5 pl-10 pr-10 text-sm text-[#243556] outline-none transition placeholder:text-[#8996A9] focus:border-[#2451C5] focus:ring-2 focus:ring-[#2451C5]/15"
                         />
                         {search && (
-                            <button
+                            <button data-tooltip="Borra la búsqueda"
                                 type="button"
                                 onClick={clearSearch}
                                 className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-[#8996A9] transition hover:bg-[#F2F5FA] hover:text-[#243556] focus:outline-none focus:ring-2 focus:ring-[#2451C5]/20 sm:right-2 sm:size-7"
@@ -596,7 +596,7 @@ export default function OrdersPage() {
                                 aria-hidden="true"
                             />
                         </label>
-                        <button
+                        <button data-tooltip="Vuelve a cargar los pedidos"
                             type="button"
                             onClick={() => void query.refetch()}
                             className="grid size-11 place-items-center rounded-full border border-[#D7E1EF] bg-white text-[#65738A] shadow-[0_4px_14px_rgb(20_48_105_/_0.05)] transition hover:border-[#B9CDFD] hover:text-[#2451C5] focus:outline-none focus:ring-2 focus:ring-[#2451C5]/15"
@@ -1135,7 +1135,7 @@ function OrderCard({
                         !isUncertain &&
                         order.status !== 'READY' &&
                         canCancelOrder(order) && (
-                        <button
+                        <button data-tooltip="Cancela este pedido"
                             type="button"
                             disabled={isUpdating}
                             onClick={requestCancel}
@@ -1234,7 +1234,7 @@ function OrderDetailModal({
                             Pedido #{order?.orderNumber ?? '…'}
                         </h2>
                     </div>
-                    <button
+                    <button data-tooltip="Cierra el detalle del pedido"
                         type="button"
                         onClick={onClose}
                         aria-label="Cerrar detalle"

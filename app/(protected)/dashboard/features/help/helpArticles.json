@@ -1,0 +1,1498 @@
+{
+    "categories": {
+        "pedidos": "Pedidos",
+        "menu": "Tu menú",
+        "mesas": "Mesas",
+        "clientes": "Clientes y lealtad",
+        "inventario": "Inventario",
+        "numeros": "Ventas y logros",
+        "cuenta": "Tu cuenta"
+    },
+    "articles": [
+        {
+            "id": "atender-pedido",
+            "category": "pedidos",
+            "popular": 1,
+            "question": "¿Cómo atiendo un pedido que acaba de llegar?",
+            "keywords": [
+                "pedido nuevo",
+                "orden nueva",
+                "cocina",
+                "comanda",
+                "preparar",
+                "listo",
+                "entregar",
+                "estado del pedido",
+                "llego un pedido"
+            ],
+            "summary": "Cada pedido avanza por tres columnas en Cocina: Entrando, Preparando y Listos. Un botón te dice cuál es el siguiente paso.",
+            "path": [
+                {
+                    "label": "Pedidos",
+                    "href": "/dashboard/orders"
+                },
+                {
+                    "label": "Cocina"
+                }
+            ],
+            "steps": [
+                "Los pedidos nuevos aparecen en «Entrando» y suena un aviso.",
+                "Toca «Empezar a preparar» para pasarlo a «Preparando».",
+                "Cuando esté listo, toca «Marcar como listo» y pasa a «Listos».",
+                "Si es para llevar o para comer aquí, termina con «Entregar pedido». Si es a domicilio, sale de «Listos» con el repartidor."
+            ],
+            "tip": "En computadora, la barra de abajo muestra el siguiente paso del pedido seleccionado: presiona Enter para hacerlo sin usar el mouse.",
+            "action": {
+                "label": "Ir a Pedidos",
+                "href": "/dashboard/orders"
+            },
+            "related": ["nueva-orden", "sonido-pedidos", "repartidor"]
+        },
+        {
+            "id": "nueva-orden",
+            "category": "pedidos",
+            "popular": 4,
+            "question": "¿Cómo capturo un pedido por teléfono o en mostrador?",
+            "keywords": [
+                "nueva orden",
+                "crear pedido",
+                "tomar pedido",
+                "pedido manual",
+                "capturar orden",
+                "llamada",
+                "caja",
+                "mostrador",
+                "whatsapp"
+            ],
+            "summary": "Usa el botón «Nueva orden», que está en todas las pantallas del panel. El pedido entra a Cocina como cualquier otro.",
+            "path": [
+                {
+                    "label": "Nueva orden"
+                }
+            ],
+            "steps": [
+                "Toca «Nueva orden».",
+                "Elige los productos de tu catálogo y toca «Continuar».",
+                "En «¿Cómo lo recibe?» elige Comer aquí, Para llevar o A domicilio.",
+                "Si quieres, agrega nombre, teléfono y notas del cliente (todos son opcionales) y confirma la orden."
+            ],
+            "tip": "Si te interrumpen a medio pedido, al volver a abrir «Nueva orden» retomas lo que estabas capturando.",
+            "related": ["atender-pedido", "editar-orden", "crear-cliente"]
+        },
+        {
+            "id": "editar-orden",
+            "category": "pedidos",
+            "question": "¿Puedo cambiar un pedido que ya se hizo?",
+            "keywords": [
+                "editar orden",
+                "modificar pedido",
+                "agregar producto al pedido",
+                "cambiar pedido",
+                "corregir orden",
+                "metodo de pago"
+            ],
+            "summary": "Sí. Desde el pedido puedes agregar o quitar productos y cambiar la modalidad o el método de pago. Antes de guardar ves el total nuevo.",
+            "path": [
+                {
+                    "label": "Pedidos",
+                    "href": "/dashboard/orders"
+                },
+                {
+                    "label": "El pedido"
+                },
+                {
+                    "label": "Editar orden"
+                }
+            ],
+            "steps": [
+                "Abre el pedido y toca «Editar orden».",
+                "Agrega productos, quita los que sobren o cambia la modalidad y el método de pago.",
+                "Toca «Revisar cambios»: verás el total actual y el total después del cambio.",
+                "Toca «Confirmar y guardar»."
+            ],
+            "action": {
+                "label": "Ir a Pedidos",
+                "href": "/dashboard/orders"
+            },
+            "related": ["atender-pedido", "nueva-orden"]
+        },
+        {
+            "id": "cancelar-pedido",
+            "category": "pedidos",
+            "question": "¿Cómo cancelo un pedido?",
+            "keywords": [
+                "cancelar",
+                "cancelar orden",
+                "anular pedido",
+                "pedido equivocado",
+                "cliente ya no quiere",
+                "borrar pedido",
+                "eliminar pedido"
+            ],
+            "summary": "Cada pedido tiene un botón «Cancelar pedido» (la X roja) mientras no esté listo. Un pedido cancelado no suma a tus ventas.",
+            "path": [
+                {
+                    "label": "Pedidos",
+                    "href": "/dashboard/orders"
+                },
+                {
+                    "label": "El pedido"
+                },
+                {
+                    "label": "Cancelar pedido"
+                }
+            ],
+            "steps": [
+                "Busca el pedido en Pedidos.",
+                "Toca la X roja, «Cancelar pedido».",
+                "Si un repartidor ya tomó la entrega, confirma con «Sí, cancelar pedido»: el repartidor pierde esa entrega."
+            ],
+            "tip": "En una mesa, el pedido cancelado no se borra: pasa a «No suman a la cuenta» con la hora y el motivo.",
+            "action": {
+                "label": "Ir a Pedidos",
+                "href": "/dashboard/orders"
+            },
+            "related": ["editar-orden", "atender-pedido"]
+        },
+        {
+            "id": "sonido-pedidos",
+            "category": "pedidos",
+            "question": "¿Cómo activo o quito el sonido de pedidos nuevos?",
+            "keywords": [
+                "sonido",
+                "alerta",
+                "campana",
+                "notificacion",
+                "silenciar",
+                "volumen",
+                "aviso",
+                "timbre",
+                "no suena"
+            ],
+            "summary": "El sonido se prende y se apaga desde el menú de tu cuenta. La preferencia se guarda en este dispositivo.",
+            "path": [
+                {
+                    "label": "Menú de tu cuenta (arriba a la derecha)"
+                },
+                {
+                    "label": "Sonido de nuevas órdenes"
+                }
+            ],
+            "steps": [
+                "Toca el botón con el nombre o logo de tu negocio, arriba a la derecha.",
+                "Toca «Sonido de nuevas órdenes» para prenderlo o apagarlo."
+            ],
+            "tip": "En computadora, el punto de color junto a «Editar menú» dice si los pedidos llegan en tiempo real: verde es conectado, amarillo conectando y rojo sin conexión.",
+            "related": ["atender-pedido"]
+        },
+        {
+            "id": "repartidor",
+            "category": "pedidos",
+            "question": "¿Cómo envío un pedido a domicilio con un repartidor?",
+            "keywords": [
+                "repartidor",
+                "domicilio",
+                "delivery",
+                "envio",
+                "mandar pedido",
+                "buscar repartidor",
+                "moto",
+                "entrega"
+            ],
+            "summary": "Desde el pedido publicas la entrega y compartes el enlace con repartidores. Quien la toma gana el costo de envío completo.",
+            "path": [
+                {
+                    "label": "Pedidos",
+                    "href": "/dashboard/orders"
+                },
+                {
+                    "label": "El pedido a domicilio"
+                },
+                {
+                    "label": "Buscar repartidor"
+                }
+            ],
+            "steps": [
+                "Acepta el pedido. Si el cliente paga por transferencia, primero márcala como recibida.",
+                "Toca «Buscar repartidor» y comparte el enlace con tus repartidores. El mensaje nunca incluye los datos del cliente.",
+                "Cuando alguien toma la entrega, ves su nombre y teléfono en el pedido.",
+                "El pedido pasa a «En camino» y después a «Entregado»."
+            ],
+            "action": {
+                "label": "Ir a Pedidos",
+                "href": "/dashboard/orders"
+            },
+            "related": ["configurar-domicilio", "transferencias"]
+        },
+        {
+            "id": "crear-producto",
+            "category": "menu",
+            "popular": 2,
+            "question": "¿Cómo creo un producto?",
+            "keywords": [
+                "nuevo producto",
+                "agregar producto",
+                "subir producto",
+                "platillo",
+                "comida",
+                "bebida",
+                "articulo",
+                "alta de producto",
+                "poner producto",
+                "foto del producto",
+                "imagen"
+            ],
+            "summary": "Un producto necesita nombre, categoría y precio. La descripción y la foto son opcionales, pero ayudan a vender.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Productos",
+                    "href": "/dashboard/products"
+                },
+                {
+                    "label": "Nuevo producto"
+                }
+            ],
+            "steps": [
+                "Ve a Productos y toca «Nuevo producto».",
+                "Escribe el nombre, elige la categoría y pon el precio (por ejemplo 89 o 89.50).",
+                "Agrega una descripción con ingredientes o tamaño, y una imagen JPG, PNG o WebP de hasta 5 MB.",
+                "Deja «Producto activo» encendido para que tus clientes lo puedan pedir, y guarda."
+            ],
+            "tip": "También puedes agregar productos desde Editar menú, dentro de cada categoría con «Agregar producto». Si todavía no tienes categorías, crea una primero.",
+            "action": {
+                "label": "Ir a Productos",
+                "href": "/dashboard/products"
+            },
+            "related": ["crear-categoria", "opciones-extras", "crear-combo", "pausar-producto"]
+        },
+        {
+            "id": "crear-categoria",
+            "category": "menu",
+            "question": "¿Cómo organizo mi menú en categorías?",
+            "keywords": [
+                "categoria",
+                "seccion",
+                "crear menu",
+                "organizar menu",
+                "tacos bebidas postres",
+                "ordenar categorias",
+                "agregar categoria"
+            ],
+            "summary": "Tu menú se divide en categorías (por ejemplo Tacos, Bebidas, Postres) y cada categoría tiene sus productos.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Tus menús"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú».",
+                "Toca «+ Crear menú», ponle nombre y agrega sus categorías.",
+                "Para un menú que ya existe, elígelo y toca «Agregar categoría».",
+                "Dentro de cada categoría usa «Agregar producto»."
+            ],
+            "tip": "Puedes reordenar categorías y productos: tus clientes los ven en ese mismo orden.",
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["crear-producto", "compartir-menu"]
+        },
+        {
+            "id": "pausar-producto",
+            "category": "menu",
+            "question": "¿Cómo pauso un producto que se me acabó?",
+            "keywords": [
+                "agotado",
+                "desactivar",
+                "ocultar producto",
+                "se acabo",
+                "no hay",
+                "quitar del menu",
+                "inactivo",
+                "pausar",
+                "disponibilidad"
+            ],
+            "summary": "Apaga «Producto activo». Deja de aparecer para tus clientes, pero no se borra: lo vuelves a prender cuando haya.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Productos",
+                    "href": "/dashboard/products"
+                },
+                {
+                    "label": "El producto"
+                }
+            ],
+            "steps": [
+                "Busca el producto en Productos (puedes filtrar por nombre o categoría).",
+                "Apaga «Producto activo».",
+                "Cuando vuelvas a tenerlo, enciéndelo otra vez."
+            ],
+            "tip": "Si llevas inventario de ingredientes, Pedilo puede bloquear solo los productos que ya no alcanzan.",
+            "action": {
+                "label": "Ir a Productos",
+                "href": "/dashboard/products"
+            },
+            "related": ["eliminar-producto", "inventario-agotado", "editar-precio"]
+        },
+        {
+            "id": "eliminar-producto",
+            "category": "menu",
+            "question": "¿Cómo elimino un producto?",
+            "keywords": [
+                "borrar producto",
+                "eliminar producto",
+                "quitar producto",
+                "sacar del menu",
+                "ya no vendo"
+            ],
+            "summary": "Puedes eliminar un producto que nunca se ha pedido. Si ya tiene pedidos, se desactiva en lugar de eliminarse, para no perder tu historial.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Productos",
+                    "href": "/dashboard/products"
+                },
+                {
+                    "label": "Acciones"
+                }
+            ],
+            "steps": [
+                "Busca el producto en «Todos tus productos».",
+                "En «Acciones», elige eliminar.",
+                "Confirma. Esta acción no se puede deshacer."
+            ],
+            "tip": "Si el producto ya tiene pedidos, apaga «Producto activo»: deja de aparecer en tu menú y tus números siguen completos.",
+            "action": {
+                "label": "Ir a Productos",
+                "href": "/dashboard/products"
+            },
+            "related": ["pausar-producto", "editar-precio"]
+        },
+        {
+            "id": "editar-precio",
+            "category": "menu",
+            "question": "¿Cómo cambio el precio o la foto de un producto?",
+            "keywords": [
+                "precio",
+                "costo",
+                "subir precio",
+                "cambiar precio",
+                "editar producto",
+                "modificar producto",
+                "cambiar foto",
+                "nombre del producto"
+            ],
+            "summary": "Edita el producto desde Productos. El cambio se ve en tu menú en cuanto guardas.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Productos",
+                    "href": "/dashboard/products"
+                },
+                {
+                    "label": "Acciones"
+                }
+            ],
+            "steps": [
+                "Busca el producto en «Todos tus productos».",
+                "En la columna «Acciones», ábrelo para editar.",
+                "Cambia el precio, la foto, el nombre o la descripción y guarda."
+            ],
+            "action": {
+                "label": "Ir a Productos",
+                "href": "/dashboard/products"
+            },
+            "related": ["crear-producto", "opciones-extras"]
+        },
+        {
+            "id": "opciones-extras",
+            "category": "menu",
+            "question": "¿Cómo agrego extras, tamaños o salsas a un producto?",
+            "keywords": [
+                "extras",
+                "opciones",
+                "variantes",
+                "tamanos",
+                "salsas",
+                "ingredientes extra",
+                "termino",
+                "complementos",
+                "grupo de opciones",
+                "obligatorio",
+                "precio adicional"
+            ],
+            "summary": "Se hacen con grupos de opciones. Un grupo, como «Extras» o «Tamaños», tiene opciones con su propio precio adicional.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "El producto"
+                },
+                {
+                    "label": "Opciones y extras"
+                }
+            ],
+            "steps": [
+                "Abre el producto y ve a «Opciones y extras».",
+                "Toca «Añadir grupo» y ponle nombre, por ejemplo «Extras», «Tamaños» o «Salsas».",
+                "Agrega cada opción con su precio adicional. Escribe 0 si no cuesta más.",
+                "Marca el grupo como obligatorio si el cliente siempre debe elegir, y define el mínimo y el máximo."
+            ],
+            "tip": "Si el mismo grupo se usa en varios productos, créalo una sola vez en «Grupos de opciones globales» y asígnalo a cada uno.",
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["crear-combo", "crear-producto"]
+        },
+        {
+            "id": "crear-combo",
+            "category": "menu",
+            "question": "¿Cómo armo un combo o paquete?",
+            "keywords": [
+                "combo",
+                "paquete",
+                "promocion de productos",
+                "incluye",
+                "menu del dia",
+                "comida corrida",
+                "acompanamiento"
+            ],
+            "summary": "Un combo junta varios productos en un solo precio. Algunos van siempre incluidos y en otros el cliente elige.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "La categoría"
+                },
+                {
+                    "label": "Agregar producto"
+                },
+                {
+                    "label": "Combo"
+                }
+            ],
+            "steps": [
+                "En la categoría toca «Agregar producto» y elige el tipo que combina productos.",
+                "Pon el nombre, el precio y la imagen del combo.",
+                "En «Productos incluidos» agrega lo que el cliente recibe siempre. Necesitas al menos uno.",
+                "En «Opciones del cliente» crea grupos donde elige un producto de cada uno, revisa el combo y toca «Crear combo»."
+            ],
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["opciones-extras", "crear-producto"]
+        },
+        {
+            "id": "compartir-menu",
+            "category": "menu",
+            "popular": 3,
+            "question": "¿Cómo comparto mi menú con mis clientes?",
+            "keywords": [
+                "link",
+                "enlace",
+                "compartir",
+                "qr",
+                "codigo qr",
+                "url",
+                "redes sociales",
+                "instagram",
+                "facebook",
+                "estado de whatsapp",
+                "mandar menu"
+            ],
+            "summary": "Tu menú tiene un enlace propio y un código QR. Cualquiera de los dos abre tu menú para que pidan solos.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Comparte tu menú con tus clientes"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú».",
+                "En «Comparte tu menú con tus clientes» copia el enlace para mandarlo por WhatsApp o ponerlo en tus redes.",
+                "Para imprimirlo, toca «Generar QR» y luego «Descargar PNG»."
+            ],
+            "tip": "Para las mesas de tu local usa el QR de cada mesa (en Mesas): así el pedido llega con el número de mesa.",
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["mesas-qr", "registrar-whatsapp"]
+        },
+        {
+            "id": "horario-pedidos",
+            "category": "menu",
+            "popular": 8,
+            "question": "¿Cómo pongo mi horario para recibir pedidos?",
+            "keywords": [
+                "horario",
+                "horas",
+                "abrir",
+                "cerrar",
+                "dias",
+                "turno",
+                "hora de apertura",
+                "fines de semana",
+                "abierto"
+            ],
+            "summary": "Define qué días y en qué horas recibes pedidos. Puedes tener más de un turno por día.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Horario de pedidos"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú» y baja hasta el horario de pedidos.",
+                "Elige los días y las horas de cada uno.",
+                "Si abres en dos momentos del día, toca «Agregar turno».",
+                "Guarda. Te sugerimos un horario, pero no se aplica hasta que lo guardas."
+            ],
+            "action": {
+                "label": "Ir al horario",
+                "href": "/create-menu#horario-pedidos"
+            },
+            "related": ["cerrar-ahora", "compartir-menu"]
+        },
+        {
+            "id": "cerrar-ahora",
+            "category": "menu",
+            "question": "¿Cómo dejo de recibir pedidos por hoy?",
+            "keywords": [
+                "cerrar",
+                "cerrar ahora",
+                "pausar pedidos",
+                "no recibir pedidos",
+                "cerrado",
+                "vacaciones",
+                "dia libre",
+                "reabrir",
+                "detener pedidos"
+            ],
+            "summary": "Con «Cerrar ahora» dejas de aceptar pedidos al momento, sin cambiar tu horario. Con «Reabrir ahora» vuelves a recibirlos.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Horario de pedidos"
+                },
+                {
+                    "label": "Cerrar ahora"
+                }
+            ],
+            "steps": [
+                "En el horario de pedidos toca «Cerrar ahora».",
+                "Confirma con «Sí, cerrar ahora».",
+                "Cuando quieras volver a recibir pedidos, toca «Reabrir ahora»."
+            ],
+            "action": {
+                "label": "Ir al horario",
+                "href": "/create-menu#horario-pedidos"
+            },
+            "related": ["horario-pedidos"]
+        },
+        {
+            "id": "configurar-domicilio",
+            "category": "menu",
+            "question": "¿Cómo configuro el envío a domicilio y su costo?",
+            "keywords": [
+                "domicilio",
+                "envio",
+                "costo de envio",
+                "tarifa",
+                "kilometros",
+                "distancia",
+                "radio",
+                "zona de reparto",
+                "delivery"
+            ],
+            "summary": "Activa los pedidos a domicilio, marca desde dónde salen y cuánto cobras según la distancia.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Envío a domicilio"
+                }
+            ],
+            "steps": [
+                "Enciende «Recibir pedidos a domicilio». Tus clientes verán la opción «A domicilio» al pedir.",
+                "En «Punto de salida» toca «Marcar ubicación».",
+                "Elige el radio máximo: más lejos de esa distancia no se aceptan pedidos a domicilio.",
+                "Arma la tarifa por tramos con «Agregar tramo» (hasta cuántos km y cuánto cuesta) y guarda."
+            ],
+            "tip": "El envío se calcula por distancia y es 100% para el repartidor. Cada tramo incluye su límite: un pedido a 2 km paga el tramo «hasta 2 km».",
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["repartidor"]
+        },
+        {
+            "id": "registrar-whatsapp",
+            "category": "menu",
+            "question": "¿Cómo registro el número de WhatsApp de mi negocio?",
+            "keywords": [
+                "whatsapp",
+                "numero",
+                "telefono",
+                "celular",
+                "recibir pedidos por whatsapp",
+                "contacto"
+            ],
+            "summary": "Agrega tu número para recibir pedidos directamente.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "WhatsApp"
+                },
+                {
+                    "label": "Configurar WhatsApp"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú» y busca la tarjeta de WhatsApp.",
+                "Toca «Configurar WhatsApp».",
+                "Escribe tu número y toca «Registrar mi número»."
+            ],
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["compartir-menu"]
+        },
+        {
+            "id": "transferencias",
+            "category": "menu",
+            "question": "¿Cómo recibo pagos por transferencia?",
+            "keywords": [
+                "transferencia",
+                "clabe",
+                "cuenta bancaria",
+                "banco",
+                "pago",
+                "tarjeta",
+                "spei",
+                "deposito",
+                "beneficiario"
+            ],
+            "summary": "Guarda los datos de tu cuenta en «Tarjeta para transferencias». Tus clientes los ven solo cuando eligen pagar por transferencia.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Tarjeta para transferencias"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú» y busca «Tarjeta para transferencias».",
+                "Escribe el beneficiario y la CLABE y guarda.",
+                "Cuando llegue un pedido pagado por transferencia, confirma en el pedido que ya la recibiste."
+            ],
+            "tip": "En pedidos a domicilio no se puede buscar repartidor hasta marcar la transferencia como recibida.",
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["repartidor"]
+        },
+        {
+            "id": "datos-negocio",
+            "category": "menu",
+            "question": "¿Cómo cambio el logo, la portada o la dirección de mi negocio?",
+            "keywords": [
+                "logo",
+                "portada",
+                "foto de portada",
+                "direccion",
+                "ubicacion",
+                "mapa",
+                "nombre del negocio",
+                "descripcion",
+                "perfil del negocio"
+            ],
+            "summary": "Todo eso está en el panel izquierdo de «Editar menú». Los cambios se reflejan al instante en la vista previa.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Datos del negocio"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú».",
+                "En el panel de la izquierda cambia el logo, la portada, el nombre o la descripción.",
+                "Para la dirección, ábrela en el mapa y marca tu ubicación.",
+                "Revisa la vista previa y guarda."
+            ],
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["compartir-menu", "horario-pedidos"]
+        },
+        {
+            "id": "resenas-google",
+            "category": "menu",
+            "question": "¿Cómo consigo más reseñas en Google?",
+            "keywords": [
+                "google",
+                "resenas",
+                "opiniones",
+                "estrellas",
+                "google maps",
+                "calificacion",
+                "reviews",
+                "qr de resenas"
+            ],
+            "summary": "Pedilo te genera un QR que lleva directo a dejarte una reseña en Google, listo para imprimir.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Google Reviews"
+                },
+                {
+                    "label": "Ver código QR"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú» y en la tarjeta de Google Reviews toca «Ver código QR».",
+                "Configura primero el enlace de reseñas de tu negocio.",
+                "Elige el color de la tarjeta y descárgala, o usa «Descargar QR sencillo» si solo quieres el código."
+            ],
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["compartir-menu"]
+        },
+        {
+            "id": "mesas-qr",
+            "category": "mesas",
+            "popular": 5,
+            "question": "¿Cómo pongo un código QR en cada mesa?",
+            "keywords": [
+                "mesa",
+                "qr de mesa",
+                "imprimir qr",
+                "agregar mesa",
+                "servicio en mesa",
+                "comensales",
+                "restaurante",
+                "capacidad",
+                "sillas"
+            ],
+            "summary": "Cada mesa tiene su propio QR. Al escanearlo, los comensales abren tu menú ya ligado a esa mesa.",
+            "path": [
+                {
+                    "label": "Mesas",
+                    "href": "/dashboard/tables"
+                },
+                {
+                    "label": "Agregar mesa"
+                }
+            ],
+            "steps": [
+                "Ve a Mesas y toca «Agregar mesa», o «Agregar varias» para crear mesas con números seguidos (por ejemplo de la 1 a la 12).",
+                "Pon la capacidad: es el número de sillas y sirve para avisarte si un grupo no cabe.",
+                "Abre cada mesa y toca «Descargar para imprimir».",
+                "Imprime el QR y colócalo en su mesa."
+            ],
+            "action": {
+                "label": "Ir a Mesas",
+                "href": "/dashboard/tables"
+            },
+            "related": ["pedidos-mesa", "cerrar-cuenta", "qr-perdido"]
+        },
+        {
+            "id": "pedidos-mesa",
+            "category": "mesas",
+            "question": "¿Qué pasa cuando piden desde el QR de la mesa?",
+            "keywords": [
+                "pedido de mesa",
+                "aceptar pedido",
+                "por aceptar",
+                "llama al mesero",
+                "pide la cuenta",
+                "avisos de mesas",
+                "rechazar"
+            ],
+            "summary": "Los pedidos por QR llegan a «Por aceptar». No llegan a cocina ni suman a la cuenta hasta que los aceptas.",
+            "path": [
+                {
+                    "label": "Mesas",
+                    "href": "/dashboard/tables"
+                },
+                {
+                    "label": "La mesa"
+                },
+                {
+                    "label": "Por aceptar"
+                }
+            ],
+            "steps": [
+                "Cuando una mesa pide, ves un aviso en Mesas con el número de mesa.",
+                "Abre la mesa y acepta o rechaza el pedido. Al aceptarlo pasa a cocina y suma a la cuenta.",
+                "Desde la mesa también llegan los avisos «Llama al mesero» y «Pide la cuenta»."
+            ],
+            "action": {
+                "label": "Ir a Mesas",
+                "href": "/dashboard/tables"
+            },
+            "related": ["mesas-qr", "cerrar-cuenta", "cambiar-mesa"]
+        },
+        {
+            "id": "cerrar-cuenta",
+            "category": "mesas",
+            "question": "¿Cómo cobro y libero una mesa?",
+            "keywords": [
+                "cobrar",
+                "cuenta",
+                "cerrar cuenta",
+                "liberar mesa",
+                "pagar",
+                "total a cobrar",
+                "mesa libre"
+            ],
+            "summary": "Cierra la cuenta cuando ya cobraste. La mesa queda libre para los siguientes comensales.",
+            "path": [
+                {
+                    "label": "Mesas",
+                    "href": "/dashboard/tables"
+                },
+                {
+                    "label": "La mesa"
+                },
+                {
+                    "label": "Cerrar cuenta"
+                }
+            ],
+            "steps": [
+                "Abre la mesa y revisa el «Total a cobrar».",
+                "Cobra al cliente.",
+                "Toca «Cerrar cuenta»."
+            ],
+            "tip": "En «Resumen del día» ves cuántas veces se ocupó cada mesa y cuánto dinero se cobró.",
+            "action": {
+                "label": "Ir a Mesas",
+                "href": "/dashboard/tables"
+            },
+            "related": ["pedidos-mesa", "cambiar-mesa"]
+        },
+        {
+            "id": "cambiar-mesa",
+            "category": "mesas",
+            "question": "¿Cómo cambio a unos clientes de mesa?",
+            "keywords": [
+                "cambiar de mesa",
+                "mover mesa",
+                "pasar a otra mesa",
+                "terraza",
+                "mover pedidos",
+                "juntar mesas"
+            ],
+            "summary": "Puedes mover toda la mesa o solo algunos pedidos o comensales. Los pedidos conservan su estado y en cocina aparecen con la mesa nueva.",
+            "path": [
+                {
+                    "label": "Mesas",
+                    "href": "/dashboard/tables"
+                },
+                {
+                    "label": "La mesa"
+                },
+                {
+                    "label": "Cambiar de mesa"
+                }
+            ],
+            "steps": [
+                "Abre la mesa y toca «Cambiar de mesa».",
+                "Elige la mesa destino.",
+                "Indica si se mueve todo o solo algunos pedidos o comensales, y confirma."
+            ],
+            "action": {
+                "label": "Ir a Mesas",
+                "href": "/dashboard/tables"
+            },
+            "related": ["cerrar-cuenta", "pedidos-mesa"]
+        },
+        {
+            "id": "qr-perdido",
+            "category": "mesas",
+            "question": "¿Qué hago si se perdió o fotografiaron el QR de una mesa?",
+            "keywords": [
+                "qr perdido",
+                "cambiar qr",
+                "nuevo qr",
+                "qr robado",
+                "foto del qr",
+                "regenerar qr",
+                "seguridad"
+            ],
+            "summary": "Cambia el QR de esa mesa. El anterior deja de funcionar al momento.",
+            "path": [
+                {
+                    "label": "Mesas",
+                    "href": "/dashboard/tables"
+                },
+                {
+                    "label": "La mesa"
+                },
+                {
+                    "label": "Cambiar QR"
+                }
+            ],
+            "steps": [
+                "Abre la mesa y toca «Cambiar QR (si se perdió o lo fotografiaron)».",
+                "Descarga el QR nuevo e imprímelo.",
+                "Reemplaza el anterior en la mesa."
+            ],
+            "action": {
+                "label": "Ir a Mesas",
+                "href": "/dashboard/tables"
+            },
+            "related": ["mesas-qr"]
+        },
+        {
+            "id": "tarjeta-lealtad",
+            "category": "clientes",
+            "popular": 7,
+            "question": "¿Cómo funciona la tarjeta de lealtad?",
+            "keywords": [
+                "lealtad",
+                "sellos",
+                "tarjeta de sellos",
+                "premio",
+                "recompensa",
+                "puntos",
+                "clientes frecuentes",
+                "fidelidad",
+                "regalo"
+            ],
+            "summary": "Premia a quien regresa: tu cliente junta sellos con cada pedido y, al llenar la tarjeta, canjea su premio en el siguiente pedido.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Tarjeta de lealtad"
+                },
+                {
+                    "label": "Crear mi tarjeta"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú» y toca «Crear mi tarjeta».",
+                "Diseña la tarjeta con tus colores (puedes usar los de tu logo).",
+                "Elige el premio: un descuento o un producto de tu menú de regalo.",
+                "Guarda. Tú das un sello al finalizar cada pedido, o haces que se dé solo."
+            ],
+            "tip": "Empiezas con 8 sellos y 20% de descuento; todo se puede cambiar.",
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["dar-sello", "cupon-cliente"]
+        },
+        {
+            "id": "dar-sello",
+            "category": "clientes",
+            "question": "¿Cómo le doy, quito o canjeo un sello a un cliente?",
+            "keywords": [
+                "sello",
+                "dar sello",
+                "anular sello",
+                "canjear premio",
+                "tarjeta del cliente",
+                "enviar tarjeta",
+                "premio disponible"
+            ],
+            "summary": "Todo se hace desde la tarjeta de lealtad del cliente, en Clientes.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Clientes",
+                    "href": "/dashboard/customers"
+                },
+                {
+                    "label": "El cliente"
+                },
+                {
+                    "label": "Tarjeta de lealtad"
+                }
+            ],
+            "steps": [
+                "Ve a Clientes y abre al cliente.",
+                "En «Tarjeta de lealtad» dale un sello. Puedes agregar una nota, como «compra en caja».",
+                "Si diste uno por error, toca «Anular» en el historial y escribe el motivo.",
+                "Cuando complete la tarjeta, toca «Canjear premio»."
+            ],
+            "tip": "Con «Enviar tarjeta por WhatsApp» tu cliente recibe el enlace para ver sus sellos.",
+            "action": {
+                "label": "Ir a Clientes",
+                "href": "/dashboard/customers"
+            },
+            "related": ["tarjeta-lealtad", "cupon-cliente"]
+        },
+        {
+            "id": "cupon-cliente",
+            "category": "clientes",
+            "question": "¿Cómo le doy un cupón de descuento a un cliente?",
+            "keywords": [
+                "cupon",
+                "cupon personal",
+                "descuento para cliente",
+                "haz que vuelva",
+                "regalar descuento",
+                "proximo pedido",
+                "codigo de descuento"
+            ],
+            "summary": "Un cupón es un descuento solo para un cliente. Lo das desde su ficha o desde uno de sus pedidos.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Clientes",
+                    "href": "/dashboard/customers"
+                },
+                {
+                    "label": "El cliente"
+                },
+                {
+                    "label": "Agregar cupón"
+                }
+            ],
+            "steps": [
+                "Ve a Clientes, abre al cliente y entra a sus cupones.",
+                "Toca «Agregar cupón».",
+                "Elige porcentaje o cantidad fija y el valor.",
+                "Si quieres quitarlo después, usa «Revocar cupón»."
+            ],
+            "tip": "Desde un pedido, «Haz que vuelva» le ofrece un descuento para su próximo pedido.",
+            "action": {
+                "label": "Ir a Clientes",
+                "href": "/dashboard/customers"
+            },
+            "related": ["crear-descuento", "tarjeta-lealtad"]
+        },
+        {
+            "id": "crear-cliente",
+            "category": "clientes",
+            "question": "¿Cómo registro a un cliente?",
+            "keywords": [
+                "nuevo cliente",
+                "agregar cliente",
+                "registrar cliente",
+                "base de clientes",
+                "contactos",
+                "telefono del cliente",
+                "buscar cliente"
+            ],
+            "summary": "Tus clientes se registran solos cuando piden. También puedes crearlos tú con nombre y teléfono.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Clientes",
+                    "href": "/dashboard/customers"
+                },
+                {
+                    "label": "Nuevo cliente"
+                }
+            ],
+            "steps": [
+                "Ve a Clientes y toca «Nuevo cliente».",
+                "Escribe su nombre y teléfono y guarda.",
+                "Después lo encuentras buscando por nombre o teléfono."
+            ],
+            "tip": "En la ficha del cliente ves sus pedidos, cuánto ha gastado, sus cupones y su tarjeta de lealtad.",
+            "action": {
+                "label": "Ir a Clientes",
+                "href": "/dashboard/customers"
+            },
+            "related": ["cupon-cliente", "dar-sello"]
+        },
+        {
+            "id": "crear-descuento",
+            "category": "clientes",
+            "popular": 6,
+            "question": "¿Cómo creo una promoción o descuento?",
+            "keywords": [
+                "descuento",
+                "promocion",
+                "promo",
+                "oferta",
+                "rebaja",
+                "porcentaje",
+                "2x1",
+                "happy hour",
+                "monto fijo"
+            ],
+            "summary": "Los descuentos se ven en tu menú y se aplican solos. Puede ser un porcentaje o un monto fijo, para todo el menú o solo una parte.",
+            "path": [
+                {
+                    "label": "Editar menú",
+                    "href": "/create-menu"
+                },
+                {
+                    "label": "Descuentos"
+                },
+                {
+                    "label": "Crear descuento"
+                }
+            ],
+            "steps": [
+                "Abre «Editar menú» y en Descuentos toca «Crear descuento».",
+                "Elige porcentaje o monto fijo y el valor.",
+                "En «Aplicar a» elige todo el menú, unas categorías o productos específicos.",
+                "Pon hasta cuándo dura y guarda."
+            ],
+            "tip": "En Más › Descuentos ves todas tus promociones, y puedes editarlas, finalizarlas o eliminarlas.",
+            "action": {
+                "label": "Ir a Editar menú",
+                "href": "/create-menu"
+            },
+            "related": ["cupon-cliente", "tarjeta-lealtad"]
+        },
+        {
+            "id": "inventario-ingredientes",
+            "category": "inventario",
+            "question": "¿Cómo llevo el inventario de ingredientes?",
+            "keywords": [
+                "inventario",
+                "ingredientes",
+                "stock",
+                "existencias",
+                "insumos",
+                "receta",
+                "compras",
+                "merma",
+                "conteo",
+                "almacen"
+            ],
+            "summary": "Registras tus ingredientes y la receta de cada producto. Con cada pedido se descuenta lo que se usó.",
+            "path": [
+                {
+                    "label": "Inventario",
+                    "href": "/dashboard/inventory"
+                },
+                {
+                    "label": "Nuevo ingrediente"
+                }
+            ],
+            "steps": [
+                "Ve a Inventario y toca «Nuevo ingrediente»: nombre, unidad y cuánto tienes.",
+                "Elige cuándo avisarte que se está acabando, en porcentaje o en cantidad fija.",
+                "En cada producto guarda su receta. Sin receta, ese producto no descuenta inventario.",
+                "Cuando compres, usa «Agregar stock». Para ajustar, usa «Conteo o merma»."
+            ],
+            "tip": "Cada cambio de stock queda registrado: compras, pedidos, mermas y conteos.",
+            "action": {
+                "label": "Ir a Inventario",
+                "href": "/dashboard/inventory"
+            },
+            "related": ["inventario-agotado", "pausar-producto"]
+        },
+        {
+            "id": "inventario-agotado",
+            "category": "inventario",
+            "question": "¿Qué pasa en mi menú cuando se acaba un ingrediente?",
+            "keywords": [
+                "se acabo",
+                "sin stock",
+                "agotado",
+                "stock bajo",
+                "alerta de inventario",
+                "bloquear producto",
+                "aviso",
+                "falta"
+            ],
+            "summary": "Tú decides: solo avisarte, o bloquear en tu menú los productos que ya no alcanzan.",
+            "path": [
+                {
+                    "label": "Inventario",
+                    "href": "/dashboard/inventory"
+                },
+                {
+                    "label": "Configuración"
+                }
+            ],
+            "steps": [
+                "Ve a Inventario y toca «Configuración».",
+                "En «Cuando falta stock en el menú público» elige: «Solo avisar», «Bloquear si no alcanza» o «Bloquear si el stock está bajo».",
+                "Ajusta a partir de qué porcentaje se considera stock bajo y guarda."
+            ],
+            "tip": "Cuando algo se está acabando verás un aviso en todas las pantallas del panel.",
+            "action": {
+                "label": "Ir a Inventario",
+                "href": "/dashboard/inventory"
+            },
+            "related": ["inventario-ingredientes", "pausar-producto"]
+        },
+        {
+            "id": "ver-ventas",
+            "category": "numeros",
+            "question": "¿Dónde veo cuánto vendí?",
+            "keywords": [
+                "ventas",
+                "ganancias",
+                "ingresos",
+                "dinero",
+                "reporte",
+                "corte",
+                "cuanto vendi",
+                "ticket promedio",
+                "hoy",
+                "semana",
+                "mes"
+            ],
+            "summary": "En Ventas ves lo que vendiste hoy, en 7 días, en 30 días o en el mes, comparado con el periodo anterior.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Ventas",
+                    "href": "/dashboard/sales"
+                }
+            ],
+            "steps": [
+                "Ve a Ventas.",
+                "Elige el periodo: Hoy, 7 días, 30 días o Este mes.",
+                "Revisa las ganancias, el ticket promedio y la gráfica de ventas por periodo."
+            ],
+            "tip": "Solo cuentan los pedidos que avanzaron: los cancelados y rechazados no suman.",
+            "action": {
+                "label": "Ir a Ventas",
+                "href": "/dashboard/sales"
+            },
+            "related": ["mas-vendidos", "logros"]
+        },
+        {
+            "id": "mas-vendidos",
+            "category": "numeros",
+            "question": "¿Cuáles son mis productos más vendidos?",
+            "keywords": [
+                "mas vendidos",
+                "top productos",
+                "lo que mas se vende",
+                "favoritos",
+                "estadisticas",
+                "analytics",
+                "mas pedidos",
+                "populares"
+            ],
+            "summary": "En Productos está «Lo más vendido» y el análisis de qué están pidiendo tus clientes.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Productos",
+                    "href": "/dashboard/products"
+                },
+                {
+                    "label": "Lo más vendido"
+                }
+            ],
+            "steps": [
+                "Ve a Productos.",
+                "Revisa «Lo más vendido».",
+                "En «Qué están pidiendo tus clientes» compara los más vendidos y los más solicitados por periodo."
+            ],
+            "action": {
+                "label": "Ir a Productos",
+                "href": "/dashboard/products"
+            },
+            "related": ["ver-ventas"]
+        },
+        {
+            "id": "logros",
+            "category": "numeros",
+            "question": "¿Qué son los logros y cómo los consigo?",
+            "keywords": [
+                "logros",
+                "sellos",
+                "metas",
+                "racha",
+                "semanas seguidas",
+                "medallas",
+                "records",
+                "libreta"
+            ],
+            "summary": "Los logros marcan las metas que tu negocio va cruzando: pedidos, ventas, clientes que regresan, semanas seguidas con pedidos y más.",
+            "path": [
+                {
+                    "label": "Más"
+                },
+                {
+                    "label": "Logros",
+                    "href": "/dashboard/achievements"
+                }
+            ],
+            "steps": [
+                "Ve a Logros para ver tu libreta de sellos.",
+                "Arriba ves el próximo logro y cuánto te falta.",
+                "Toca un sello ganado para compartirlo como imagen en tu estado de WhatsApp."
+            ],
+            "tip": "La constancia se cuenta por semanas (de lunes a domingo): cerrar algún día no rompe tu racha.",
+            "action": {
+                "label": "Ir a Logros",
+                "href": "/dashboard/achievements"
+            },
+            "related": ["ver-ventas"]
+        },
+        {
+            "id": "cambiar-contrasena",
+            "category": "cuenta",
+            "question": "¿Cómo cambio mi contraseña?",
+            "keywords": [
+                "contrasena",
+                "password",
+                "clave",
+                "seguridad",
+                "cambiar contrasena",
+                "acceso"
+            ],
+            "summary": "Desde tu cuenta, en Seguridad. Necesitas tu contraseña actual.",
+            "path": [
+                {
+                    "label": "Menú de tu cuenta"
+                },
+                {
+                    "label": "Cuenta",
+                    "href": "/dashboard/account"
+                },
+                {
+                    "label": "Seguridad"
+                }
+            ],
+            "steps": [
+                "Abre el menú de tu cuenta (arriba a la derecha) y toca «Cuenta».",
+                "En «Seguridad» toca «Cambiar contraseña».",
+                "Escribe tu contraseña actual y la nueva dos veces, y guarda."
+            ],
+            "tip": "Si no recuerdas tu contraseña, en la pantalla de inicio de sesión puedes pedir recuperarla.",
+            "action": {
+                "label": "Ir a Cuenta",
+                "href": "/dashboard/account"
+            },
+            "related": ["verificar-correo", "eliminar-cuenta"]
+        },
+        {
+            "id": "verificar-correo",
+            "category": "cuenta",
+            "question": "¿Cómo verifico mi correo?",
+            "keywords": [
+                "verificar",
+                "correo",
+                "email",
+                "confirmar correo",
+                "mail",
+                "no verificado"
+            ],
+            "summary": "Verificar tu correo mantiene tu cuenta protegida.",
+            "path": [
+                {
+                    "label": "Menú de tu cuenta"
+                },
+                {
+                    "label": "Cuenta",
+                    "href": "/dashboard/account"
+                },
+                {
+                    "label": "Verificación"
+                }
+            ],
+            "steps": [
+                "Ve a Cuenta.",
+                "En «Verificación», si dice «Email no verificado», toca «Verificar email».",
+                "Abre el correo que te llega y sigue el enlace."
+            ],
+            "action": {
+                "label": "Ir a Cuenta",
+                "href": "/dashboard/account"
+            },
+            "related": ["cambiar-contrasena"]
+        },
+        {
+            "id": "eliminar-cuenta",
+            "category": "cuenta",
+            "question": "¿Cómo elimino mi cuenta?",
+            "keywords": [
+                "eliminar cuenta",
+                "borrar cuenta",
+                "dar de baja",
+                "cancelar cuenta",
+                "cerrar cuenta de pedilo",
+                "borrar datos"
+            ],
+            "summary": "Se hace desde Cuenta, en «Zona de peligro». Es definitivo: pierdes toda la información y no se puede recuperar.",
+            "path": [
+                {
+                    "label": "Menú de tu cuenta"
+                },
+                {
+                    "label": "Cuenta",
+                    "href": "/dashboard/account"
+                },
+                {
+                    "label": "Zona de peligro"
+                }
+            ],
+            "steps": [
+                "Ve a Cuenta y baja hasta «Zona de peligro».",
+                "Toca «Eliminar cuenta».",
+                "Confirma con «Sí, borrar mi cuenta»."
+            ],
+            "action": {
+                "label": "Ir a Cuenta",
+                "href": "/dashboard/account"
+            },
+            "related": ["cambiar-contrasena"]
+        }
+    ]
+}

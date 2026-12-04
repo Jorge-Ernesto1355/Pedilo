@@ -371,6 +371,18 @@ a {
         transform: scale(0.82);
         transition-duration: 0.08s;
     }
+
+    /* Popover de los botones (ButtonTooltips): aparece suave desde el lado del botón. */
+    .pedilo-tooltip {
+        animation: pediloTooltipIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pediloTooltipIn {
+        from {
+            opacity: 0;
+            translate: 0 3px;
+        }
+    }
 }
 
 ::selection {
@@ -1195,5 +1207,72 @@ a {
 
     .home-thread-loose {
         opacity: 0.78;
+    }
+}
+
+/* Logros: el sello se "estampa" una sola vez al celebrarlo (ver AchievementCelebration). */
+@media (prefers-reduced-motion: no-preference) {
+    .achievement-stamp-in {
+        animation: achievementStampIn 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        animation-delay: 160ms;
+    }
+
+    .achievement-ink-ring {
+        animation: achievementInkRing 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: 420ms;
+    }
+
+    .achievement-rise {
+        animation: achievementRise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: 520ms;
+    }
+
+    @keyframes achievementStampIn {
+        0% {
+            opacity: 0;
+            transform: scale(1.7) rotate(-16deg);
+        }
+        55% {
+            opacity: 1;
+            transform: scale(0.92) rotate(2deg);
+        }
+        78% {
+            transform: scale(1.04) rotate(-1deg);
+        }
+        100% {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    @keyframes achievementInkRing {
+        0% {
+            opacity: 0;
+            transform: scale(0.7);
+        }
+        30% {
+            opacity: 0.35;
+        }
+        100% {
+            opacity: 0;
+            transform: scale(1.55);
+        }
+    }
+
+    @keyframes achievementRise {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .achievement-ink-ring {
+        display: none;
     }
 }

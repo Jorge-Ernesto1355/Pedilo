@@ -139,6 +139,7 @@ export function SalesKpiCard({
                     </div>
                     <div className="relative shrink-0">
                         <button
+                            data-tooltip="Explica contra qué periodo se compara"
                             type="button"
                             aria-label="Cómo se compara este porcentaje"
                             aria-expanded={comparisonOpen}

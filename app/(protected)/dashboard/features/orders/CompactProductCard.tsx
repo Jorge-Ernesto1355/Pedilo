@@ -13,13 +13,16 @@ export function CompactProductCard({
     product,
     onSelect,
     onAdd,
-    alwaysCustomize = false,
+    detailsOnCardClick = false,
 }: {
     product: PublicProduct
     onSelect: () => void
     onAdd: () => void
-    /** El botón abre la personalización (receta, extras y cantidad) aunque no haya opciones. */
-    alwaysCustomize?: boolean
+    /**
+     * Captura del restaurante: tocar la tarjeta abre la personalización (receta, extras,
+     * cantidad) y el botón agrega directo si el producto no tiene opciones que elegir.
+     */
+    detailsOnCardClick?: boolean
 }) {
     const hasOptions = hasAvailableOptions(product)
     const [feedbackKey, setFeedbackKey] = useState(0)
@@ -30,10 +33,10 @@ export function CompactProductCard({
         <article
             data-cy="public-product-card"
             data-product-id={product.id}
-            // Toda la tarjeta abre la personalización; los botones internos siguen siendo el
-            // control de teclado y su clic sube hasta aquí (una sola apertura).
-            onClick={alwaysCustomize ? onSelect : undefined}
-            className={`flex min-w-0 gap-2 rounded-2xl border border-[#E3EAF6] bg-white p-2 shadow-[0_1px_3px_rgb(18_35_74_/_0.06)] ${alwaysCustomize ? 'cursor-pointer transition-colors hover:border-[#B9CDFD]' : ''}`}
+            // Toda la tarjeta abre la personalización; el nombre sigue siendo el control de
+            // teclado y su clic sube hasta aquí (una sola apertura).
+            onClick={detailsOnCardClick ? onSelect : undefined}
+            className={`flex min-w-0 gap-2 rounded-2xl border border-[#E3EAF6] bg-white p-2 shadow-[0_1px_3px_rgb(18_35_74_/_0.06)] ${detailsOnCardClick ? 'cursor-pointer transition-colors hover:border-[#B9CDFD]' : ''}`}
         >
             <div
                 data-product-image={product.id}
@@ -55,7 +58,7 @@ export function CompactProductCard({
             <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
                 <button
                     type="button"
-                    onClick={alwaysCustomize ? undefined : onSelect}
+                    onClick={detailsOnCardClick ? undefined : onSelect}
                     className="min-w-0 text-left [overflow-wrap:anywhere]"
                 >
                     <h3 className="line-clamp-2 text-[13px] font-semibold leading-4 text-[#12234A]">
@@ -77,17 +80,17 @@ export function CompactProductCard({
                     </div>
                     <button
                         type="button"
-                        onClick={
-                            alwaysCustomize
-                                ? undefined
-                                : hasOptions
-                                  ? onSelect
-                                  : () => {
-                                        onAdd()
-                                        setFeedbackKey((current) => current + 1)
-                                    }
-                        }
-                        aria-label={`${hasOptions ? 'Seleccionar opciones para' : alwaysCustomize ? 'Personalizar y agregar:' : 'Agregar al carrito:'} ${product.name}`}
+                        onClick={(event) => {
+                            // Sin esto el clic también llegaría a la tarjeta y abriría el modal.
+                            event.stopPropagation()
+                            if (hasOptions) {
+                                onSelect()
+                                return
+                            }
+                            onAdd()
+                            setFeedbackKey((current) => current + 1)
+                        }}
+                        aria-label={`${hasOptions ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
                         // El ::after amplía el área táctil a 44px sin agrandar el botón.
                         className="relative grid size-7 shrink-0 place-items-center rounded-full bg-[#EEF3FF] text-[#2451C5] transition-[background-color,transform] duration-200 after:absolute after:-inset-2 after:content-[''] hover:bg-[#E2EBFF] active:scale-95"
                     >
