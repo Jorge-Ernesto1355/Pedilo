@@ -16,7 +16,7 @@ import { notify } from '@/src/lib/notifications/notify'
 import { Modal } from '@/app/components/ui/Modal'
 import { normalizeApiError } from '@/app/auth/lib/client/api-error'
 import { getUserFriendlyError } from '@/src/lib/errors/user-friendly-error'
-import type { OrderStatus } from '@/src/lib/api/order-types'
+import type { Order, OrderStatus } from '@/src/lib/api/order-types'
 import { useOrders } from '../../../features/orders/useOrders'
 import { TableOrderDecision } from '../../../features/orders/tables/TableOrderDecision'
 import { LazyNewRestaurantOrderDrawer } from '../../../features/orders/LazyNewRestaurantOrderDrawer'
@@ -36,7 +36,10 @@ import {
 } from '../../../features/tables/TableOrderRow'
 import { TableSessionHistory } from '../../../features/tables/TableSessionHistory'
 import { TableDaySummary } from '../../../features/tables/TableDaySummary'
-import { CancelTableOrder } from '../../../features/tables/CancelTableOrder'
+import {
+    CancelTableOrderButton,
+    CancelTableOrderDialog,
+} from '../../../features/tables/CancelTableOrder'
 import { TableDetailSkeleton } from '../../../components/DashboardSkeletons'
 
 const ACCEPTED: OrderStatus[] = ['PENDING', 'PREPARING', 'READY']
@@ -58,6 +61,13 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
     const [moving, setMoving] = useState(false)
     const [ordering, setOrdering] = useState(false)
     const [closing, setClosing] = useState(false)
+    // Se guarda una copia del pedido: la fila puede desaparecer con el diálogo abierto.
+    const [cancelling, setCancelling] = useState<{
+        order: Order
+        accountTotal: number
+        attempt: number
+        open: boolean
+    } | null>(null)
 
     if (table.isLoading) return <TableDetailSkeleton />
 
@@ -307,9 +317,15 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                                     ) : (
                                         accepted.map((order) => (
                                             <TableOrderRow key={order.id} order={order}>
-                                                <CancelTableOrder
-                                                    order={order}
-                                                    accountTotal={session.acceptedTotal}
+                                                <CancelTableOrderButton
+                                                    onClick={() =>
+                                                        setCancelling((previous) => ({
+                                                            order,
+                                                            accountTotal: session.acceptedTotal,
+                                                            attempt: (previous?.attempt ?? 0) + 1,
+                                                            open: true,
+                                                        }))
+                                                    }
                                                 />
                                             </TableOrderRow>
                                         ))
@@ -363,6 +379,20 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                         number: current.number,
                         sessionId: session?.id ?? null,
                     }}
+                />
+            )}
+            {cancelling && (
+                <CancelTableOrderDialog
+                    key={cancelling.attempt}
+                    open={cancelling.open}
+                    order={
+                        sessionOrders.find((order) => order.id === cancelling.order.id) ??
+                        cancelling.order
+                    }
+                    accountTotal={session?.acceptedTotal ?? cancelling.accountTotal}
+                    onClose={() =>
+                        setCancelling((current) => current && { ...current, open: false })
+                    }
                 />
             )}
             <CloseSessionModal
