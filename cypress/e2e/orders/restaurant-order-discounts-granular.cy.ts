@@ -1,4 +1,4 @@
-export {}
+import { stubOrderCatalog, type FixtureDiscount } from './orderCatalogSupport'
 
 const businessId = 'business-restaurant-order-discounts-e2e'
 const menuFoodId = 'menu-restaurant-order-discounts-food'
@@ -43,7 +43,7 @@ const menus = [
     },
 ]
 
-function activeDiscount(overrides: Partial<Record<string, unknown>> = {}) {
+function activeDiscount(overrides: Partial<FixtureDiscount> = {}): FixtureDiscount {
     return {
         id: 'discount-active-product',
         name: 'Descuento activo',
@@ -61,33 +61,29 @@ function activeDiscount(overrides: Partial<Record<string, unknown>> = {}) {
     }
 }
 
-function installApi(discounts: unknown[] | (() => unknown[]), options: { discountsError?: boolean } = {}) {
+function installApi(discounts: FixtureDiscount[] | (() => FixtureDiscount[])) {
     cy.intercept('GET', '**/businesses/settings', { statusCode: 200, body: { currency: 'MXN', timezone: 'America/Mazatlan' } })
     cy.intercept('GET', '**/businesses/*/orders*', { statusCode: 200, body: { orders: [], page: 1, limit: 20, total: 0 } }).as('orders')
     cy.intercept('GET', '**/businesses/mine', { statusCode: 200, body: { business: { id: businessId, name: 'Restaurante descuentos', slug: 'restaurant-order-discounts-e2e' } } }).as('mine')
-    cy.intercept('GET', '**/businesses/mine/menus', { statusCode: 200, body: menus }).as('restaurantMenus')
-    cy.intercept('GET', '**/businesses/*/products*', { statusCode: 200, body: { products, page: 1, limit: 100, total: products.length } }).as('restaurantProducts')
-    cy.intercept('GET', '**/businesses/*/discounts', (request) => {
-        request.alias = 'restaurantDiscounts'
-        if (options.discountsError) {
-            request.reply({ statusCode: 503, body: { error: { code: 'INTERNAL_ERROR' } } })
-            return
-        }
-        request.reply({ statusCode: 200, body: { discounts: typeof discounts === 'function' ? discounts() : discounts } })
-    })
+    // Una sola petición: catálogo de la caché del menú público + precios con descuento del servidor.
+    stubOrderCatalog(menus, { discounts, alias: 'restaurantCatalog' })
 }
 
 function openNewOrder() {
     cy.contains('button', '+ Nueva orden').click()
     cy.get('[role="dialog"][aria-labelledby="new-restaurant-order-title"]').should('be.visible')
-    cy.wait('@restaurantMenus')
-    cy.wait('@restaurantProducts')
-    cy.wait('@restaurantDiscounts')
+    // Ya precargado se pinta al instante, pero al abrir siempre se revalida.
+    cy.wait('@restaurantCatalog')
 }
 
+/**
+ * Petición 1: la precarga en segundo plano tras entrar. Petición 2: la revalidación al abrir
+ * «Nueva orden». Petición 3: la revisión de descuentos antes de crear la orden.
+ */
 function visitOrders() {
     cy.visit('/dashboard/orders')
     cy.wait('@orders')
+    cy.wait('@restaurantCatalog', { timeout: 20_000 })
 }
 
 function productCard(productId: string) {
@@ -180,20 +176,23 @@ describe('Nueva orden: descuentos activos en el catálogo interno', () => {
         productCard('product-discount-sushi').should('contain', '$80.00').and('not.contain', '-%')
     })
 
-    it('mantiene disponible el catálogo si falla la consulta de descuentos', () => {
-        installApi([], { discountsError: true })
-        visitOrders()
-        openNewOrder()
-        cy.get('[role="dialog"]').should('contain', 'Hamburguesa con descuento')
-        productCard('product-discount-burger').should('contain', '$100.00').and('not.contain', '-10%')
-        cy.get('[role="dialog"]').should('not.contain', 'Ocurrió un problema')
+    it('muestra un aviso si no se pudo cargar el catálogo', () => {
+        // Si solo fallan los descuentos, el servidor responde el catálogo con precio base (ver
+        // GetPublicBusinessCatalog.test.ts en el backend). Aquí falla la petición completa.
+        installApi([])
+        stubOrderCatalog(menus, { alias: 'restaurantCatalog', statusCode: 503 })
+        cy.visit('/dashboard/orders')
+        cy.wait('@orders')
+        cy.contains('button', '+ Nueva orden').click()
+        cy.get('[role="dialog"]', { timeout: 15_000 }).should('contain', 'No pudimos cargar los productos de tu catálogo.')
     })
 
     it('vuelve a consultar descuentos al cerrar y abrir nuevamente la nueva orden', () => {
         let attempts = 0
         installApi(() => {
             attempts += 1
-            return attempts === 1 ? [] : [activeDiscount({ value: 20, product_ids: ['product-discount-burger'] })]
+            // 1: precarga, 2: al abrir. 3: al volver a abrir.
+            return attempts <= 2 ? [] : [activeDiscount({ value: 20, product_ids: ['product-discount-burger'] })]
         })
         visitOrders()
         openNewOrder()
@@ -201,7 +200,7 @@ describe('Nueva orden: descuentos activos en el catálogo interno', () => {
         cy.get('[role="dialog"]').find('button[aria-label="Cerrar nueva orden"]').click()
         openNewOrder()
         productCard('product-discount-burger').should('contain', '$80.00').and('contain', '-20%')
-        cy.then(() => expect(attempts).to.eq(2))
+        cy.then(() => expect(attempts).to.eq(3))
     })
 
     it('mantiene productos con y sin descuento en el mismo pedido', () => {
@@ -221,7 +220,8 @@ describe('Nueva orden: descuentos activos en el catálogo interno', () => {
         let refreshCount = 0
         installApi(() => {
             refreshCount += 1
-            return refreshCount === 1
+            // 1: precarga, 2: al abrir; la 3 es la revisión antes de crear la orden.
+            return refreshCount <= 2
                 ? [activeDiscount({ value: 20, product_ids: ['product-discount-burger'] })]
                 : [activeDiscount({ status: 'DELETED', value: 20, product_ids: ['product-discount-burger'] })]
         })
@@ -248,7 +248,8 @@ describe('Nueva orden: descuentos activos en el catálogo interno', () => {
         let refreshCount = 0
         installApi(() => {
             refreshCount += 1
-            return refreshCount === 1
+            // 1: precarga, 2: al abrir; la 3 es la revisión antes de crear la orden.
+            return refreshCount <= 2
                 ? [activeDiscount({ value: 20, product_ids: ['product-discount-burger'] })]
                 : [activeDiscount({ endsAt: '2026-01-01T00:00:00.000Z', value: 20, product_ids: ['product-discount-burger'] })]
         })
@@ -268,7 +269,8 @@ describe('Nueva orden: descuentos activos en el catálogo interno', () => {
         let refreshCount = 0
         installApi(() => {
             refreshCount += 1
-            return refreshCount === 1
+            // 1: precarga, 2: al abrir; la 3 es la revisión antes de crear la orden.
+            return refreshCount <= 2
                 ? [activeDiscount({ value: 20, product_ids: ['product-discount-burger'] })]
                 : [activeDiscount({ status: 'FINISHED', value: 20, product_ids: ['product-discount-burger'] })]
         })

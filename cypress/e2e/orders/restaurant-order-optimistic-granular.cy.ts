@@ -1,4 +1,4 @@
-export {}
+import { stubOrderCatalog } from './orderCatalogSupport'
 
 const businessId = 'business-restaurant-order-optimistic-e2e'
 const product = {
@@ -82,14 +82,7 @@ function installBaseApi() {
         statusCode: 200,
         body: { business: { slug: 'restaurant-order-optimistic-e2e' } },
     })
-    cy.intercept('GET', '**/businesses/mine/menus', {
-        statusCode: 200,
-        body: menus,
-    }).as('restaurantMenus')
-    cy.intercept('GET', '**/businesses/*/products*', {
-        statusCode: 200,
-        body: { products: [product], page: 1, limit: 100, total: 1 },
-    }).as('restaurantProducts')
+    stubOrderCatalog(menus)
     cy.intercept('GET', '**/businesses/*/orders*', {
         statusCode: 200,
         body: { orders: [], page: 1, limit: 20, total: 0 },
@@ -209,6 +202,7 @@ describe('Nueva orden desde Pedidos: optimistic UI granular', () => {
                 customerName: 'Cliente optimista',
                 customerPhone: '6681234567',
                 notes: 'Sin cebolla y con salsa aparte',
+                fulfillmentType: 'DINE_IN',
                 items: [{ productId: product.id, quantity: 2, optionIds: [] }],
             })
             expect(request.body).not.to.have.any.keys(

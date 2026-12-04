@@ -319,15 +319,31 @@ describe('cart lines with removed ingredients', () => {
 describe('opening the customization from the catalog', () => {
     const plain = taco({ optionGroups: [] })
 
-    it('opens the dialog instead of adding directly when the order capture asks for it', () => {
+    it('adds a product without options in one tap during order capture', () => {
         for (const Card of [ProductCard, CompactProductCard]) {
             const onSelect = vi.fn()
             const onAdd = vi.fn()
             const { unmount } = render(
-                <Card product={plain} onSelect={onSelect} onAdd={onAdd} alwaysCustomize />,
+                <Card product={plain} onSelect={onSelect} onAdd={onAdd} detailsOnCardClick />,
+            )
+            fireEvent.click(screen.getByRole('button', { name: `Agregar al carrito: ${plain.name}` }))
+            // El clic del botón no llega a la tarjeta: no abre también la personalización.
+            expect(onAdd).toHaveBeenCalledTimes(1)
+            expect(onSelect).not.toHaveBeenCalled()
+            unmount()
+        }
+    })
+
+    it('opens the options of a product that has them from the button', () => {
+        for (const Card of [ProductCard, CompactProductCard]) {
+            const product = taco()
+            const onSelect = vi.fn()
+            const onAdd = vi.fn()
+            const { unmount } = render(
+                <Card product={product} onSelect={onSelect} onAdd={onAdd} detailsOnCardClick />,
             )
             fireEvent.click(
-                screen.getByRole('button', { name: `Personalizar y agregar: ${plain.name}` }),
+                screen.getByRole('button', { name: `Seleccionar opciones para ${product.name}` }),
             )
             expect(onSelect).toHaveBeenCalledTimes(1)
             expect(onAdd).not.toHaveBeenCalled()
@@ -335,18 +351,17 @@ describe('opening the customization from the catalog', () => {
         }
     })
 
-    it('opens once from anywhere on the card: image, name or button', () => {
+    it('opens the customization once from the image or the name', () => {
         for (const Card of [ProductCard, CompactProductCard]) {
             for (const product of [plain, taco()]) {
                 const onSelect = vi.fn()
                 const onAdd = vi.fn()
                 const { container, unmount } = render(
-                    <Card product={product} onSelect={onSelect} onAdd={onAdd} alwaysCustomize />,
+                    <Card product={product} onSelect={onSelect} onAdd={onAdd} detailsOnCardClick />,
                 )
                 fireEvent.click(container.querySelector(`[data-product-image="${product.id}"]`)!)
                 fireEvent.click(screen.getByRole('heading', { name: product.name }))
-                for (const button of screen.getAllByRole('button')) fireEvent.click(button)
-                expect(onSelect).toHaveBeenCalledTimes(2 + screen.getAllByRole('button').length)
+                expect(onSelect).toHaveBeenCalledTimes(2)
                 expect(onAdd).not.toHaveBeenCalled()
                 unmount()
             }

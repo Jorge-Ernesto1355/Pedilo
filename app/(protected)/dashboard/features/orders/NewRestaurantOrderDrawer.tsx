@@ -11,6 +11,7 @@ import {
     Minus,
     PackageOpen,
     Plus,
+    RotateCcw,
     ShoppingBag,
     Utensils,
     X,
@@ -21,7 +22,6 @@ import { useAuthStore } from '@/store/authStore'
 import type {
     PublicCatalog,
     PublicDiscountPrice,
-    PublicMenu,
     PublicProduct,
 } from '@/app/menu/[slug]/features/public-menu/publicCatalog.types'
 import { CategoryTabs } from '@/app/menu/[slug]/features/public-menu/CategoryTabs'
@@ -52,14 +52,14 @@ import { MobileCartBar } from './MobileCartBar'
 import { useIsSmallScreen } from './useIsSmallScreen'
 import { MobilePortal } from './MobilePortal'
 import type { Order, RestaurantFulfillmentType } from '@/src/lib/api/order-types'
-import { getMenus } from '@/app/(protected)/create-menu/features/category-management/menuApi'
-import { getProductsPaged } from '@/app/(protected)/create-menu/features/product-management/productApi'
-import type { MenuProduct } from '@/app/(protected)/create-menu/features/category-management/menu.types'
-import type { Product } from '@/app/(protected)/create-menu/features/product-management/product.types'
-import { apiClient } from '@/src/lib/api/client'
 import { useRecipe } from '@/app/(protected)/dashboard/inventory/useInventory'
 import { formatQuantity } from '@/app/(protected)/dashboard/inventory/inventoryFormat'
 import { RECIPE_PREFETCH_STALE_MS, useVisibleRecipePrefetch } from './useVisibleRecipePrefetch'
+import { orderCatalogQueryOptions } from './orderCatalog'
+import { mostOrderedQueryOptions } from './mostOrdered'
+import { canQuickAdd, catalogEntries } from './quickOrder'
+import { MostOrderedRow, ProductQuickSearch } from './QuickCapture'
+import { RepeatLastOrderPanel, type RepeatedOrder } from './RepeatLastOrderPanel'
 
 const CUSTOMER_NAME_MAX_LENGTH = 80
 const CUSTOMER_NOTES_MAX_LENGTH = 200
@@ -67,50 +67,6 @@ const CUSTOMER_NOTES_MAX_LENGTH = 200
 const DISCOUNT_CHECK_TIMEOUT_MS = 4_000
 /** El borrador se guarda poco después de cada cambio. */
 const DRAFT_SAVE_DELAY_MS = 300
-
-type RestaurantDiscount = {
-    id: string
-    name: string
-    type: 'PERCENT' | 'FIXED'
-    value: number
-    scope: 'MENU' | 'PRODUCTS' | 'CATEGORIES'
-    status: string
-    startsAt?: string
-    endsAt: string
-    createdAt?: string
-    product_ids?: string[]
-    category_ids?: string[]
-    menu_ids?: string[]
-}
-
-function discountForProduct(
-    product: { id: string; categoryId: string; price: number },
-    menuId: string,
-    discounts: RestaurantDiscount[],
-) {
-    const now = Date.now()
-    const candidates = discounts.filter((discount) => {
-        if (discount.status !== 'ACTIVE') return false
-        if (discount.startsAt && new Date(discount.startsAt).getTime() > now) return false
-        if (new Date(discount.endsAt).getTime() <= now) return false
-        if (discount.scope === 'PRODUCTS')
-            return discount.product_ids?.includes(product.id) ?? false
-        if (discount.scope === 'CATEGORIES')
-            return discount.category_ids?.includes(product.categoryId) ?? false
-        return discount.menu_ids?.includes(menuId) ?? false
-    })
-    return (
-        candidates.sort(
-            (a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
-        )[0] ?? null
-    )
-}
-
-function priceWithRestaurantDiscount(price: number, discount: RestaurantDiscount | null) {
-    if (!discount) return price
-    if (discount.type === 'PERCENT') return Math.round(price * (100 - discount.value)) / 100
-    return Math.max(0, Math.round((price - discount.value) * 100) / 100)
-}
 
 function catalogDiscountPrices(catalog: PublicCatalog | undefined): PublicDiscountPrice[] {
     return (
@@ -144,135 +100,13 @@ function lineUnitPrice(product: PublicProduct, selections: CartSelection[]) {
 
 function useRestaurantCatalog(enabled: boolean) {
     const businessId = useAuthStore((state) => state.user?.businessId)
-    const catalog = useQuery<PublicCatalog>({
-        queryKey: ['restaurant-order-catalog', businessId],
-        queryFn: async () => {
-            if (!businessId) throw new Error('No encontramos el negocio del usuario.')
-            const [menus, productsResponse, discountsResponse] = await Promise.all([
-                getMenus(),
-                getProductsPaged(businessId, {
-                    page: 1,
-                    limit: 100,
-                    sortBy: 'sortOrder',
-                    sortOrder: 'asc',
-                }),
-                apiClient
-                    .get<{ discounts: RestaurantDiscount[] }>(`/businesses/${businessId}/discounts`)
-                    .catch(() => ({ data: { discounts: [] } })),
-            ])
-            const products = productsResponse.products
-            const discounts = discountsResponse.data.discounts
-            const productsById = new Map(products.map((product) => [product.id, product]))
-            const normalizedMenus: PublicMenu[] = menus.map((menu) => ({
-                id: menu.id,
-                businessId,
-                name: menu.name,
-                description: menu.description,
-                isActive: menu.isActive,
-                categories: menu.categories.map((category) => ({
-                    id: category.id,
-                    businessId,
-                    menuId: menu.id,
-                    name: category.name,
-                    description: category.description,
-                    sortOrder: category.sortOrder,
-                    isActive: category.isActive,
-                    products: (category.products.length > 0
-                        ? category.products
-                        : products
-                              .filter((product) => product.categoryId === category.id)
-                              .map((product) => ({
-                                  id: product.id,
-                                  categoryId: product.categoryId,
-                                  name: product.name,
-                                  price: product.price,
-                                  type: product.type,
-                                  includedProducts: undefined,
-                                  comboOptionGroups: undefined,
-                              }))
-                    ).map((menuProduct) => {
-                        const product = productsById.get(menuProduct.id)
-                        const comboProduct = product as
-                            | (Product &
-                                  Pick<MenuProduct, 'includedProducts' | 'comboOptionGroups'>)
-                            | undefined
-                        const basePrice = Number(product?.price ?? menuProduct.price ?? 0)
-                        const discount = discountForProduct(
-                            {
-                                id: menuProduct.id,
-                                categoryId:
-                                    product?.categoryId ?? menuProduct.categoryId ?? category.id,
-                                price: basePrice,
-                            },
-                            menu.id,
-                            discounts,
-                        )
-                        const finalPrice = priceWithRestaurantDiscount(basePrice, discount)
-                        return {
-                            id: menuProduct.id,
-                            businessId,
-                            categoryId:
-                                product?.categoryId ?? menuProduct.categoryId ?? category.id,
-                            name: product?.name ?? menuProduct.name,
-                            description: product?.description ?? null,
-                            price: finalPrice,
-                            priceOriginal: basePrice,
-                            priceFinal: finalPrice,
-                            price_original: basePrice,
-                            price_final: finalPrice,
-                            discount: discount
-                                ? {
-                                      id: discount.id,
-                                      name: discount.name,
-                                      type: discount.type,
-                                      value: discount.value,
-                                      label:
-                                          discount.type === 'PERCENT'
-                                              ? `-${discount.value}%`
-                                              : `-$${discount.value.toFixed(2)}`,
-                                      endsAt: discount.endsAt,
-                                  }
-                                : null,
-                            imageUrl: product?.imageUrl ?? null,
-                            sortOrder: product?.sortOrder ?? 0,
-                            isAvailable: product?.isAvailable ?? product?.active !== false,
-                            type: product?.type ?? menuProduct.type,
-                            includedProducts:
-                                comboProduct?.includedProducts ?? menuProduct.includedProducts,
-                            comboOptionGroups:
-                                comboProduct?.comboOptionGroups ?? menuProduct.comboOptionGroups,
-                            optionGroups: (product?.optionGroups ??
-                                []) as PublicProduct['optionGroups'],
-                        }
-                    }),
-                })),
-            }))
-            return {
-                business: {
-                    id: businessId,
-                    name: 'Tu negocio',
-                    slug: '',
-                    description: null,
-                    logoUrl: null,
-                    logoBlurUrl: null,
-                    coverUrl: null,
-                    coverBlurUrl: null,
-                    ubication: null,
-                    ubicationMaps: null,
-                    businessSchedule: null,
-                },
-                menus: normalizedMenus,
-            } satisfies PublicCatalog
-        },
+    // Si ya se precargó (ver useWarmNewOrder), se pinta al instante y se revalida en segundo
+    // plano: un cambio reciente en el menú aparece sin esperar.
+    return useQuery({
+        ...orderCatalogQueryOptions(businessId),
         enabled: enabled && Boolean(businessId),
-        staleTime: 0,
         refetchOnMount: 'always',
     })
-    return {
-        ...catalog,
-        isLoading: catalog.isLoading,
-        error: catalog.error,
-    }
 }
 
 /** Mesa para la que el mesero captura el pedido (entra ya aceptado a su cuenta). */
@@ -317,6 +151,12 @@ export function NewRestaurantOrderDrawer({
     const [menuId, setMenuId] = useState('')
     const [activeCategory, setActiveCategory] = useState('')
     const [customizing, setCustomizing] = useState<PublicProduct | null>(null)
+    // Lo que se agregó con un toque, para lectores de pantalla (el carrito ya lo muestra).
+    const [addedAnnouncement, setAddedAnnouncement] = useState('')
+    const [repeatOpen, setRepeatOpen] = useState(false)
+    const [repeatNotice, setRepeatNotice] = useState<{ text: string; skipped: string[] } | null>(
+        null,
+    )
     // Receta del producto que se personaliza (la misma de Inventario, solo lectura).
     const customizingRecipe = useRecipe(
         customizing ? { kind: 'products', id: customizing.id } : null,
@@ -356,6 +196,12 @@ export function NewRestaurantOrderDrawer({
         [catalog.data],
     )
     const selectedMenu = menus.find((menu) => menu.id === menuId) ?? menus[0]
+    // Todo lo disponible de los menús activos: búsqueda, «Lo más pedido» y repetir pedidos.
+    const entries = useMemo(() => catalogEntries(menus), [menus])
+    const mostOrdered = useQuery({
+        ...mostOrderedQueryOptions(businessId),
+        enabled: open && catalog.isSuccess && Boolean(businessId),
+    })
     const categories = useMemo(
         () =>
             selectedMenu?.categories
@@ -378,6 +224,8 @@ export function NewRestaurantOrderDrawer({
         setError(null)
         setPriceChange(null)
         setCustomizing(null)
+        setRepeatOpen(false)
+        setRepeatNotice(null)
     }
 
     // Borrador autoguardado: cerrar el panel por accidente o recargar no pierde la captura.
@@ -435,6 +283,37 @@ export function NewRestaurantOrderDrawer({
     ) {
         cart.add(product, selections, details)
         setCustomizing(null)
+    }
+
+    /** Un toque: sin opciones que elegir entra directo al carrito; con opciones abre el modal. */
+    function pickProduct(product: PublicProduct) {
+        if (!canQuickAdd(product)) {
+            setCustomizing(product)
+            return
+        }
+        cart.add(product)
+        setAddedAnnouncement(`${product.name} agregado al carrito.`)
+    }
+
+    function applyRepeatedOrder({ customer, lines, skipped, orderedAt }: RepeatedOrder) {
+        lines.forEach((line) =>
+            cart.add(line.product, line.selections, {
+                quantity: line.quantity,
+                removedIngredients: line.removedIngredients,
+            }),
+        )
+        setCustomerName(customer.name)
+        setCustomerPhone(customer.phone)
+        setLoyaltyRewardId(null)
+        setRepeatOpen(false)
+        const units = lines.reduce((total, line) => total + line.quantity, 0)
+        const date = orderedAt
+            ? ` del ${new Date(orderedAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}`
+            : ''
+        setRepeatNotice({
+            text: `Agregamos el último pedido de ${customer.name}${date}: ${units === 1 ? '1 producto' : `${units} productos`}. Puedes ajustarlo antes de continuar.`,
+            skipped,
+        })
     }
 
     // Evita crear dos pedidos si se pulsa dos veces mientras se verifican los descuentos.
@@ -713,7 +592,8 @@ export function NewRestaurantOrderDrawer({
                             className={
                                 isSmall
                                     ? 'flex min-h-0 flex-1 flex-col'
-                                    : 'grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_360px]'
+                                    : // Alto mínimo: al buscar, la lista se acorta y el modal no debe saltar.
+                                      'grid min-h-[min(40rem,calc(94svh-var(--mobile-nav-h)-9rem))] flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_360px]'
                             }
                         >
                             <div
@@ -734,7 +614,70 @@ export function NewRestaurantOrderDrawer({
                                         description="Agrega un menú y sus categorías para empezar a crear la orden."
                                     />
                                 ) : (
-                                    <>
+                                    <ProductQuickSearch
+                                        entries={entries}
+                                        onPick={pickProduct}
+                                        onSubmitEmpty={() => cart.lines.length > 0 && setStep(2)}
+                                        // En el celular no se abre el teclado solo.
+                                        autoFocus={!isSmall}
+                                        trailing={
+                                            table ? null : (
+                                                <button
+                                                    type="button"
+                                                    data-cy="new-order-repeat-toggle"
+                                                    aria-expanded={repeatOpen}
+                                                    onClick={() => setRepeatOpen((value) => !value)}
+                                                    className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-bold transition ${repeatOpen ? 'border-[#2451C5] bg-[#EEF3FF] text-[#2451C5]' : 'border-[#D7E1EF] bg-white text-[#243556] hover:border-[#B9CDFD]'}`}
+                                                >
+                                                    <RotateCcw className="size-4" aria-hidden="true" />
+                                                    <span className="hidden sm:inline">Repetir pedido</span>
+                                                    <span className="sr-only sm:hidden">Repetir pedido</span>
+                                                </button>
+                                            )
+                                        }
+                                    >
+                                        {repeatOpen && (
+                                            <RepeatLastOrderPanel
+                                                menus={menus}
+                                                onRepeat={applyRepeatedOrder}
+                                                onClose={() => setRepeatOpen(false)}
+                                            />
+                                        )}
+                                        {repeatNotice && (
+                                            <div
+                                                role="status"
+                                                data-cy="new-order-repeat-notice"
+                                                className="flex items-start gap-3 rounded-2xl border border-[#DCE5F3] bg-[#EEF3FF] px-4 py-3"
+                                            >
+                                                <History
+                                                    className="mt-0.5 size-4 shrink-0 text-[#2451C5]"
+                                                    aria-hidden="true"
+                                                />
+                                                <div className="min-w-0 flex-1 text-sm leading-5 text-[#243556]">
+                                                    <p>{repeatNotice.text}</p>
+                                                    {repeatNotice.skipped.length > 0 && (
+                                                        <p className="mt-1 text-[#8F1D14]">
+                                                            No se pudo repetir tal cual:{' '}
+                                                            {repeatNotice.skipped.join(', ')}. Agrégalo
+                                                            desde el catálogo si lo quiere.
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setRepeatNotice(null)}
+                                                    aria-label="Ocultar aviso"
+                                                    className="grid size-7 shrink-0 place-items-center rounded-lg text-[#65738A] hover:bg-white"
+                                                >
+                                                    <X className="size-4" />
+                                                </button>
+                                            </div>
+                                        )}
+                                        <MostOrderedRow
+                                            mostOrdered={mostOrdered.data}
+                                            entries={entries}
+                                            onPick={pickProduct}
+                                        />
                                         {!(isSmall && menus.length < 2) && (
                                             <div
                                                 className="flex items-center gap-2 overflow-x-auto pb-1"
@@ -836,13 +779,13 @@ export function NewRestaurantOrderDrawer({
                                                                                                 product,
                                                                                             )
                                                                                         }
-                                                                                        // Siempre abre la personalización: receta, extras y cantidad.
+                                                                                        // La tarjeta abre receta y extras; «Agregar» es un toque.
                                                                                         onAdd={() =>
-                                                                                            setCustomizing(
+                                                                                            pickProduct(
                                                                                                 product,
                                                                                             )
                                                                                         }
-                                                                                        alwaysCustomize
+                                                                                        detailsOnCardClick
                                                                                     />
                                                                                 )
                                                                             },
@@ -855,8 +798,11 @@ export function NewRestaurantOrderDrawer({
                                                 })}
                                             </div>
                                         )}
-                                    </>
+                                    </ProductQuickSearch>
                                 )}
+                                <p role="status" className="sr-only">
+                                    {addedAnnouncement}
+                                </p>
                             </div>
                             {isSmall ? (
                                 <MobileCartBar

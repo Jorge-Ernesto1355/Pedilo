@@ -12,6 +12,7 @@ import { useAverageTicketData } from '../dashboard-sales/useAverageTicketData'
 import { useSeedServerKpis } from './useSeedServerKpis'
 import { GoogleReviewsStatsCard } from './GoogleReviewsStatsCard'
 import { MenuVisitsCard } from './MenuVisitsCard'
+import { NextAchievementStrip } from '../achievements/NextAchievementStrip'
 import { DeferredDashboardModule, DeferredDashboardCardFallback } from './DeferredDashboardModule'
 import type { DateRange, SalesPeriod } from '../dashboard-data/dashboardData.types'
 import type { OverviewInitialData } from './getOverviewInitialData'
@@ -62,6 +63,8 @@ export function DashboardOverviewProgressive({
             <Suspense fallback={<KpiSectionFallback />}>
                 <OverviewKpiSection range={range} initialData={initialData} />
             </Suspense>
+
+            <NextAchievementStrip />
 
             <section
                 className="grid min-w-0 gap-4 lg:grid-cols-2"

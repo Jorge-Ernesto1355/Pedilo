@@ -1,3 +1,5 @@
+import { stubOrderCatalog } from './orderCatalogSupport'
+
 const businessId = 'business-orders-sse-e2e'
 const menuId = 'menu-orders-sse-e2e'
 const categoryId = 'category-orders-sse-e2e'
@@ -62,15 +64,8 @@ function installOrderAndStreamApi(state: OrderState) {
         },
     })
 
-    cy.intercept('GET', '**/businesses/mine/menus', {
-        statusCode: 200,
-        body: [menu],
-    }).as('getMenus')
-
-    cy.intercept('GET', '**/businesses/*/products*', {
-        statusCode: 200,
-        body: { products: [product], page: 1, limit: 100, total: 1 },
-    }).as('getProducts')
+    // En el catálogo de «Nueva orden» cada categoría ya trae sus productos.
+    stubOrderCatalog([{ ...menu, categories: menu.categories.map((category) => ({ ...category, products: [product] })) }])
 
     cy.intercept('GET', '**/businesses/*/orders*', (request) => {
         const url = new URL(request.url)

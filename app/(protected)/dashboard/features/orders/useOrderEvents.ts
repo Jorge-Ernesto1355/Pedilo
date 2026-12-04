@@ -11,6 +11,7 @@ import { inventoryKey } from '../../inventory/useInventory'
 import { getOrder } from '@/src/lib/api/orderApi'
 import { ORDER_STATUSES, type Order } from '@/src/lib/api/order-types'
 import { reconcileOrderStatusInCache } from './orderStatusSync'
+import { scheduleAchievementsRefresh } from '../achievements/useAchievements'
 import {
     getOrderSoundPreferenceKey,
     getReconnectDelay,
@@ -103,6 +104,8 @@ export function useOrderEvents() {
                     order,
                 )
                 void queryClient.invalidateQueries({ queryKey: ['orders', activeBusinessId] })
+                // Un pedido nuevo puede cruzar una meta (primer pedido, 50 pedidos, $10,000…).
+                scheduleAchievementsRefresh(queryClient)
                 // The persisted order is authoritative. The event source is a fast
                 // filter, while missing/legacy sources remain safe by default.
                 const orderSource = order.source ?? payload.source
@@ -133,6 +136,8 @@ export function useOrderEvents() {
         function processStatus(raw: string) {
             const event = parseOrderStatusEvent(raw, activeBusinessId)
             if (!event) return
+            // Un pedido aceptado o cancelado cambia lo que cuenta como venta.
+            scheduleAchievementsRefresh(queryClient)
             void queryClient.invalidateQueries({ queryKey: ['table-alerts'] })
             const result = reconcileOrderStatusInCache(
                 queryClient,

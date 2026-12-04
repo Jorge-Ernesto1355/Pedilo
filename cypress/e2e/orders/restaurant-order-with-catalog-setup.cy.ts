@@ -1,4 +1,4 @@
-export {}
+import { stubOrderCatalog } from './orderCatalogSupport'
 
 type CatalogState = {
     menu: {
@@ -231,10 +231,23 @@ function installOrderApi(state: CatalogState) {
         })
     })
 
-    cy.intercept('GET', '**/businesses/mine/menus', (request) => {
-        request.alias = 'orderMenus'
-        request.reply({ statusCode: 200, body: state.menu ? [state.menu] : [] })
-    })
+    // «Nueva orden» pide el catálogo ya armado: cada categoría con sus productos.
+    stubOrderCatalog(
+        () =>
+            state.menu
+                ? [
+                      {
+                          ...state.menu,
+                          businessId,
+                          categories: state.menu.categories.map((category) => ({
+                              ...category,
+                              products: state.product ? [state.product] : category.products,
+                          })),
+                      },
+                  ]
+                : [],
+        { alias: 'orderMenus' },
+    )
 }
 
 describe('E2E completo: crear catálogo y ordenar desde Pedidos', () => {

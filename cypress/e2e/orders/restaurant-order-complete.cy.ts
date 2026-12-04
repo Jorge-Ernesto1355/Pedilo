@@ -1,4 +1,4 @@
-export {}
+import { stubOrderCatalog } from './orderCatalogSupport'
 
 const product = {
     id: 'product-restaurant-order-complete',
@@ -48,20 +48,7 @@ function installOrderFlowApi() {
         },
     })
 
-    cy.intercept('GET', '**/businesses/mine/menus', {
-        statusCode: 200,
-        body: menuResponse,
-    }).as('menus')
-
-    cy.intercept('GET', '**/businesses/*/products*', {
-        statusCode: 200,
-        body: {
-            products: [product],
-            page: 1,
-            limit: 100,
-            total: 1,
-        },
-    }).as('products')
+    stubOrderCatalog(menuResponse)
 
     cy.intercept('GET', '**/businesses/*/orders*', {
         statusCode: 200,

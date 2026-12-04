@@ -1,4 +1,4 @@
-export {}
+import { stubOrderCatalog } from './orderCatalogSupport'
 
 type RestaurantOrderStatus = 'PENDING' | 'PREPARING' | 'READY' | 'CANCELLED'
 
@@ -68,36 +68,28 @@ function installRestaurantOrderApi() {
     cy.intercept('GET', '**/businesses/mine', {
         body: { business: { slug: 'restaurante-order-e2e' } },
     }).as('mineBusiness')
-    // El drawer de órdenes internas construye el catálogo con los endpoints
-    // autenticados de menús y productos; no consume el catálogo público.
-    cy.intercept('GET', '**/businesses/mine/menus', {
-        statusCode: 200,
-        body: catalog.menus,
-    }).as('restaurantMenus')
-    cy.intercept('GET', '**/businesses/*/products*', {
-        statusCode: 200,
-        body: {
-            products: [product],
-            page: 1,
-            limit: 100,
-            total: 1,
-        },
-    }).as('restaurantProducts')
+    // «Nueva orden» pide su catálogo en una sola petición (misma caché que el menú público).
+    stubOrderCatalog(catalog.menus, { alias: 'restaurantCatalog' })
 }
 
 describe('Nueva orden desde el dashboard', () => {
     beforeEach(() => {
         cy.login()
         cy.then(installRestaurantOrderApi)
-        cy.visit('/dashboard/orders')
-        cy.wait('@orders')
     })
 
+    // Las simulaciones de cada prueba se registran antes de visitar: el catálogo se precarga en
+    // segundo plano poco después de entrar.
+    function visitOrders() {
+        cy.visit('/dashboard/orders')
+        cy.wait('@orders')
+    }
+
     it('abre el flujo, agrega un producto y permite continuar sin datos de cliente', () => {
+        visitOrders()
         cy.contains('button', '+ Nueva orden').click()
         cy.contains('[role="dialog"]', 'Nueva orden').should('be.visible')
-        cy.wait('@restaurantMenus')
-        cy.wait('@restaurantProducts')
+        cy.wait('@restaurantCatalog')
         cy.contains('Hamburguesa de la casa').should('be.visible')
         cy.contains('button', 'Agregar al carrito').click()
         cy.contains('[role="dialog"]', 'Tu orden').should('contain', '1 producto')
@@ -113,6 +105,8 @@ describe('Nueva orden desde el dashboard', () => {
                 customerName: 'Juan',
                 customerPhone: '6681234567',
                 notes: 'Sin cebolla',
+                // «¿Cómo lo recibe?» empieza en «Comer aquí».
+                fulfillmentType: 'DINE_IN',
                 items: [
                     {
                         productId: product.id,
@@ -143,9 +137,9 @@ describe('Nueva orden desde el dashboard', () => {
             })
         }).as('createRestaurantOrder')
 
+        visitOrders()
         cy.contains('button', '+ Nueva orden').click()
-        cy.wait('@restaurantMenus')
-        cy.wait('@restaurantProducts')
+        cy.wait('@restaurantCatalog')
         cy.contains('button', 'Agregar al carrito').click()
         cy.get('button[aria-label="Agregar una unidad de Hamburguesa de la casa"]').click()
         cy.contains('button', 'Continuar').click()
@@ -160,58 +154,35 @@ describe('Nueva orden desde el dashboard', () => {
     })
 
     it('muestra el estado vacío cuando el restaurante todavía no tiene catálogo', () => {
-        cy.intercept('GET', '**/businesses/mine/menus', {
-            statusCode: 200,
-            body: [],
-        }).as('emptyRestaurantMenus')
-        cy.intercept('GET', '**/businesses/*/products*', {
-            statusCode: 200,
-            body: { products: [], page: 1, limit: 100, total: 0 },
-        }).as('emptyRestaurantProducts')
+        stubOrderCatalog([], { alias: 'emptyCatalog' })
+        visitOrders()
 
         cy.contains('button', '+ Nueva orden').click()
-        cy.wait('@emptyRestaurantMenus')
-        cy.wait('@emptyRestaurantProducts')
+        cy.wait('@emptyCatalog')
         cy.contains('[role="dialog"]', 'Tu catálogo está vacío').should('be.visible')
         cy.contains('Agrega un menú y sus categorías para empezar a crear la orden.').should('be.visible')
         cy.get('button[aria-label="Cerrar nueva orden"]').should('be.visible')
     })
 
     it('muestra el estado vacío cuando el menú no tiene categorías', () => {
-        cy.intercept('GET', '**/businesses/mine/menus', {
-            statusCode: 200,
-            body: [{ ...catalog.menus[0], categories: [] }],
-        }).as('menuWithoutCategories')
+        stubOrderCatalog([{ ...catalog.menus[0], categories: [] }], { alias: 'menuWithoutCategories' })
+        visitOrders()
 
         cy.contains('button', '+ Nueva orden').click()
         cy.wait('@menuWithoutCategories')
-        cy.wait('@restaurantProducts')
         cy.contains('[role="dialog"]', 'Este menú aún no tiene categorías').should('be.visible')
         cy.contains('Agrega una categoría para empezar a crear la orden.').should('be.visible')
     })
 
     it('muestra un skeleton del catálogo mientras carga el menú de la nueva orden', () => {
-        cy.intercept('GET', '**/businesses/mine/menus', {
-            delay: 5000,
-            statusCode: 200,
-            body: catalog.menus,
-        }).as('slowRestaurantMenus')
-        cy.intercept('GET', '**/businesses/*/products*', {
-            delay: 5000,
-            statusCode: 200,
-            body: {
-                products: [product],
-                page: 1,
-                limit: 100,
-                total: 1,
-            },
-        }).as('slowRestaurantProducts')
+        stubOrderCatalog(catalog.menus, { alias: 'slowCatalog', delay: 5000 })
+        visitOrders()
 
         cy.contains('button', '+ Nueva orden').click()
         cy.get('[data-testid="restaurant-catalog-skeleton"]')
             .should('be.visible')
             .and('have.attr', 'aria-label', 'Cargando catálogo')
-        cy.wait(['@slowRestaurantMenus', '@slowRestaurantProducts'])
+        cy.wait('@slowCatalog')
         cy.contains('Hamburguesa de la casa').should('be.visible')
         cy.get('[data-testid="restaurant-catalog-skeleton"]').should('not.exist')
     })
