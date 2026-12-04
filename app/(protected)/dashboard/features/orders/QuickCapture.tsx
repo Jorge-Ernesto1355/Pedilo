@@ -113,6 +113,7 @@ export function ProductQuickSearch({
                     />
                     {query && (
                         <button
+                            data-tooltip="Borra lo que escribiste"
                             type="button"
                             onClick={() => {
                                 setQuery('')

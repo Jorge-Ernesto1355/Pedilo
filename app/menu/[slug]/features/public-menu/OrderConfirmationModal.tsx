@@ -107,7 +107,7 @@ export function OrderConfirmationModal({
                 {isTransfer && showCard && (
                     <div data-cy="transfer-card-modal" className="mt-6 rounded-2xl border border-[#DCE5F3] bg-[#F8FAFE] p-4 text-left">
                         <PaymentCardView card={{ id: 'transfer-order', clabe: transferCard.clabe, beneficiaryName: transferCard.beneficiaryName, bankCode: transferCard.bankCode, bankName: transferCard.bankName, isActive: true }} bank={detectBank(transferCard.clabe)} restaurantName={transferCard.restaurantName} />
-                        <div className="mt-3 flex items-center justify-between gap-2"><span className="text-sm font-semibold text-[#53647D]">Total a transferir: <strong>${total.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</strong></span><button type="button" data-cy="copy-transfer-clabe" onClick={() => void copyClabe()} className="grid size-10 shrink-0 place-items-center rounded-lg bg-white text-[#2451C5]" aria-label="Copiar CLABE"><Copy className="size-4" /></button></div>
+                        <div className="mt-3 flex items-center justify-between gap-2"><span className="text-sm font-semibold text-[#53647D]">Total a transferir: <strong>${total.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</strong></span><button data-tooltip="Copia la CLABE para pagar" type="button" data-cy="copy-transfer-clabe" onClick={() => void copyClabe()} className="grid size-10 shrink-0 place-items-center rounded-lg bg-white text-[#2451C5]" aria-label="Copiar CLABE"><Copy className="size-4" /></button></div>
                         {copied && <p data-cy="transfer-clabe-copied" className="mt-2 text-xs font-bold text-[#16803D]">CLABE copiada</p>}
                     </div>
                 )}
@@ -134,7 +134,7 @@ export function OrderConfirmationModal({
                     Seguir viendo el menú
                 </button>
                 {loyaltySlot}
-                <button
+                <button data-tooltip="Cierra la confirmación"
                     type="button"
                     onClick={onClose}
                     aria-label="Cerrar confirmación"

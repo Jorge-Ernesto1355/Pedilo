@@ -925,7 +925,7 @@ export function ComboManagerModal({
                                                     valueTestId={`combo-edit-included-quantity-${item.productId}`}
                                                     valueClassName={quantity >= 10 ? 'text-[#B42318]' : 'text-[#243556]'}
                                                 />
-                                                <button
+                                                <button data-tooltip="Quita este producto del combo"
                                                     type="button"
                                                     aria-label={`Quitar ${item.product.name} de productos incluidos`}
                                                     disabled={
@@ -1097,7 +1097,7 @@ export function ComboManagerModal({
                                                 >
                                                     Editar grupo
                                                 </button>
-                                                <button
+                                                <button data-tooltip="Elimina este grupo del combo"
                                                     type="button"
                                                     aria-label={`Eliminar grupo ${group.name}`}
                                                     className="grid size-9 place-items-center rounded-lg text-[#79869A] hover:bg-[#FDECEC] hover:text-[#B42318]"
@@ -1216,7 +1216,7 @@ export function ComboManagerModal({
                                                     >
                                                         Ingredientes
                                                     </button>
-                                                    <button
+                                                    <button data-tooltip="Quita este producto del grupo"
                                                         type="button"
                                                         aria-label={`Quitar ${choice.product.name} de ${group.name}`}
                                                         disabled={
@@ -1765,7 +1765,7 @@ export function ComboManagerModal({
                                                         .join(', ')}
                                                 </p>
                                             </div>
-                                            <button
+                                            <button data-tooltip="Quita este grupo del combo"
                                                 type="button"
                                                 aria-label={`Quitar grupo ${group.name}`}
                                                 onClick={() =>

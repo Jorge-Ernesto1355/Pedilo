@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Inter_Tight, Sora } from 'next/font/google'
 import './globals.css'
 import QueryProvider from '@/src/providers/QueryProvider'
 import { NavigationProgress } from '@/components/NavigationProgress'
+import { ButtonTooltips } from '@/app/components/ui/ButtonTooltips'
 
 const interTight = Inter_Tight({
     variable: '--font-inter-tight',
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                             <NavigationProgress />
                             {children}
                         </QueryProvider>
+                        <ButtonTooltips />
                     </div>
                 </div>
             </body>

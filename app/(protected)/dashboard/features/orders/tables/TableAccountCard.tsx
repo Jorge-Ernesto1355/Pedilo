@@ -233,6 +233,7 @@ export function TableAccountCard({
                                             </button>
                                         )}
                                         <button
+                                            data-tooltip="Cancela este pedido"
                                             type="button"
                                             disabled={isUpdating}
                                             onClick={() => setConfirmingCancelId(order.id)}

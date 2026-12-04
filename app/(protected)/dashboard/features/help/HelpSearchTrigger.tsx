@@ -117,6 +117,7 @@ export function HelpSearchTrigger() {
                 className="absolute right-0 top-0 z-10 flex h-9 transform-gpu items-center overflow-hidden rounded-lg border bg-white"
             >
                 <button
+                    data-tooltip="Busca respuestas en la ayuda"
                     ref={buttonRef}
                     type="button"
                     aria-label="Buscar en la ayuda"

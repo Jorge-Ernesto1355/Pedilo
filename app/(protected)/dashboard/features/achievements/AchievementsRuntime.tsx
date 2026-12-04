@@ -287,6 +287,7 @@ function AchievementToast({
                         </Link>
                     </div>
                     <button
+                        data-tooltip="Cierra el aviso del logro"
                         type="button"
                         onClick={onDismiss}
                         aria-label="Cerrar aviso de logro"

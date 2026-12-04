@@ -319,6 +319,7 @@ function DeliverySettingsForm({
                                     />
                                 </label>
                                 <button
+                                    data-tooltip="Quita este tramo de envío"
                                     type="button"
                                     data-cy="delivery-tier-remove"
                                     aria-label={`Quitar tramo ${index + 1}`}

@@ -540,7 +540,7 @@ export function NewRestaurantOrderDrawer({
                                     : 'Completa los datos disponibles del cliente.'}
                             </p>
                         </div>
-                        <button
+                        <button data-tooltip="Cierra la nueva orden"
                             type="button"
                             onClick={close}
                             aria-label="Cerrar nueva orden"
@@ -661,7 +661,7 @@ export function NewRestaurantOrderDrawer({
                                                         </p>
                                                     )}
                                                 </div>
-                                                <button
+                                                <button data-tooltip="Oculta este aviso"
                                                     type="button"
                                                     onClick={() => setRepeatNotice(null)}
                                                     aria-label="Ocultar aviso"

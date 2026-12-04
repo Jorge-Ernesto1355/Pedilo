@@ -391,6 +391,7 @@ export function EditOrderModal({
                             </h2>
                         </div>
                         <button
+                            data-tooltip="Cierra la edición del pedido"
                             type="button"
                             onClick={onClose}
                             className="grid size-10 place-items-center rounded-xl text-[#65738A] hover:bg-[#F2F5FA]"
@@ -497,6 +498,7 @@ export function EditOrderModal({
                                                     )}
                                                 </div>
                                                 <button
+                                                    data-tooltip="Quita este producto del pedido"
                                                     type="button"
                                                     onClick={() =>
                                                         setDraftItems((current) =>
@@ -852,6 +854,7 @@ function ComboSelectionDialog({
                             </p>
                         </div>
                         <button
+                            data-tooltip="Cancela la elección del combo"
                             type="button"
                             onClick={onClose}
                             aria-label="Cancelar selección del combo"

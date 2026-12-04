@@ -68,6 +68,7 @@ function AlertCard({ toast, onDismiss }: { toast: StockAlertToast; onDismiss: ()
                     </Link>
                 </div>
                 <button
+                    data-tooltip="Cierra el aviso de inventario"
                     type="button"
                     onClick={onDismiss}
                     aria-label="Cerrar aviso de inventario"

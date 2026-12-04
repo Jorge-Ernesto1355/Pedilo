@@ -38,6 +38,11 @@ export function TableActivationSetting() {
                 role="switch"
                 aria-checked={enabled}
                 aria-labelledby="table-activation-title"
+                data-tooltip={
+                    enabled
+                        ? 'Apágalo para que el primer pedido del QR abra la mesa'
+                        : 'Enciéndelo para que el mesero active cada mesa'
+                }
                 data-testid="table-activation-toggle"
                 disabled={busy || query.isError}
                 onClick={() => update.mutate({ activationRequired: !enabled })}

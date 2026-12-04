@@ -81,6 +81,7 @@ export function TrendKpiCard({
                 </span>
                 <div className="relative">
                     <button
+                        data-tooltip="Explica qué muestra la tendencia"
                         type="button"
                         aria-label="Qué significa tendencia"
                         aria-expanded={infoOpen}

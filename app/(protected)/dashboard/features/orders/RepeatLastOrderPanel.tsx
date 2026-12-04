@@ -108,6 +108,7 @@ export function RepeatLastOrderPanel({
                     Repetir el último pedido de un cliente
                 </p>
                 <button
+                    data-tooltip="Cierra el panel de repetir pedido"
                     type="button"
                     onClick={onClose}
                     aria-label="Cerrar repetir pedido"

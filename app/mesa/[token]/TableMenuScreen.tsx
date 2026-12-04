@@ -625,6 +625,11 @@ export function TableMenuScreen({
                                                     <button
                                                         type="button"
                                                         aria-expanded={!isCollapsed}
+                                                        data-tooltip={
+                                                            isCollapsed
+                                                                ? 'Muestra los productos de esta categoría'
+                                                                : 'Minimiza los productos de esta categoría'
+                                                        }
                                                         onClick={() =>
                                                             setCollapsed((current) => {
                                                                 const next = new Set(current)

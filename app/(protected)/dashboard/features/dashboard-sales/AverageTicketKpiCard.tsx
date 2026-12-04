@@ -82,6 +82,7 @@ export function AverageTicketKpiCard({
                 <div className="flex items-center gap-2">
                     <div className="relative">
                         <button
+                            data-tooltip="Explica cómo se calcula el ticket promedio"
                             type="button"
                             aria-label="Cómo se mide el ticket promedio"
                             aria-expanded={infoOpen}

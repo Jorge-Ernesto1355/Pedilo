@@ -448,6 +448,7 @@ export function OrderDrawer({
                                     </h2>
                                 </div>
                                 <button
+                                    data-tooltip="Cierra el resumen del pedido"
                                     type="button"
                                     onClick={closeDrawer}
                                     ref={closeButtonRef}

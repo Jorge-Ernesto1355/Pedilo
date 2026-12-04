@@ -371,6 +371,18 @@ a {
         transform: scale(0.82);
         transition-duration: 0.08s;
     }
+
+    /* Popover de los botones (ButtonTooltips): aparece suave desde el lado del botón. */
+    .pedilo-tooltip {
+        animation: pediloTooltipIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pediloTooltipIn {
+        from {
+            opacity: 0;
+            translate: 0 3px;
+        }
+    }
 }
 
 ::selection {

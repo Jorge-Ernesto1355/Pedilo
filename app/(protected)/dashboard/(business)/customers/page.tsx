@@ -251,6 +251,7 @@ export default function CustomersPage() {
                     className="min-w-0 flex-1 rounded-xl border border-transparent bg-[#F7F9FD] px-4 py-3 text-sm outline-none transition focus:border-[#2451C5] focus:bg-white"
                 />
                 <button
+                    data-tooltip="Vuelve a cargar la lista de clientes"
                     type="button"
                     onClick={() => void query.refetch()}
                     className="grid size-11 shrink-0 place-items-center rounded-xl text-[#2451C5] transition hover:bg-[#EEF3FF]"
@@ -407,6 +408,7 @@ export default function CustomersPage() {
                                                 data-customer-actions={customer.id}
                                             >
                                                 <button
+                                                    data-tooltip="Muestra más acciones para este cliente"
                                                     type="button"
                                                     onClick={() =>
                                                         setOpenCustomerMenu((current) =>
@@ -605,6 +607,7 @@ export default function CustomersPage() {
                                 {editing ? 'Editar cliente' : 'Nuevo cliente'}
                             </h2>
                             <button
+                                data-tooltip="Cierra esta ventana"
                                 type="button"
                                 onClick={closeForm}
                                 disabled={mutations.create.isPending || mutations.update.isPending}

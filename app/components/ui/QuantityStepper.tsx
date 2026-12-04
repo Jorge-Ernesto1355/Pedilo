@@ -235,6 +235,9 @@ export function QuantityStepper({
             <button
                 type="button"
                 aria-label={decrementLabel}
+                data-tooltip={
+                    holdToRepeat ? 'Resta uno · mantén presionado para restar varios' : 'Resta uno'
+                }
                 disabled={!canDecrement}
                 onClick={(event) => {
                     if (!hold.consumeRepeat(event)) onDecrement()
@@ -261,6 +264,9 @@ export function QuantityStepper({
             <button
                 type="button"
                 aria-label={incrementLabel}
+                data-tooltip={
+                    holdToRepeat ? 'Suma uno · mantén presionado para sumar varios' : 'Suma uno'
+                }
                 disabled={!canIncrement}
                 onClick={(event) => {
                     if (!hold.consumeRepeat(event)) onIncrement()

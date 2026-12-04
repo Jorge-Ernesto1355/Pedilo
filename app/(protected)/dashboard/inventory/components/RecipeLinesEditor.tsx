@@ -199,6 +199,7 @@ export function RecipeLinesEditor({
                                         </span>
                                     </div>
                                     <button
+                                        data-tooltip="Quita este insumo de la receta"
                                         type="button"
                                         aria-label={`Quitar ${ingredient?.name ?? 'ingrediente'}`}
                                         onClick={() =>

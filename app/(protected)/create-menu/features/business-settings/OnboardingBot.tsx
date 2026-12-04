@@ -139,6 +139,7 @@ export function OnboardingBot({
                         <path d="M0.5 1V21" stroke="white" strokeWidth="1.5" />
                     </svg>
                     <button
+                        data-tooltip="Cierra este mensaje"
                         type="button"
                         onClick={closeMessage}
                         aria-label="Cerrar mensaje"
@@ -163,6 +164,7 @@ export function OnboardingBot({
                 </div>
             )}
             <button
+                data-tooltip="Abre la ayuda del asistente"
                 type="button"
                 aria-label="Abrir ayuda del asistente"
                 onClick={() => setMessageOpen((open) => !open)}

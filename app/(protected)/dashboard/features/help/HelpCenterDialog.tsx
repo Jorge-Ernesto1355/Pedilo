@@ -264,6 +264,7 @@ export default function HelpCenterDialog({
                                 )}
                             </AnimatePresence>
                             <button
+                                data-tooltip="Cierra la ayuda"
                                 type="button"
                                 onClick={onClose}
                                 aria-label="Cerrar ayuda"

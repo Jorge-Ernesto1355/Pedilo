@@ -222,6 +222,7 @@ export function ProductCustomizeDialog({
                         )}
                     </div>
                     <button
+                        data-tooltip="Cierra sin agregar al pedido"
                         type="button"
                         onClick={onClose}
                         aria-label="Cerrar personalización"
