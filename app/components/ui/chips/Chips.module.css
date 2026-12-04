@@ -1,0 +1,153 @@
+/* Chips de selección múltiple: diseño de UI Peak ("Merging Chips", variante "filled"),
+   con los colores de Pedilo. Los elegidos que quedan lado a lado se unen en una sola forma. */
+
+.chips {
+    --chips-gap: 6px;
+    --chips-h: 44px;
+    --chips-r: 999px;
+    --chips-accent: #2451c5;
+    --chips-on-accent: #ffffff;
+    --chips-ink: #243556;
+    --chips-fill: #ffffff;
+    /* Una línea de contacto en el borde y dos capas amplias y muy suaves debajo. */
+    --chips-shadow:
+        0 0 0 1px rgb(18 35 74 / 0.05), 0 1px 2px rgb(18 35 74 / 0.06),
+        0 10px 20px -6px rgb(18 35 74 / 0.06), 0 28px 56px -16px rgb(18 35 74 / 0.06);
+    --chips-base: 220ms;
+    --chips-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--chips-gap);
+    min-width: 0;
+    color: var(--chips-ink);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    height: var(--chips-h);
+    margin: 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--chips-r);
+    background: var(--chips-fill);
+    box-shadow: var(--chips-shadow);
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    outline: none;
+    transition:
+        color var(--chips-base) var(--chips-ease),
+        background-color var(--chips-base) var(--chips-ease),
+        box-shadow var(--chips-base) var(--chips-ease),
+        gap var(--chips-base) var(--chips-ease);
+}
+.chip:focus-visible {
+    outline: 2px solid var(--chips-accent);
+    outline-offset: 2px;
+}
+.chips[data-size='sm'] .chip {
+    height: 36px;
+    padding: 0 13px;
+    font-size: 13px;
+}
+/* En el tamaño chico el área de toque sigue siendo de 44px. */
+.chips[data-size='sm'] .chip::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+}
+.chips[data-size='lg'] .chip {
+    height: 52px;
+    padding: 0 20px;
+    font-size: 15px;
+}
+
+/* La palomita se dibuja al elegir, así el estado nunca depende solo del color. */
+.tick {
+    width: 0;
+    height: 14px;
+    overflow: hidden;
+    transition: width var(--chips-base) var(--chips-ease);
+}
+.tick svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.chip[aria-checked='true'] {
+    gap: 6px;
+}
+.chip[aria-checked='true'] .tick {
+    width: 14px;
+}
+
+/* Elegido, antes de que cargue el script: cada chip lleva su propio color. */
+.chips:not([data-live]) .chip[aria-checked='true'] {
+    background: var(--chips-accent);
+    color: var(--chips-on-accent);
+}
+/* Elegido, con el script: la forma unida de atrás pone el color. */
+.chips[data-live] .chip[aria-checked='true'] {
+    background: transparent;
+    box-shadow: none;
+    color: var(--chips-on-accent);
+}
+
+.shape {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    color: var(--chips-accent);
+}
+.chips:not([data-live]) .shape {
+    display: none;
+}
+
+/* Columnas iguales en una sola fila (p. ej. los 7 días). No cabe la palomita: el estado se
+   lee por el relleno, que también cambia el texto a blanco. */
+.chips[data-columns] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+}
+.chips[data-columns] .chip {
+    justify-content: center;
+    min-width: 0;
+    padding: 0 4px;
+}
+.chips[data-columns] .tick {
+    display: none;
+}
+.chips[data-columns] .chip[aria-checked='true'] {
+    gap: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chip,
+    .tick {
+        transition: none;
+    }
+}
