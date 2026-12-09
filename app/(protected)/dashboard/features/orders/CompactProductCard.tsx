@@ -50,6 +50,7 @@ export function CompactProductCard({
                         alt=""
                         sizes="56px"
                         className="h-full w-full object-cover"
+                        fallback={<Utensils className="size-5" />}
                     />
                 ) : (
                     <Utensils className="size-5" />
@@ -91,17 +92,18 @@ export function CompactProductCard({
                             setFeedbackKey((current) => current + 1)
                         }}
                         aria-label={`${hasOptions ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
-                        // El ::after amplía el área táctil a 44px sin agrandar el botón.
-                        className="relative grid size-7 shrink-0 place-items-center rounded-full bg-[#EEF3FF] text-[#2451C5] transition-[background-color,transform] duration-200 after:absolute after:-inset-2 after:content-[''] hover:bg-[#E2EBFF] active:scale-95"
+                        // Pantallas chicas: botón de 40px con área táctil de 48px. Desde sm vuelve a
+                        // 28px; el ::after mantiene ahí el área táctil en 44px.
+                        className="relative grid size-10 shrink-0 place-items-center rounded-full bg-[#EEF3FF] text-[#2451C5] transition-[background-color,transform] duration-200 after:absolute after:-inset-1 after:content-[''] hover:bg-[#E2EBFF] active:scale-95 active:bg-[#E2EBFF] sm:size-7 sm:after:-inset-2"
                     >
                         {hasOptions ? (
-                            <SlidersHorizontal className="size-3.5" />
+                            <SlidersHorizontal className="size-[18px] sm:size-3.5" />
                         ) : (
                             <span
                                 key={feedbackKey}
                                 className={feedbackKey > 0 ? 'pedilo-cart-add-feedback' : undefined}
                             >
-                                <Plus className="size-4" strokeWidth={2.5} />
+                                <Plus className="size-5 sm:size-4" strokeWidth={2.5} />
                             </span>
                         )}
                     </button>

@@ -1,6 +1,7 @@
 'use client'
 
 import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
+import { flyToCart } from '@/app/components/ui/cart/flyToCart'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
     AlertCircle,
@@ -11,12 +12,15 @@ import {
     PackageOpen,
     RotateCcw,
     ShoppingBag,
+    Trash2,
     Utensils,
+    WifiOff,
     X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
+import { useConnectivity } from '@/src/lib/offline/useConnectivity'
 import type {
     PublicCatalog,
     PublicDiscountPrice,
@@ -32,7 +36,12 @@ import {
 import { removedIngredientsLabel } from '@/app/menu/[slug]/features/public-menu/removedIngredients'
 import { useOrderCart } from '@/app/menu/[slug]/features/public-menu/useOrderCart'
 import type { CartLine, CartSelection } from '@/app/menu/[slug]/features/public-menu/types'
-import { isValidPhone, sanitizePhoneInput } from '@/src/lib/validation/phone'
+import {
+    isValidPhone,
+    PHONE_DIGITS,
+    phoneLengthHint,
+    sanitizePhoneInput,
+} from '@/src/lib/validation/phone'
 import { isInteractiveTarget, isPlainEnter } from './keyboard'
 import { useCustomers } from '../customers/useCustomers'
 import { NewOrderLoyaltyReward } from './loyalty/NewOrderLoyaltyReward'
@@ -47,10 +56,13 @@ import {
 } from './outbox/orderDraftStorage'
 import { CompactProductCard } from './CompactProductCard'
 import { MobileCartBar } from './MobileCartBar'
+import { CartLineActions } from './CartLineActions'
 import { useIsSmallScreen } from './useIsSmallScreen'
 import { MobilePortal } from './MobilePortal'
 import type { Order, RestaurantFulfillmentType } from '@/src/lib/api/order-types'
-import { useRecipe } from '@/app/(protected)/dashboard/inventory/useInventory'
+import { packagingTotal } from '@/src/lib/orders/packaging'
+import { PackagingLine, formatPackagingMoney } from './PackagingLine'
+import { effectiveRecipeLines, useRecipe } from '@/app/(protected)/dashboard/inventory/useInventory'
 import { formatQuantity } from '@/app/(protected)/dashboard/inventory/inventoryFormat'
 import { RECIPE_PREFETCH_STALE_MS, useVisibleRecipePrefetch } from './useVisibleRecipePrefetch'
 import { orderCatalogQueryOptions } from './orderCatalog'
@@ -132,6 +144,8 @@ export function NewRestaurantOrderDrawer({
     onSubmitted?: () => void
 }) {
     const catalog = useRestaurantCatalog(open)
+    // Sin internet se captura con lo guardado en el dispositivo: catálogo y recetas ya vistas.
+    const { online } = useConnectivity()
     const isSmall = useIsSmallScreen()
     const userId = useAuthStore((state) => state.user?.id)
     const businessId = useAuthStore((state) => state.user?.businessId)
@@ -142,13 +156,16 @@ export function NewRestaurantOrderDrawer({
         initialDraft ? null : loadOrderDraft(draftKey),
     )
     const startingDraft = initialDraft ?? restoredDraft
-    const cart = useOrderCart(startingDraft?.lines)
+    // El mismo producto puede ir en varias líneas; solo los toques rápidos seguidos se suman.
+    const cart = useOrderCart(startingDraft?.lines, { separateLines: true })
     const enqueueOrder = useEnqueueRestaurantOrder()
     const [checkingDiscounts, setCheckingDiscounts] = useState(false)
     const [step, setStep] = useState<1 | 2>(1)
     const [menuId, setMenuId] = useState('')
     const [activeCategory, setActiveCategory] = useState('')
     const [customizing, setCustomizing] = useState<PublicProduct | null>(null)
+    // Renglón del carrito que se está editando (mismo modal, prellenado con lo ya elegido).
+    const [editingLine, setEditingLine] = useState<CartLine | null>(null)
     // Lo que se agregó con un toque, para lectores de pantalla (el carrito ya lo muestra).
     const [addedAnnouncement, setAddedAnnouncement] = useState('')
     const [repeatOpen, setRepeatOpen] = useState(false)
@@ -165,14 +182,21 @@ export function NewRestaurantOrderDrawer({
     const catalogListRef = useRef<HTMLDivElement>(null)
     useVisibleRecipePrefetch(catalogListRef, open && catalog.isSuccess && step === 1)
     const recipe: CustomizeRecipe = {
-        ingredients: customizingRecipe.data?.map((line) => ({
-            ingredientId: line.ingredientId,
-            name: line.ingredientName,
-            quantityLabel: formatQuantity(line.quantity, line.unit),
-        })),
+        // Su receta propia y la de sus recetas globales: todo se puede quitar ("Sin cebolla").
+        ingredients: customizingRecipe.data
+            ? effectiveRecipeLines(customizingRecipe.data).map((line) => ({
+                  ingredientId: line.ingredientId,
+                  name: line.ingredientName,
+                  quantityLabel: formatQuantity(line.quantity, line.unit),
+              }))
+            : undefined,
         isLoading: customizingRecipe.isLoading,
         isError: customizingRecipe.isError,
         onRetry: () => void customizingRecipe.refetch(),
+        unavailableMessage:
+            !online && !customizingRecipe.data
+                ? 'Sin conexión: la receta de este producto no está guardada en el dispositivo, así que no se pueden quitar ingredientes. Usa la nota del producto para indicarlo.'
+                : undefined,
     }
     const [customerName, setCustomerName] = useState(startingDraft?.customerName ?? '')
     const [customerPhone, setCustomerPhone] = useState(startingDraft?.customerPhone ?? '')
@@ -183,6 +207,16 @@ export function NewRestaurantOrderDrawer({
     const [fulfillmentType, setFulfillmentType] = useState<RestaurantFulfillmentType>(
         startingDraft?.fulfillmentType ?? 'DINE_IN',
     )
+    const [packagingWaived, setPackagingWaived] = useState(startingDraft?.packagingWaived ?? false)
+    // Desechables de esta orden si es para llevar (los confirma el servidor al crearla).
+    const packagingFee = packagingTotal(
+        cart.lines.map((line) => ({
+            packagingPrice: line.product.packagingPrice,
+            quantity: line.quantity,
+        })),
+    )
+    const chargedPackaging =
+        !table && fulfillmentType === 'PICKUP' && !packagingWaived ? packagingFee : 0
     const [error, setError] = useState<string | null>(null)
     const [priceChange, setPriceChange] = useState<{
         expectedSubtotal: number
@@ -218,10 +252,12 @@ export function NewRestaurantOrderDrawer({
         setCustomerPhone('')
         setNotes('')
         setFulfillmentType('DINE_IN')
+        setPackagingWaived(false)
         setLoyaltyRewardId(null)
         setError(null)
         setPriceChange(null)
         setCustomizing(null)
+        setEditingLine(null)
         setRepeatOpen(false)
         setRepeatNotice(null)
     }
@@ -234,6 +270,7 @@ export function NewRestaurantOrderDrawer({
         notes,
         fulfillmentType,
         loyaltyRewardId,
+        ...(packagingWaived ? { packagingWaived } : {}),
         ...(table ? { table } : {}),
     }
     const latestDraft = useRef(draft)
@@ -280,7 +317,18 @@ export function NewRestaurantOrderDrawer({
         details?: CustomizeAddDetails,
     ) {
         cart.add(product, selections, details)
+        flyToCart({ productId: product.id })
         setCustomizing(null)
+    }
+
+    function editLine(line: CartLine) {
+        setEditingLine(line)
+        setCustomizing(line.product)
+    }
+
+    function closeCustomize() {
+        setCustomizing(null)
+        setEditingLine(null)
     }
 
     /** Un toque: sin opciones que elegir entra directo al carrito; con opciones abre el modal. */
@@ -289,7 +337,9 @@ export function NewRestaurantOrderDrawer({
             setCustomizing(product)
             return
         }
-        cart.add(product)
+        // Toques seguidos (menos de 1 s entre uno y otro) suman; con pausa, línea aparte.
+        cart.add(product, [], { quick: true })
+        flyToCart({ productId: product.id })
         setAddedAnnouncement(`${product.name} agregado al carrito.`)
     }
 
@@ -345,11 +395,13 @@ export function NewRestaurantOrderDrawer({
         if (cart.lines.length === 0 || !phoneValid) return
         setError(null)
         if (!userId || !businessId) {
-            setError('No encontramos el negocio de tu cuenta. Recarga la página; tu orden sigue aquí.')
+            setError(
+                'No encontramos el negocio de tu cuenta. Recarga la página; tu orden sigue aquí.',
+            )
             return
         }
         // Sin conexión no se puede revisar: el servidor recalcula los precios de todos modos.
-        const canCheckDiscounts = typeof navigator === 'undefined' || navigator.onLine !== false
+        const canCheckDiscounts = online
         if (
             !skipPriceValidation &&
             canCheckDiscounts &&
@@ -415,7 +467,9 @@ export function NewRestaurantOrderDrawer({
             customerId: null,
             subtotal: cart.total,
             discountAmount: 0,
-            total: cart.total,
+            total: cart.total + chargedPackaging,
+            packagingFee: chargedPackaging,
+            packagingWaived: orderFulfillment === 'PICKUP' && packagingWaived,
             customerName: customerName.trim() || null,
             customerPhone: customerPhone.trim() || null,
             notes: notes.trim() || null,
@@ -427,6 +481,9 @@ export function NewRestaurantOrderDrawer({
                 quantity: line.quantity,
                 unitPrice: line.unitPrice,
                 subtotal: line.unitPrice * line.quantity,
+                ...(orderFulfillment === 'PICKUP'
+                    ? { packagingUnitPrice: Number(line.product.packagingPrice ?? 0) }
+                    : {}),
                 options: line.selections.map((selection) => ({
                     id: selection.id,
                     name: selection.name,
@@ -435,6 +492,7 @@ export function NewRestaurantOrderDrawer({
                 ...(line.removedIngredients?.length
                     ? { removedIngredients: line.removedIngredients }
                     : {}),
+                ...(line.note ? { notes: line.note } : {}),
             })),
             statusHistory: [{ status: 'PENDING', createdAt }],
             createdAt,
@@ -451,6 +509,7 @@ export function NewRestaurantOrderDrawer({
             fulfillmentType: orderFulfillment,
             ...(loyaltyRewardId && customerPhone.trim() ? { loyaltyRewardId } : {}),
             ...(table ? { tableId: table.id } : {}),
+            ...(orderFulfillment === 'PICKUP' && packagingWaived ? { packagingWaived: true } : {}),
             items: cart.lines.map((line) => ({
                 productId: line.product.id,
                 quantity: line.quantity,
@@ -475,6 +534,7 @@ export function NewRestaurantOrderDrawer({
                           ),
                       }
                     : {}),
+                ...(line.note ? { notes: line.note } : {}),
             })),
         }
         // Primero queda guardada en la bandeja (sobrevive a fallos, recargas y sesión vencida)
@@ -539,8 +599,23 @@ export function NewRestaurantOrderDrawer({
                                     ? 'Selecciona los productos y revisa el carrito.'
                                     : 'Completa los datos disponibles del cliente.'}
                             </p>
+                            {!online && (
+                                <p
+                                    role="status"
+                                    data-cy="new-order-offline"
+                                    className="mt-2 inline-flex items-start gap-1.5 rounded-lg bg-[#FFF9E8] px-2.5 py-1.5 text-xs font-semibold leading-5 text-[#6E4B00]"
+                                >
+                                    <WifiOff
+                                        className="mt-0.5 size-3.5 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    Sin conexión: la orden se guarda en este dispositivo y se envía
+                                    sola cuando vuelva el internet.
+                                </p>
+                            )}
                         </div>
-                        <button data-tooltip="Cierra la nueva orden"
+                        <button
+                            data-tooltip="Cierra la nueva orden"
                             type="button"
                             onClick={close}
                             aria-label="Cerrar nueva orden"
@@ -572,7 +647,10 @@ export function NewRestaurantOrderDrawer({
                             data-cy="new-order-draft-restored"
                             className="flex shrink-0 items-center gap-3 border-b border-[#DCE5F3] bg-[#EEF3FF] px-4 py-2.5 sm:px-7"
                         >
-                            <History className="size-4 shrink-0 text-[#2451C5]" aria-hidden="true" />
+                            <History
+                                className="size-4 shrink-0 text-[#2451C5]"
+                                aria-hidden="true"
+                            />
                             <p className="min-w-0 flex-1 text-sm leading-5 text-[#243556]">
                                 Retomamos la orden que estabas capturando.
                             </p>
@@ -598,9 +676,23 @@ export function NewRestaurantOrderDrawer({
                                 ref={catalogListRef}
                                 className={`min-w-0 overflow-y-auto ${isSmall ? 'min-h-0 flex-1 space-y-3 p-3' : 'space-y-5 p-5 sm:p-7'}`}
                             >
-                                {catalog.isLoading ? (
+                                {catalog.isPending && !online ? (
+                                    <div
+                                        role="status"
+                                        data-cy="new-order-offline-catalog"
+                                        className="rounded-2xl border border-[#F1C46A] bg-[#FFF9E8] p-5 text-sm text-[#6E4B00]"
+                                    >
+                                        <WifiOff className="mb-2 size-5" aria-hidden="true" />
+                                        <p className="font-bold">Sin conexión</p>
+                                        <p className="mt-1 leading-5">
+                                            Este dispositivo todavía no tiene tu catálogo guardado.
+                                            Abre «Nueva orden» una vez con internet y después podrás
+                                            capturar aunque se vaya la conexión.
+                                        </p>
+                                    </div>
+                                ) : catalog.isLoading ? (
                                     <RestaurantCatalogSkeleton />
-                                ) : catalog.isError ? (
+                                ) : catalog.isError && !catalog.data ? (
                                     <div className="rounded-2xl border border-[#F3C2BD] bg-[#FFF8F7] p-5 text-sm text-[#B42318]">
                                         <AlertCircle className="mb-2 size-5" />
                                         No pudimos cargar los productos de tu catálogo.
@@ -619,7 +711,8 @@ export function NewRestaurantOrderDrawer({
                                         // En el celular no se abre el teclado solo.
                                         autoFocus={!isSmall}
                                         trailing={
-                                            table ? null : (
+                                            // Repetir busca el último pedido en el servidor.
+                                            table || !online ? null : (
                                                 <button
                                                     type="button"
                                                     data-cy="new-order-repeat-toggle"
@@ -627,9 +720,16 @@ export function NewRestaurantOrderDrawer({
                                                     onClick={() => setRepeatOpen((value) => !value)}
                                                     className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-bold transition ${repeatOpen ? 'border-[#2451C5] bg-[#EEF3FF] text-[#2451C5]' : 'border-[#D7E1EF] bg-white text-[#243556] hover:border-[#B9CDFD]'}`}
                                                 >
-                                                    <RotateCcw className="size-4" aria-hidden="true" />
-                                                    <span className="hidden sm:inline">Repetir pedido</span>
-                                                    <span className="sr-only sm:hidden">Repetir pedido</span>
+                                                    <RotateCcw
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="hidden sm:inline">
+                                                        Repetir pedido
+                                                    </span>
+                                                    <span className="sr-only sm:hidden">
+                                                        Repetir pedido
+                                                    </span>
                                                 </button>
                                             )
                                         }
@@ -656,12 +756,13 @@ export function NewRestaurantOrderDrawer({
                                                     {repeatNotice.skipped.length > 0 && (
                                                         <p className="mt-1 text-[#8F1D14]">
                                                             No se pudo repetir tal cual:{' '}
-                                                            {repeatNotice.skipped.join(', ')}. Agrégalo
-                                                            desde el catálogo si lo quiere.
+                                                            {repeatNotice.skipped.join(', ')}.
+                                                            Agrégalo desde el catálogo si lo quiere.
                                                         </p>
                                                     )}
                                                 </div>
-                                                <button data-tooltip="Oculta este aviso"
+                                                <button
+                                                    data-tooltip="Oculta este aviso"
                                                     type="button"
                                                     onClick={() => setRepeatNotice(null)}
                                                     aria-label="Ocultar aviso"
@@ -805,11 +906,13 @@ export function NewRestaurantOrderDrawer({
                             {isSmall ? (
                                 <MobileCartBar
                                     cart={cart}
+                                    onEditLine={editLine}
                                     onContinue={() => cart.lines.length > 0 && setStep(2)}
                                 />
                             ) : (
                                 <CartSummary
                                     cart={cart}
+                                    onEditLine={editLine}
                                     onChangeQuantity={cart.changeQuantity}
                                     onContinue={() => cart.lines.length > 0 && setStep(2)}
                                 />
@@ -822,6 +925,9 @@ export function NewRestaurantOrderDrawer({
                             notes={notes}
                             fulfillmentType={table ? undefined : fulfillmentType}
                             onFulfillmentChange={setFulfillmentType}
+                            packagingFee={table ? 0 : packagingFee}
+                            packagingWaived={packagingWaived}
+                            onPackagingWaivedChange={setPackagingWaived}
                             phoneValid={phoneValid}
                             error={error}
                             priceChange={priceChange}
@@ -848,12 +954,19 @@ export function NewRestaurantOrderDrawer({
                     )}
                     {customizing && (
                         <ProductCustomizeDialog
-                            key={customizing.id}
+                            key={`${customizing.id}:${editingLine?.key ?? 'new'}`}
                             product={customizing}
-                            onClose={() => setCustomizing(null)}
-                            onAdd={(selections, details) =>
-                                addProduct(customizing, selections, details)
-                            }
+                            editing={editingLine !== null}
+                            initialSelections={editingLine?.selections}
+                            initialRemovedIngredients={editingLine?.removedIngredients}
+                            initialQuantity={editingLine?.quantity}
+                            onClose={closeCustomize}
+                            onAdd={(selections, details) => {
+                                if (editingLine) {
+                                    cart.edit(editingLine.key, selections, details)
+                                    closeCustomize()
+                                } else addProduct(customizing, selections, details)
+                            }}
                             recipe={recipe}
                             withQuantity
                         />
@@ -967,17 +1080,21 @@ function originalUnitPrice(line: CartLine) {
 
 function CartSummary({
     cart,
+    onEditLine,
     onChangeQuantity,
     onContinue,
 }: {
     cart: ReturnType<typeof useOrderCart>
+    onEditLine: (line: CartLine) => void
     onChangeQuantity: (key: string, delta: number) => void
     onContinue: () => void
 }) {
     return (
         <aside className="border-t border-[#DCE5F3] bg-white p-5 sm:p-7 lg:border-l lg:border-t-0">
             <div className="flex items-center gap-2">
-                <ShoppingBag className="size-4 text-[#2451C5]" />
+                <span data-cart-target className="inline-flex">
+                    <ShoppingBag className="size-4 text-[#2451C5]" />
+                </span>
                 <h3 className="font-display text-xl text-[#12234A]">Tu orden</h3>
             </div>
             <p className="mt-1 text-sm text-[#65738A]">
@@ -990,59 +1107,86 @@ function CartSummary({
                     </p>
                 ) : (
                     cart.lines.map((line) => (
-                        <div key={line.key} className="flex gap-3">
-                            <div className="min-w-0 flex-1">
-                                <p className="text-sm font-bold text-[#243556]">
-                                    {line.product.name}
-                                </p>
-                                {line.selections.length > 0 && (
-                                    <p className="mt-0.5 text-xs text-[#65738A]">
-                                        {line.selections
-                                            .map((selection) => selection.name)
-                                            .join(', ')}
-                                    </p>
-                                )}
-                                {line.removedIngredients?.length ? (
-                                    <p className="mt-0.5 text-xs font-semibold text-[#B42318]">
-                                        {removedIngredientsLabel(line.removedIngredients)}
-                                    </p>
-                                ) : null}
-                                <p className="mt-1 text-xs font-semibold text-[#65738A]">
-                                    {line.product.discount &&
-                                        originalUnitPrice(line) > line.unitPrice && (
-                                            <span className="mr-1 text-[#8996A9] line-through">
-                                                $
-                                                {originalUnitPrice(line).toLocaleString('es-MX', {
-                                                    minimumFractionDigits: 2,
-                                                })}
-                                            </span>
-                                        )}
-                                    <span
-                                        className={
-                                            line.product.discount ? 'text-[#16803D]' : undefined
-                                        }
-                                    >
-                                        $
-                                        {line.unitPrice.toLocaleString('es-MX', {
-                                            minimumFractionDigits: 2,
-                                        })}{' '}
-                                        c/u
+                        <div key={line.key}>
+                            <div className="flex items-start gap-2">
+                                <button
+                                    type="button"
+                                    data-cy="cart-edit-line"
+                                    onClick={() => onEditLine(line)}
+                                    aria-label={`Editar ${line.product.name}`}
+                                    className="-m-1 min-w-0 flex-1 rounded-lg p-1 text-left transition hover:bg-[#F8FAFE]"
+                                >
+                                    <span className="block text-sm font-bold text-[#243556]">
+                                        {line.product.name}
                                     </span>
-                                    {line.product.discount && (
-                                        <span className="ml-1 text-[11px] font-bold text-[#16803D]">
-                                            {line.product.discount.label}
+                                    {line.selections.length > 0 && (
+                                        <span className="mt-0.5 block text-xs text-[#65738A]">
+                                            {line.selections
+                                                .map((selection) => selection.name)
+                                                .join(', ')}
                                         </span>
                                     )}
-                                </p>
+                                    {line.removedIngredients?.length ? (
+                                        <span className="mt-0.5 block text-xs font-semibold text-[#B42318]">
+                                            {removedIngredientsLabel(line.removedIngredients)}
+                                        </span>
+                                    ) : null}
+                                    <span className="mt-1 block text-xs font-semibold text-[#65738A]">
+                                        {line.product.discount &&
+                                            originalUnitPrice(line) > line.unitPrice && (
+                                                <span className="mr-1 text-[#8996A9] line-through">
+                                                    $
+                                                    {originalUnitPrice(line).toLocaleString(
+                                                        'es-MX',
+                                                        {
+                                                            minimumFractionDigits: 2,
+                                                        },
+                                                    )}
+                                                </span>
+                                            )}
+                                        <span
+                                            className={
+                                                line.product.discount ? 'text-[#16803D]' : undefined
+                                            }
+                                        >
+                                            $
+                                            {line.unitPrice.toLocaleString('es-MX', {
+                                                minimumFractionDigits: 2,
+                                            })}{' '}
+                                            c/u
+                                        </span>
+                                        {line.product.discount && (
+                                            <span className="ml-1 text-[11px] font-bold text-[#16803D]">
+                                                {line.product.discount.label}
+                                            </span>
+                                        )}
+                                    </span>
+                                </button>
+                                <QuantityStepper
+                                    size="compact"
+                                    preserveFocus
+                                    value={line.quantity}
+                                    onDecrement={() => onChangeQuantity(line.key, -1)}
+                                    onIncrement={() => onChangeQuantity(line.key, 1)}
+                                    decrementLabel={`Quitar una unidad de ${line.product.name}`}
+                                    incrementLabel={`Agregar una unidad de ${line.product.name}`}
+                                />
+                                <button
+                                    type="button"
+                                    data-cy="cart-remove-line"
+                                    onClick={() => cart.remove(line.key)}
+                                    aria-label={`Eliminar ${line.product.name} de la orden`}
+                                    className="grid size-8 shrink-0 place-items-center rounded-lg text-[#8996A9] transition hover:bg-[#FFF0EF] hover:text-[#B42318] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B42318]/15"
+                                >
+                                    <Trash2 className="size-4" aria-hidden="true" />
+                                </button>
                             </div>
-                            <QuantityStepper
-                                size="compact"
-                                preserveFocus
-                                value={line.quantity}
-                                onDecrement={() => onChangeQuantity(line.key, -1)}
-                                onIncrement={() => onChangeQuantity(line.key, 1)}
-                                decrementLabel={`Quitar una unidad de ${line.product.name}`}
-                                incrementLabel={`Agregar una unidad de ${line.product.name}`}
+                            <CartLineActions
+                                line={line}
+                                onEdit={() => onEditLine(line)}
+                                onNoteChange={(note) =>
+                                    cart.edit(line.key, line.selections, { note })
+                                }
                             />
                         </div>
                     ))
@@ -1091,6 +1235,9 @@ export function CustomerStep({
     onContinueAfterPriceChange,
     loyaltySlot,
     autoFocusName = false,
+    packagingFee = 0,
+    packagingWaived = false,
+    onPackagingWaivedChange,
 }: {
     customerName: string
     customerPhone: string
@@ -1113,6 +1260,10 @@ export function CustomerStep({
     loyaltySlot?: ReactNode
     /** Con teclado: el nombre recibe el foco; Enter crea el pedido. */
     autoFocusName?: boolean
+    /** Desechables que se cobrarían si es para llevar (0 = el menú no cobra). */
+    packagingFee?: number
+    packagingWaived?: boolean
+    onPackagingWaivedChange?: (waived: boolean) => void
 }) {
     const normalizedName = customerName.trim()
     const normalizedNotes = notes.trim()
@@ -1203,10 +1354,20 @@ export function CustomerStep({
                                     onClick={() => onFulfillmentChange('PICKUP')}
                                     icon={<ShoppingBag className="size-4" />}
                                     title="Para llevar"
-                                    description="El cliente lo recoge"
+                                    description={
+                                        packagingFee > 0
+                                            ? `El cliente lo recoge · +$${formatPackagingMoney(packagingFee)} desechables`
+                                            : 'El cliente lo recoge'
+                                    }
                                     testId="new-order-pickup"
                                 />
                             </div>
+                            <PackagingLine
+                                show={fulfillmentType === 'PICKUP' && packagingFee > 0}
+                                fee={packagingFee}
+                                waived={packagingWaived}
+                                onWaivedChange={onPackagingWaivedChange}
+                            />
                         </fieldset>
                     )}
                     <h3 className="mt-7 font-display text-2xl text-[#12234A]">Datos del cliente</h3>
@@ -1316,17 +1477,18 @@ export function CustomerStep({
                                 onChange={(event) =>
                                     onPhoneChange(sanitizePhoneInput(event.target.value))
                                 }
-                                placeholder="Ej. 698119319"
-                                maxLength={10}
+                                placeholder="Ej. 6681234567"
+                                type="tel"
+                                maxLength={PHONE_DIGITS}
                                 aria-invalid={Boolean(customerPhone) && !phoneValid}
-                                inputMode="tel"
-                                autoComplete="tel"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                autoComplete="tel-national"
                                 className="mt-2 w-full rounded-xl border border-[#D7E1EF] bg-white px-3.5 py-3 font-normal text-[#12234A] outline-none focus:border-[#2451C5] focus:ring-4 focus:ring-[#2451C5]/10"
                             />
                             {customerPhone && !phoneValid && (
                                 <span className="mt-1.5 block text-xs font-normal text-[#B42318]">
-                                    Usa 9 o 10 números juntos, por ejemplo 698119319. No uses +52 ni
-                                    guiones.
+                                    {phoneLengthHint(customerPhone)}
                                 </span>
                             )}
                         </label>

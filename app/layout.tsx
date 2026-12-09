@@ -4,6 +4,7 @@ import './globals.css'
 import QueryProvider from '@/src/providers/QueryProvider'
 import { NavigationProgress } from '@/components/NavigationProgress'
 import { ButtonTooltips } from '@/app/components/ui/ButtonTooltips'
+import { PressFeedback } from '@/app/components/ui/PressFeedback'
 
 const interTight = Inter_Tight({
     variable: '--font-inter-tight',
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                             {children}
                         </QueryProvider>
                         <ButtonTooltips />
+                        <PressFeedback />
                     </div>
                 </div>
             </body>
