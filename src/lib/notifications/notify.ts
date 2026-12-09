@@ -47,6 +47,7 @@ export const notify = {
     error: (options: NotificationOptions) => show('error', options),
     warning: (options: NotificationOptions) => show('warning', options),
     info: (options: NotificationOptions) => show('info', options),
+    dismiss: (id: string) => sileo.dismiss(id),
 }
 
 export function orderStatusNotification(

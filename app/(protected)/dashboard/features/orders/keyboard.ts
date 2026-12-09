@@ -15,7 +15,17 @@ const INTERACTIVE_SELECTOR = [
     '[role="menuitem"]',
     '[role="tab"]',
     '[role="option"]',
+    // Lugares donde Enter no debe mover pedidos aunque tengan el foco (p. ej. la bandeja de
+    // solicitudes recién vaciada con Enter: el siguiente Enter no sigue con la cocina).
+    '[data-enter-shortcut="off"]',
 ].join(',')
+
+/** Escribiendo en un campo: las letras son texto, no atajos. */
+export function isTypingTarget(target: EventTarget | null) {
+    if (!(target instanceof Element)) return false
+    if (target instanceof HTMLElement && target.isContentEditable) return true
+    return Boolean(target.closest('input, textarea, select, [role="textbox"], [role="combobox"]'))
+}
 
 /**
  * Enter sobre un campo o un control ya tiene su propio significado (escribir, enviar, pulsar
@@ -29,8 +39,17 @@ export function isInteractiveTarget(target: EventTarget | null) {
 
 /** Enter "limpio": sin mantenerlo presionado, sin modificadores y sin composición de texto. */
 export function isPlainEnter(event: KeyboardEvent) {
+    return isPlainKey(event, 'Enter')
+}
+
+/** Barra espaciadora "limpia", con las mismas reglas que Enter. */
+export function isPlainSpace(event: KeyboardEvent) {
+    return isPlainKey(event, ' ')
+}
+
+function isPlainKey(event: KeyboardEvent, key: string) {
     return (
-        event.key === 'Enter' &&
+        event.key === key &&
         !event.repeat &&
         !event.isComposing &&
         !event.defaultPrevented &&

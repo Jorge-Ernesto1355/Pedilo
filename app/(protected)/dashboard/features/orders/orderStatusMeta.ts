@@ -84,7 +84,8 @@ export const statusMeta: Record<OrderStatus, StatusMeta> = {
     },
     PENDING_APPROVAL: {
         label: 'Por aceptar',
-        description: 'Pedido desde el QR de la mesa. No llega a cocina hasta que lo aceptes.',
+        description:
+            'Pedido de un cliente (menú público o QR de mesa). No llega a cocina hasta que lo aceptes.',
         icon: Hourglass,
         badge: 'border-[#F2B77E] bg-[#FFF1E3] text-[#9A4A05]',
         dot: 'bg-[#E07A12]',
@@ -93,7 +94,7 @@ export const statusMeta: Record<OrderStatus, StatusMeta> = {
     },
     REJECTED: {
         label: 'Rechazado',
-        description: 'El pedido de la mesa fue rechazado y no suma a la cuenta',
+        description: 'El pedido fue rechazado: no llegó a cocina y no suma a ventas ni a la cuenta',
         icon: Ban,
         badge: 'border-[#D7E1EF] bg-[#F1F4F8] text-[#53647D]',
         dot: 'bg-[#8996A9]',
