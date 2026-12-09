@@ -8,6 +8,7 @@ import {
     formatElapsed,
     receivedAt,
     sanitizeTargets,
+    shouldAutoHandOver,
     urgencyFor,
 } from '@/app/(protected)/dashboard/features/orders/kitchen/kitchenRules'
 import { KitchenTicket } from '@/app/(protected)/dashboard/features/orders/kitchen/KitchenTicket'
@@ -78,6 +79,33 @@ describe('kitchen columns', () => {
     })
 })
 
+describe('ready orders hand over on their own', () => {
+    const ready = (overrides: Partial<Order> = {}) =>
+        order(
+            'o20',
+            'READY',
+            [
+                ['PENDING', 0],
+                ['PREPARING', 1],
+                ['READY', 10],
+            ],
+            overrides,
+        )
+
+    it('after 5 minutes in Listos, never before', () => {
+        expect(shouldAutoHandOver(ready(), T0 + 14 * 60_000)).toBe(false)
+        expect(shouldAutoHandOver(ready(), T0 + 15 * 60_000)).toBe(true)
+    })
+
+    it('leaves delivery, handed over and unconfirmed orders alone', () => {
+        const late = T0 + 60 * 60_000
+        expect(shouldAutoHandOver(ready({ fulfillmentType: 'DELIVERY' }), late)).toBe(false)
+        expect(shouldAutoHandOver(ready({ handedOverAt: at(12) }), late)).toBe(false)
+        expect(shouldAutoHandOver(ready({ creationState: 'uncertain' }), late)).toBe(false)
+        expect(shouldAutoHandOver(order('o21', 'PREPARING', [['PENDING', 0]]), late)).toBe(false)
+    })
+})
+
 describe('urgency and time', () => {
     it('warns at 75% of the target and turns critical when it is exceeded', () => {
         expect(urgencyFor(2, 8)).toBe('normal')
@@ -126,7 +154,13 @@ describe('kitchen ticket', () => {
                     ],
                     options: [{ name: 'Queso', groupName: 'Extras', price: 10 }],
                 },
-                { id: 'i2', productId: 'p2', productName: 'Agua de horchata', quantity: 1 },
+                {
+                    id: 'i2',
+                    productId: 'p2',
+                    productName: 'Agua de horchata',
+                    quantity: 1,
+                    notes: 'Bien fría, poco hielo',
+                },
             ],
         },
     )
@@ -162,12 +196,25 @@ describe('kitchen ticket', () => {
         )
         expect(within(ticket).getByText('Salsa aparte')).toBeInTheDocument()
         // Para llevar: el nombre sirve para llamar al cliente.
-        expect(within(ticket).getByText(/Para llevar/)).toHaveTextContent(
-            'Para llevar · Juan Pérez',
+        const mode = ticket.querySelector('[data-cy="kitchen-ticket-mode"]')
+        expect(mode?.querySelector('[data-cy="kitchen-ticket-mode-tag"]')).toHaveTextContent(
+            'Para llevar',
         )
+        expect(mode).toHaveTextContent('Para llevar · Juan Pérez')
         expect(within(ticket).getByText('Preparando 2 min')).toBeInTheDocument()
         // Sin datos de venta en cocina.
         expect(ticket.textContent).not.toMatch(/\$/)
+    })
+
+    it('shows the kitchen comment as a tag on its own product only', () => {
+        renderTicket(T0 + 5 * 60_000)
+        const ticket = screen.getByRole('article', { name: 'Pedido #012' })
+        const tags = within(ticket).getAllByText(
+            (_, node) => node?.getAttribute('data-cy') === 'kitchen-item-note',
+        )
+        expect(tags).toHaveLength(1)
+        expect(tags[0]).toHaveTextContent('Comentario: Bien fría, poco hielo')
+        expect(tags[0]!.closest('li')).toHaveTextContent('Agua de horchata')
     })
 
     it('labels urgency with text and icon, not only color', () => {
@@ -184,6 +231,23 @@ describe('kitchen ticket', () => {
             'critical',
         )
         expect(screen.getByText('31 min')).toBeInTheDocument()
+    })
+
+    it('shows the order total only in Listos', () => {
+        render(
+            <KitchenTicket
+                order={{ ...tacos, status: 'READY', total: 250 }}
+                column="ready"
+                currency="MXN"
+                now={T0 + 5 * 60_000}
+                targetMinutes={8}
+                isNew={false}
+                isUpdating={false}
+                action={null}
+                onOpen={vi.fn()}
+            />,
+        )
+        expect(screen.getByText('Total del pedido').closest('p')).toHaveTextContent('$250.00')
     })
 
     it('advances with a single tap', () => {

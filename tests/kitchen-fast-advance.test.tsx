@@ -18,8 +18,14 @@ vi.mock('@/src/lib/notifications/notify', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     notify: { ...notifications, warning: vi.fn(), info: vi.fn() },
 }))
+// Los reintentos automáticos corren sin esperar: el test no debe tardar lo que tarda en la app.
+vi.mock('@/src/lib/retry/retryPolicy', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    queryRetryDelay: () => 0,
+}))
 
 import { useAuthStore } from '@/store/authStore'
+import { ApiError } from '@/app/auth/lib/client/api-error'
 import {
     KITCHEN_ORDERS_PARAMS,
     useOrderStatusMutation,
@@ -146,8 +152,50 @@ describe('Entrando → Preparando desde cocina', () => {
             result.current.mutateStatus({ orderId: 'o1', status: 'PREPARING' })
         })
         await waitFor(() => expect(notifications.error).toHaveBeenCalledTimes(1))
+        // Sin respuesta del servidor: 1 intento + 4 reintentos automáticos antes de rendirse.
+        expect(api.updateOrderStatus).toHaveBeenCalledTimes(5)
         expect(statusInCache()).toBe('PENDING')
         expect(notifications.success).not.toHaveBeenCalled()
+    })
+
+    it('does not retry a change the server rejects for its data', async () => {
+        api.updateOrderStatus.mockRejectedValue(
+            new ApiError({ message: 'no', code: 'ORDER_INVALID_STATUS_TRANSITION', status: 409 }),
+        )
+        api.getOrder.mockRejectedValue(new Error('offline'))
+        const { result } = renderHook(() => useOrderStatusMutation({ notifySuccess: false }), {
+            wrapper,
+        })
+
+        act(() => {
+            result.current.mutateStatus({ orderId: 'o1', status: 'PREPARING' })
+        })
+        await waitFor(() => expect(notifications.error).toHaveBeenCalledTimes(1))
+        expect(api.updateOrderStatus).toHaveBeenCalledTimes(1)
+        expect(statusInCache()).toBe('PENDING')
+    })
+
+    it('a retry that goes through keeps the card in its new column', async () => {
+        api.updateOrderStatus
+            .mockRejectedValueOnce(new ApiError({ message: 'down', code: 'INTERNAL_ERROR', status: 503 }))
+            .mockResolvedValueOnce({
+                id: 'o1',
+                orderNumber: 16,
+                status: 'PREPARING',
+                updatedAt: '2026-11-29T18:01:00.000Z',
+                statusRevision: 2,
+            })
+        const { result } = renderHook(() => useOrderStatusMutation({ notifySuccess: false }), {
+            wrapper,
+        })
+
+        act(() => {
+            result.current.mutateStatus({ orderId: 'o1', status: 'PREPARING' })
+        })
+        await waitFor(() => expect(api.updateOrderStatus).toHaveBeenCalledTimes(2))
+        await waitFor(() => expect(result.current.pendingOrderIds.size).toBe(0))
+        expect(statusInCache()).toBe('PREPARING')
+        expect(notifications.error).not.toHaveBeenCalled()
     })
 
     it('keeps the success toast by default (Historial and other screens)', async () => {

@@ -192,6 +192,24 @@ describe('Enter key', () => {
         expect(onRun).toHaveBeenCalledTimes(1)
     })
 
+    it('the space bar advances the queue just like Enter', () => {
+        const { onRun } = setup()
+        press(window, { key: ' ' })
+        clock += ENTER_COOLDOWN_MS
+        press()
+        clock += ENTER_COOLDOWN_MS
+        press(window, { key: ' ', repeat: true })
+        expect(onRun.mock.calls.map(([action]) => action.order.orderNumber)).toEqual([16, 17])
+    })
+
+    it('the space bar on a focused button presses that button, not the queue', () => {
+        const { onRun } = setup()
+        const button = document.createElement('button')
+        document.body.append(button)
+        press(button, { key: ' ' })
+        expect(onRun).not.toHaveBeenCalled()
+    })
+
     it('after a failed change the order comes back to the head of the queue', () => {
         const { onRun, hook } = setup()
         press()
