@@ -1,7 +1,7 @@
 'use client'
 
 import { FormProvider, useWatch } from 'react-hook-form'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import posthog from 'posthog-js'
@@ -12,6 +12,7 @@ import { BusinessPreviewCard } from './features/business-preview/BusinessPreview
 import { AddCategoryModal } from './features/category-management/AddCategoryModal'
 import { useCategoryManagement } from './features/category-management/useCategoryManagement'
 import { MenuManagementPanel } from './features/category-management/MenuManagementPanel'
+import { MenuScanCallout } from './features/menu-import/MenuScanCallout'
 import type { BusinessProfileValues } from './features/business-profile/businessProfile.schema'
 import { useSaveBusinessProfile } from './features/business-profile/useSaveBusinessProfile'
 import { useBusinessShareLink } from './features/business-sharing/useBusinessShareLink'
@@ -21,11 +22,12 @@ import { LocationPickerModal } from './features/business-location/LocationPicker
 import { useBusinessLocation } from './features/business-location/useBusinessLocation'
 import type { LocationCoordinates } from './features/business-location/location.schema'
 import { ApiError } from '@/app/auth/lib/client/api-error'
+import { checkImageFile, BUSINESS_IMAGE_MAX_MB } from '@/src/lib/uploads/imageFile'
+import { notify } from '@/src/lib/notifications/notify'
 import {
     getUserFriendlyError,
     getUserFriendlyFieldError,
 } from '@/src/lib/errors/user-friendly-error'
-import { notify } from '@/src/lib/notifications/notify'
 import { locationCoordinatesSchema } from './features/business-location/location.schema'
 import { BusinessSettingsModal } from './features/business-settings/BusinessSettingsModal'
 import { BusinessActionsPanel } from './features/business-settings/BusinessActionsPanel'
@@ -44,6 +46,9 @@ import {
     useCurrentBusiness,
     type CurrentBusiness,
 } from './features/business-profile/useCurrentBusiness'
+import { CreateBusinessGuide } from './features/onboarding/CreateBusinessGuide'
+import { SetupNudge } from './features/onboarding/SetupNudge'
+import { SETUP_PATH } from '@/app/(protected)/dashboard/features/setup/setupSteps'
 
 const LazyGoogleReviewsModal = dynamic(
     () =>
@@ -158,17 +163,19 @@ export default function BusinessSetupScreen({
     const [coverFile, setCoverFile] = useState<File | null>(null)
     const [businessSettingsOpen, setBusinessSettingsOpen] = useState(false)
     const [googleReviewsOpen, setGoogleReviewsOpen] = useState(false)
-    const [isNewBusinessCreated, setIsNewBusinessCreated] = useState(false)
+    // Nombre del negocio recién creado: la guía lo confirma y pasa a los primeros pasos.
+    const [createdBusinessName, setCreatedBusinessName] = useState<string | null>(null)
+    const hasBusiness = Boolean(businessQuery.data)
 
+    // Llegó desde el dashboard sin negocio: la guía le da la bienvenida (sin aviso de error);
+    // solo se limpia la URL.
     useEffect(() => {
-        if (!businessRequiredNotice) return
-
-        notify.warning({
-            title: 'Crea tu negocio primero',
-            description: 'Para acceder al dashboard necesitas crear un negocio.',
-        })
-        router.replace('/create-menu', { scroll: false })
+        if (businessRequiredNotice) router.replace('/create-menu', { scroll: false })
     }, [businessRequiredNotice, router])
+
+    const continueToSetup = useCallback(() => {
+        router.push(`${SETUP_PATH}?nuevo=1`)
+    }, [router])
 
     useEffect(() => {
         if (!businessConfirmed || !businessQuery.data) return
@@ -210,16 +217,20 @@ export default function BusinessSetupScreen({
         [coverPreview],
     )
 
-    function selectLogo(file: File | undefined) {
-        if (!file || !file.type.startsWith('image/')) return
+    async function selectLogo(file: File | undefined) {
+        if (!file) return
+        const problem = await checkImageFile(file, { maxMb: BUSINESS_IMAGE_MAX_MB })
+        if (problem) return notify.error({ ...problem, dedupeKey: 'business-logo-file' })
         if (logoPreview) URL.revokeObjectURL(logoPreview)
         setLogoFile(file)
         setLogoBlurPreview(null)
         setLogoPreview(URL.createObjectURL(file))
     }
 
-    function selectCover(file: File | undefined) {
-        if (!file || !file.type.startsWith('image/')) return
+    async function selectCover(file: File | undefined) {
+        if (!file) return
+        const problem = await checkImageFile(file, { maxMb: BUSINESS_IMAGE_MAX_MB })
+        if (problem) return notify.error({ ...problem, dedupeKey: 'business-cover-file' })
         if (coverPreview) URL.revokeObjectURL(coverPreview)
         setCoverFile(file)
         setCoverBlurPreview(null)
@@ -253,7 +264,7 @@ export default function BusinessSetupScreen({
                 onSuccess: (response) => {
                     const business = response.business
                     if (!business) return
-                    if (isNewBusiness) setIsNewBusinessCreated(true)
+                    if (isNewBusiness) setCreatedBusinessName(business.name ?? values.businessName)
 
                     posthog.capture('business_profile_saved', {
                         is_new_business: isNewBusiness,
@@ -271,6 +282,32 @@ export default function BusinessSetupScreen({
                 },
                 onError: (error) => {
                     if (!(error instanceof ApiError)) return
+
+                    // La URL ya es de otro negocio (actual o anterior) o es de Pedilo: se marca
+                    // en el campo en vez de un aviso genérico.
+                    if (error.code === 'BUSINESS_SLUG_ALREADY_EXISTS') {
+                        form.setError('slug', {
+                            type: 'server',
+                            message:
+                                'Esa URL ya la usa otro negocio o está reservada. Prueba con otra.',
+                        })
+                        return
+                    }
+                    if (error.code === 'BUSINESS_SLUG_CHANGE_LIMIT') {
+                        form.setError('slug', {
+                            type: 'server',
+                            message: 'Ya usaste tus 3 cambios de URL. Esta ya no se puede cambiar.',
+                        })
+                        return
+                    }
+                    if (error.code === 'BUSINESS_SLUG_INVALID') {
+                        form.setError('slug', {
+                            type: 'server',
+                            message:
+                                'Usa solo minúsculas, números y guiones (de 5 a 40 caracteres).',
+                        })
+                        return
+                    }
 
                     const fieldNames: Record<string, keyof BusinessProfileValues> = {
                         name: 'businessName',
@@ -336,6 +373,8 @@ export default function BusinessSetupScreen({
                                 isSaving={saveProfile.isPending}
                                 isCreating={businessConfirmed && !businessQuery.data}
                                 isLoading={!businessConfirmed}
+                                savedSlug={businessQuery.data?.slug}
+                                slugChangesLeft={businessQuery.data?.slugChangesLeft}
                                 saveState={
                                     saveProfile.isSuccess
                                         ? 'success'
@@ -408,7 +447,9 @@ export default function BusinessSetupScreen({
                                         Dale forma a tu escaparate.
                                     </h2>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div
+                                    className={`flex items-center gap-2 ${hasBusiness ? '' : 'hidden'}`}
+                                >
                                     <button
                                         type="button"
                                         onClick={categories.open}
@@ -432,32 +473,60 @@ export default function BusinessSetupScreen({
                                     coverBlurPreview={coverBlurPreview}
                                 />
                             )}
-                            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#DCE5F3] bg-[#FBFCFE] p-3">
-                                <p className="w-full px-1 text-xs font-semibold text-[#8996A9] sm:mr-auto sm:w-auto">
-                                    Comparte tu menú con tus clientes
+                            {businessConfirmed && !hasBusiness ? (
+                                // Sin negocio, lo demás aún no se puede usar: se explica qué viene
+                                // en vez de mostrar paneles bloqueados.
+                                <p className="rounded-2xl border border-dashed border-[#C9D7EA] px-4 py-3.5 text-sm leading-6 text-[#4D5D78]">
+                                    Cuando registres tu negocio, aquí armarás tu menú (también
+                                    escaneándolo con una foto), conectarás tu WhatsApp y obtendrás
+                                    el enlace para compartirlo con tus clientes.
                                 </p>
-                                <div className="flex w-full min-w-0 gap-2 sm:w-auto">
-                                    <ShareLinkButton
-                                        shareUrl={sharing.shareUrl}
-                                        copied={sharing.copied}
-                                        onCopy={sharing.copyLink}
-                                        className="flex-1 sm:flex-none"
+                            ) : (
+                                <>
+                                    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#DCE5F3] bg-[#FBFCFE] p-3">
+                                        <p className="w-full px-1 text-xs font-semibold text-[#8996A9] sm:mr-auto sm:w-auto">
+                                            Comparte tu menú con tus clientes
+                                        </p>
+                                        <div className="flex w-full min-w-0 gap-2 sm:w-auto">
+                                            <ShareLinkButton
+                                                shareUrl={sharing.shareUrl}
+                                                copied={sharing.copied}
+                                                onCopy={sharing.copyLink}
+                                                className="flex-1 sm:flex-none"
+                                            />
+                                            <QrCodeButton
+                                                shareUrl={sharing.qrShareUrl}
+                                                className="flex-1 sm:flex-none"
+                                            />
+                                        </div>
+                                    </div>
+                                    <MenuScanCallout
+                                        menu={categories.selectedMenu}
+                                        hasMenus={categories.menus.length > 0}
+                                        isMenuLoading={
+                                            Boolean(categories.selectedMenuId) &&
+                                            categories.menuQuery.isLoading
+                                        }
+                                        onCreateMenu={categories.open}
+                                        onChooseMenu={() =>
+                                            document
+                                                .getElementById('menus-title')
+                                                ?.scrollIntoView({
+                                                    behavior: 'smooth',
+                                                    block: 'start',
+                                                })
+                                        }
                                     />
-                                    <QrCodeButton
-                                        shareUrl={sharing.qrShareUrl}
-                                        className="flex-1 sm:flex-none"
+                                    <MenuManagementPanel management={categories} />
+                                    <GlobalOptionGroupsPanel businessId={businessQuery.data?.id} />
+                                    <BusinessActionsPanel
+                                        onOpenSettings={() => setBusinessSettingsOpen(true)}
+                                        onOpenGoogleReviews={() => setGoogleReviewsOpen(true)}
+                                        hasBusiness={Boolean(businessQuery.data)}
+                                        isBusinessReady={businessConfirmed}
                                     />
-                                </div>
-                            </div>
-                            <MenuManagementPanel management={categories} />
-                            <GlobalOptionGroupsPanel businessId={businessQuery.data?.id} />
-                            <BusinessActionsPanel
-                                onOpenSettings={() => setBusinessSettingsOpen(true)}
-                                onOpenGoogleReviews={() => setGoogleReviewsOpen(true)}
-                                hasBusiness={Boolean(businessQuery.data)}
-                                isBusinessReady={businessConfirmed}
-                                isNewBusiness={isNewBusinessCreated}
-                            />
+                                </>
+                            )}
                             {businessQuery.data && (
                                 <>
                                     <DeferredPaymentCard business={businessQuery.data} />
@@ -500,6 +569,19 @@ export default function BusinessSetupScreen({
                     onClose={location.close}
                     onSave={handleLocationSave}
                 />
+                {businessConfirmed &&
+                    (!hasBusiness || createdBusinessName ? (
+                        <CreateBusinessGuide
+                            onCreate={() => void form.handleSubmit(handleProfileSubmit)()}
+                            isCreating={saveProfile.isPending}
+                            createdName={createdBusinessName}
+                            onContinue={continueToSetup}
+                        />
+                    ) : (
+                        <Suspense fallback={null}>
+                            <SetupNudge />
+                        </Suspense>
+                    ))}
                 <BusinessSettingsModal
                     open={businessSettingsOpen}
                     onClose={() => setBusinessSettingsOpen(false)}

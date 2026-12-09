@@ -66,6 +66,8 @@ export function useProductManagement() {
         void queryClient.invalidateQueries({ queryKey: ['product-catalog'] })
         void queryClient.invalidateQueries({ queryKey: ['product-stats'] })
         void queryClient.invalidateQueries({ queryKey: ['product-analytics'] })
+        // Los primeros pasos cuentan productos: el paso «Arma tu menú» se marca al crear el primero.
+        void queryClient.invalidateQueries({ queryKey: ['business', 'setup'] })
         categoryIds.forEach(
             (categoryId) =>
                 void queryClient.invalidateQueries({

@@ -169,18 +169,18 @@
                 "timbre",
                 "no suena"
             ],
-            "summary": "El sonido se prende y se apaga desde el menú de tu cuenta. La preferencia se guarda en este dispositivo.",
+            "summary": "El sonido se prende y se apaga con el botón de la bocina en Pedidos. La preferencia se guarda en este dispositivo.",
             "path": [
                 {
-                    "label": "Menú de tu cuenta (arriba a la derecha)"
+                    "label": "Pedidos"
                 },
                 {
-                    "label": "Sonido de nuevas órdenes"
+                    "label": "Botón de la bocina"
                 }
             ],
             "steps": [
-                "Toca el botón con el nombre o logo de tu negocio, arriba a la derecha.",
-                "Toca «Sonido de nuevas órdenes» para prenderlo o apagarlo."
+                "Entra a Pedidos, en la vista Cocina.",
+                "Toca el botón de la bocina, junto a «Nueva orden», para prenderlo o apagarlo."
             ],
             "tip": "En computadora, el punto de color junto a «Editar menú» dice si los pedidos llegan en tiempo real: verde es conectado, amarillo conectando y rojo sin conexión.",
             "related": ["atender-pedido"]

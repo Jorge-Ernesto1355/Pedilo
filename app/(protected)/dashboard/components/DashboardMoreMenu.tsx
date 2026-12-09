@@ -144,6 +144,7 @@ export function DashboardMoreMenu({
                 aria-expanded={open}
                 aria-controls={panelId}
                 aria-label="Más secciones"
+                data-tour="mas"
                 title="Más"
                 onClick={() => {
                     updatePosition()
@@ -313,6 +314,7 @@ export function DashboardMoreTab({ pathname }: { pathname: string }) {
                 aria-expanded={open}
                 aria-controls={sheetId}
                 aria-label="Más secciones"
+                data-tour="mas"
                 onClick={() => setOpen((value) => !value)}
                 className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF] focus-visible:ring-offset-2 ${
                     highlighted ? 'text-[#1E40AF]' : 'text-[#8996A9] hover:text-[#1E40AF]'
