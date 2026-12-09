@@ -245,6 +245,11 @@ export function installInventoryApi(state: InventoryApiState) {
         request.reply({ statusCode: 200, body: { lines: recipeLines(key) } })
     }).as('setRecipe')
 
+    cy.intercept('GET', `${base}/recipe-templates`, {
+        statusCode: 200,
+        body: { templates: [] },
+    }).as('getRecipeTemplates')
+
     cy.intercept('GET', `${base}/settings`, (request) => {
         request.reply({ statusCode: 200, body: { settings: state.settings } })
     }).as('getSettings')

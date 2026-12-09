@@ -48,6 +48,6 @@ export function installPaymentPublicApi({ available = true, orderBody }: { avail
 export function openPaymentCheckout() {
     cy.contains('article', 'Combo de prueba').within(() => cy.contains('button', 'Agregar al carrito').click())
     cy.contains('button', 'Ver mi pedido').click()
-    cy.get('#customer-name').type('Cliente Cypress')
-    cy.get('#customer-phone').type('6691234567')
+    cy.get('#customer-name').clear().type('Cliente Cypress')
+    cy.get('#customer-phone').clear().type('6691234567')
 }

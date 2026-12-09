@@ -92,6 +92,10 @@ function expectNoErrors(label: string) {
     cy.get('body').should(($body) => {
         const match = $body.text().match(ERROR_COPY)
         expect(match?.[0], `${label}: aviso de error en pantalla`).to.equal(undefined)
+        // Las pantallas de error por sección tienen títulos propios («Los pedidos están en
+        // pausa»…): se detectan por su marca, no por el texto.
+        const screen = $body.find('[data-cy="service-error"]').attr('data-error-screen')
+        expect(screen, `${label}: pantalla de error de sección`).to.equal(undefined)
     })
     cy.then(() => {
         expect(serverErrors, `${label}: respuestas 5xx del backend`).to.deep.equal([])

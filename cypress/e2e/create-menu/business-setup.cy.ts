@@ -1,3 +1,4 @@
+import { setBusinessTime } from '../../support/businessHours'
 type BusinessApi = {
     id: string
     name: string
@@ -72,14 +73,8 @@ function fillBusinessProfile(overrides: Partial<Record<string, string>> = {}) {
     cy.get('#description')
         .clear()
         .type(overrides.description ?? 'Tacos, quesadillas y aguas frescas.')
-    cy.get('#open-time')
-        .should('be.enabled')
-        .clear()
-        .type(overrides.openTime ?? '10:30')
-    cy.get('#close-time')
-        .should('be.enabled')
-        .clear()
-        .type(overrides.closeTime ?? '22:30')
+    setBusinessTime('open', overrides.openTime ?? '10:30')
+    setBusinessTime('close', overrides.closeTime ?? '22:30')
 }
 
 function businessResponse(overrides: Partial<BusinessApi> = {}): BusinessApi {
@@ -158,10 +153,10 @@ describe('Crear menú · perfil del restaurante', () => {
         cy.get('#business-logo').should('exist')
         cy.get('#business-cover').should('exist')
         cy.contains('button', 'Marcar ubicación exacta').should('be.visible')
-        cy.contains('button', 'Guardar cambios').should('be.visible')
+        cy.contains('button', 'Crear mi negocio').should('be.visible')
     })
 
-    it('muestra el bot después de crear el primer negocio sin WhatsApp', () => {
+    it('el asistente guía la creación y al terminar pasa a los primeros pasos con WhatsApp', () => {
         switchToFreshOwner('bot')
         const suffix = uniqueSuffix()
         const createdBusiness = businessResponse({
@@ -190,10 +185,11 @@ describe('Crear menú · perfil del restaurante', () => {
         // Creación real: tras guardar, la página se refresca con el negocio del backend.
         cy.intercept('POST', '**/api/v1/businesses').as('createFirstBusiness')
 
-        cy.contains(
-            'Para recibir pedidos, primero crea tu negocio y después registra tu número de WhatsApp.',
-        ).should('be.visible')
-        cy.contains('No pudimos cargar el número guardado.').should('not.exist')
+        // Sin negocio: el asistente da la bienvenida y lo demás de la página aún no aparece.
+        cy.get('aside[aria-label="Guía para crear tu negocio"]', { timeout: 5_000 })
+            .should('be.visible')
+            .and('contain', 'Soy tu guía en Pedilo')
+        cy.contains('Cuando registres tu negocio, aquí armarás tu menú').should('be.visible')
         cy.get('#business-whatsapp').should('not.exist')
         cy.then(() => expect(settingsRequests).to.equal(0))
         fillBusinessProfile({
@@ -202,23 +198,18 @@ describe('Crear menú · perfil del restaurante', () => {
             location: createdBusiness.ubication,
             description: createdBusiness.description,
         })
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
         cy.wait('@createFirstBusiness').its('response.statusCode').should('be.oneOf', [200, 201])
-        cy.wait('@firstBusinessSettings')
-        cy.then(() => expect(settingsRequests).to.be.greaterThan(0))
 
-        // Desde que los ajustes se cargan bajo demanda (cdb52c9), el campo aparece al
-        // pulsar "Configurar WhatsApp".
-        cy.contains('button', 'Configurar WhatsApp').click()
+        // Confirma la creación y continúa sola con los primeros pasos, empezando por WhatsApp.
+        cy.get('aside[aria-label="Guía para crear tu negocio"] [role="status"]').should(
+            'contain',
+            'ya está en Pedilo',
+        )
+        cy.location('pathname', { timeout: 15_000 }).should('eq', '/dashboard/primeros-pasos')
+        cy.contains('h2', '¿A qué WhatsApp te llegan los pedidos?').should('be.visible')
+        cy.wait('@firstBusinessSettings')
         cy.get('#business-whatsapp').should('be.visible').and('have.value', '')
-        cy.get('aside[aria-label="Asistente de configuración"] [role="status"]', {
-            timeout: 5_000,
-        })
-            .should('be.visible')
-            .and(
-                'contain',
-                '¡Hola! 👋 Antes de recibir pedidos, necesitas registrar tu número de WhatsApp para que podamos enviártelos.',
-            )
     })
 
     it('después de refrescar carga el negocio existente y lo guarda como edición', () => {
@@ -238,12 +229,15 @@ describe('Crear menú · perfil del restaurante', () => {
             location: 'Zona de prueba, Culiacán',
             description: 'Dato persistido para verificar la recuperación tras refresh.',
         })
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
         cy.wait('@createExistingBusiness')
             .its('response.statusCode')
             .should('be.oneOf', [200, 201])
         cy.contains('Cambios guardados').should('be.visible')
 
+        // Tras crear, la app pasa sola a los primeros pasos; se vuelve a «Negocio» para editar.
+        cy.location('pathname', { timeout: 15_000 }).should('eq', '/dashboard/primeros-pasos')
+        cy.visit('/create-menu')
         cy.reload()
         waitForProfileForm()
         cy.get('#businessName').should('have.value', name)
@@ -278,7 +272,7 @@ describe('Crear menú · perfil del restaurante', () => {
         waitForProfileForm()
 
         cy.get('#businessName', { timeout: 15_000 }).should('have.value', 'La Esquina')
-        cy.contains('button', 'Guardar cambios').should('be.visible')
+        cy.contains('button', 'Crear mi negocio').should('be.visible')
         cy.get('button[aria-label="Abrir menú de Tu negocio"]').should('be.visible')
     })
 
@@ -290,8 +284,8 @@ describe('Crear menú · perfil del restaurante', () => {
 
         cy.get('#businessName').clear()
         cy.get('#slug').clear()
-        cy.get('#open-time').clear().type('19:00')
-        cy.get('#close-time').clear().type('09:00')
+        setBusinessTime('open', '19:00')
+        setBusinessTime('close', '09:00')
         cy.get('[role="checkbox"]').then(($days) => {
             const enabledIndexes = $days
                 .toArray()
@@ -309,7 +303,7 @@ describe('Crear menú · perfil del restaurante', () => {
             }
         })
         cy.contains('Selecciona al menos un día.').should('be.visible')
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
 
         cy.contains('Escribe el nombre de tu negocio.').should('be.visible')
         cy.contains('Escribe una URL para tu negocio.').should('be.visible')
@@ -363,7 +357,7 @@ describe('Crear menú · perfil del restaurante', () => {
         cy.get('#latitude').clear().type('24.8091')
         cy.get('#longitude').clear().type('-107.394')
         cy.contains('button', 'Guardar ubicación').click()
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
 
         cy.wait('@createBusiness').its('request.method').should('eq', 'POST')
         cy.wait('@getCreatedBusiness')
@@ -391,7 +385,7 @@ describe('Crear menú · perfil del restaurante', () => {
         cy.get('#description').clear().type('D'.repeat(231))
         cy.get('#location').should('have.value', 'L'.repeat(100))
         cy.get('#description').should('have.value', 'D'.repeat(230))
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
 
         cy.contains('Usa 40 caracteres o menos.').should('be.visible')
         cy.contains('Usa 100 caracteres o menos.').should('not.exist')
@@ -633,8 +627,8 @@ describe('Crear menú · perfil del restaurante', () => {
             'have.value',
             'Perfil creado por Cypress para verificar persistencia.',
         )
-        cy.get('#open-time').should('have.value', '08:00')
-        cy.get('#close-time').should('have.value', '21:00')
+        cy.get('#open-time').should('have.attr', 'data-value', '08:00')
+        cy.get('#close-time').should('have.attr', 'data-value', '21:00')
     })
 })
 

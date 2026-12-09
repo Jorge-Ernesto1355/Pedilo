@@ -82,8 +82,8 @@ function openOrder() {
     cy.get('[role="dialog"][aria-labelledby="order-title"]')
         .should('be.visible')
         .within(() => {
-            cy.get('#customer-name').type('Cliente E2E')
-            cy.get('#customer-phone').type('669-123-4567')
+            cy.get('#customer-name').clear().type('Cliente E2E')
+            cy.get('#customer-phone').clear().type('669-123-4567')
         })
 }
 

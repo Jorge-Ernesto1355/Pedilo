@@ -167,8 +167,8 @@ function addConfiguredTacoAndOpenOrder() {
         cy.contains('button', 'Agregar al pedido').click()
     })
     cy.contains('button', 'Ver mi pedido').click()
-    cy.get('#customer-name').type('Jorge Pérez')
-    cy.get('#customer-phone').type('669-123-4567')
+    cy.get('#customer-name').clear().type('Jorge Pérez')
+    cy.get('#customer-phone').clear().type('669-123-4567')
 }
 
 describe('Crear pedido desde el catálogo público', () => {
@@ -231,11 +231,14 @@ describe('Crear pedido desde el catálogo público', () => {
                 cy.contains('Agua fresca').should('not.exist')
                 cy.contains('button', 'Confirmar pedido').should('contain', '$119')
 
-                cy.get('#customer-name').type('Jorge Pérez')
-                cy.get('#customer-phone').type('123')
-                cy.contains(
-                    'Usa 9 o 10 números juntos, por ejemplo 698119319. No uses +52 ni guiones.',
-                ).should('be.visible')
+                cy.get('#customer-name').clear().type('Jorge Pérez')
+                cy.get('#customer-phone').clear().type('123')
+                cy.get('[data-testid="customer-phone-hint"]')
+                    .should('be.visible')
+                    .and(
+                        'have.text',
+                        'Faltan 7 dígitos. El número debe tener 10, sin +52 ni espacios.',
+                    )
                 cy.contains('button', 'Confirmar pedido').should('be.disabled')
 
                 cy.get('#customer-phone').clear().type('669-123-4567')
@@ -291,8 +294,9 @@ describe('Crear pedido desde el catálogo público', () => {
         cy.get('[role="dialog"][aria-labelledby="order-title"]')
             .contains('button', 'Confirmar pedido')
             .click()
-        cy.get('[role="dialog"][aria-labelledby="order-title"] button[type="button"]')
-            .contains('Enviando pedido…')
+        // El texto vive en un span solo para lectores de pantalla; se pide el botón que lo contiene.
+        cy.get('[role="dialog"][aria-labelledby="order-title"]')
+            .contains('button', 'Enviando pedido…')
             .should('be.disabled')
             .click({ force: true })
 
@@ -361,8 +365,8 @@ describe('Crear pedido desde el catálogo público', () => {
                 cy.contains('button', 'Confirmar pedido').should('contain', '$218')
                 cy.get('button[aria-label="Quitar una unidad de Taco especial"]').click()
                 cy.contains('button', 'Confirmar pedido').should('contain', '$109')
-                cy.get('#customer-name').type('Jorge Pérez')
-                cy.get('#customer-phone').type('669-123-4567')
+                cy.get('#customer-name').clear().type('Jorge Pérez')
+                cy.get('#customer-phone').clear().type('669-123-4567')
                 cy.get('#order-notes').type('Sin cebolla')
                 cy.contains('button', 'Confirmar pedido').should('not.be.disabled')
             })

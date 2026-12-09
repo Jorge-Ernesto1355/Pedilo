@@ -56,8 +56,8 @@ describe('Humo · tarjeta de lealtad y sello', () => {
             stubWhatsappWindow()
             cy.contains('button', 'Agregar al carrito').click()
             cy.contains('button', 'Ver mi pedido').click()
-            cy.get('#customer-name').type(customer)
-            cy.get('#customer-phone').type('669-555-0147')
+            cy.get('#customer-name').clear().type(customer)
+            cy.get('#customer-phone').clear().type('669-555-0147')
             cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
             cy.wait('@createOrder').its('response.statusCode').should('be.oneOf', [200, 201])
             cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should(

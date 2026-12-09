@@ -85,8 +85,8 @@ describe('Flujo completo · usuario nuevo hasta orden lista', () => {
                 cy.contains('button', 'Agregar al pedido').click()
             })
             cy.contains('button', 'Ver mi pedido').click()
-            cy.get('#customer-name').type('Cliente Cypress')
-            cy.get('#customer-phone').type('669-555-0142')
+            cy.get('#customer-name').clear().type('Cliente Cypress')
+            cy.get('#customer-phone').clear().type('669-555-0142')
             cy.get('#order-notes').type('Pedido de prueba completa')
             cy.contains('button', 'Confirmar pedido').click()
             cy.wait('@createOrder').then(({ request, response }) => {

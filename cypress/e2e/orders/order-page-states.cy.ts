@@ -93,11 +93,11 @@ describe('Página de pedidos · estados y recuperación', () => {
         installOrderApi({ empty: false, failMain: true })
         cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@mainOrders')
-        cy.contains('[role="alert"]', 'No pudimos cargar tus pedidos').should('be.visible')
+        cy.contains('[data-error-screen="orders"]', 'Los pedidos están en pausa').should('be.visible')
         cy.contains('button', 'Intentar de nuevo').click()
         cy.wait('@retryOrders')
         cy.get('article').should('contain', '#7001').and('be.visible')
-        cy.contains('[role="alert"]', 'No pudimos cargar tus pedidos').should('not.exist')
+        cy.contains('[data-error-screen="orders"]', 'Los pedidos están en pausa').should('not.exist')
     })
 })
 

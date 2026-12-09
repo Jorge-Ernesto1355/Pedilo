@@ -75,8 +75,8 @@ describe('Humo · descuento visible en el checkout', () => {
             cy.get('[role="dialog"][aria-labelledby="order-title"]')
                 .should('be.visible')
                 .within(() => {
-                    cy.get('#customer-name').type(customer)
-                    cy.get('#customer-phone').type('669-555-0146')
+                    cy.get('#customer-name').clear().type(customer)
+                    cy.get('#customer-phone').clear().type('669-555-0146')
                     cy.contains('$180.00 c/u').should('be.visible')
                 })
             cy.get('[data-cy="checkout-summary"]')

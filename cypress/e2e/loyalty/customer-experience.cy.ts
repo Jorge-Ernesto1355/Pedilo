@@ -39,8 +39,8 @@ function openCheckout(customer: { name: string; phone: string }, quantity = 1) {
         cy.get(`button[aria-label="Agregar al carrito: ${PRODUCT_NAME}"]`).click()
     }
     cy.contains('button', 'Ver mi pedido').click()
-    cy.get('#customer-name').type(customer.name)
-    cy.get('#customer-phone').type(customer.phone)
+    cy.get('#customer-name').clear().type(customer.name)
+    cy.get('#customer-phone').clear().type(customer.phone)
 }
 
 function visitCard(token: string, options: { keepSeen?: boolean; reducedMotion?: boolean } = {}) {

@@ -72,8 +72,8 @@ describe('Flujo local · combo con opciones, pedido público y dashboard', () =>
                 cy.contains('button', 'Agregar al pedido').click()
             })
             cy.contains('button', 'Ver mi pedido').click()
-            cy.get('#customer-name').type(customer)
-            cy.get('#customer-phone').type('669-555-0143')
+            cy.get('#customer-name').clear().type(customer)
+            cy.get('#customer-phone').clear().type('669-555-0143')
             cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
             cy.wait('@createOrder').then(({ request, response }) => {
                 expect(response?.statusCode).to.be.oneOf([200, 201])

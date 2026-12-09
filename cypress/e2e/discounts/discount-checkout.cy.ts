@@ -115,8 +115,8 @@ function openCheckout() {
     stubWhatsApp()
     cy.contains('button', 'Ver mi pedido').click()
     cy.get('[role="dialog"][aria-labelledby="order-title"]').should('be.visible').within(() => {
-        cy.get('#customer-name').type('Cliente Checkout')
-        cy.get('#customer-phone').type('6691234567')
+        cy.get('#customer-name').clear().type('Cliente Checkout')
+        cy.get('#customer-phone').clear().type('6691234567')
     })
     cy.get('[data-cy="checkout-summary"]').should('be.visible')
 }

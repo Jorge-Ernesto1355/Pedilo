@@ -228,8 +228,8 @@ describe('Selección de combos en el catálogo público', () => {
         dialog().contains('button', 'Agregar al pedido').click()
         cy.contains('button', 'Ver mi pedido').click()
         cy.get('[role="dialog"]').should('contain', '2× Hamburguesa incluida')
-        cy.get('#customer-name').type('Jorge')
-        cy.get('#customer-phone').type('6691234567')
+        cy.get('#customer-name').clear().type('Jorge')
+        cy.get('#customer-phone').clear().type('6691234567')
         cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
         cy.wait('@createComboOrder').its('request.body.items').should('have.length', 1).then(([item]) => {
             expect(item).to.deep.include({
@@ -256,8 +256,8 @@ describe('Selección de combos en el catálogo público', () => {
         dialog().contains('label', 'Agua fresca').click()
         dialog().contains('button', 'Agregar al pedido').click()
         cy.contains('button', 'Ver mi pedido').click()
-        cy.get('#customer-name').type('Jorge')
-        cy.get('#customer-phone').type('6691234567')
+        cy.get('#customer-name').clear().type('Jorge')
+        cy.get('#customer-phone').clear().type('6691234567')
         cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
         cy.wait('@createComboOrderFailure')
         cy.get('[data-testid="order-error"]')

@@ -257,8 +257,8 @@ describe('Flujo completo de combo: creación, pedido y detalle', () => {
             cy.contains('button', 'Agregar al pedido').click()
         })
         cy.contains('button', 'Ver mi pedido').click()
-        cy.get('#customer-name').type('Cliente combo completo')
-        cy.get('#customer-phone').type('6695559001')
+        cy.get('#customer-name').clear().type('Cliente combo completo')
+        cy.get('#customer-phone').clear().type('6695559001')
         cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
         cy.wait('@createComboOrderFullFlow').its('request.body.items').should('have.length', 1).then(([item]) => {
             expect(item).to.deep.include({
