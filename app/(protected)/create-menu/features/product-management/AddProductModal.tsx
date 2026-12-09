@@ -24,18 +24,28 @@ import {
 import { useIngredients } from '@/app/(protected)/dashboard/inventory/useInventory'
 import Link from 'next/link'
 import { PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from '../../description-limits'
+import { usePackagingEnabled } from '../packaging/PackagingSetting'
+import { checkImageFile, PRODUCT_IMAGE_MAX_MB } from '@/src/lib/uploads/imageFile'
 
 type AddProductModalProps = {
     open: boolean
     categoryName: string
+    /** Desechable de la categoría (lo hereda el producto si no pone uno propio). */
+    categoryPackagingPrice?: number | null
     product?: Product | null
     isSaving?: boolean
     onClose: () => void
     onSave: (
         values: ProductFormValues,
         setError: UseFormSetError<ProductFormValues>,
-        recipe: { ingredientId: string; quantity: number }[],
+        recipe: ProductRecipeDraft,
     ) => void
+}
+
+/** Receta de un producto nuevo: sus ingredientes y las recetas globales que se le ligan. */
+export type ProductRecipeDraft = {
+    lines: { ingredientId: string; quantity: number }[]
+    templateIds: string[]
 }
 
 const inputClass =
@@ -52,6 +62,7 @@ function sanitizeNumericInput(event: React.FormEvent<HTMLElement>) {
 export function AddProductModal({
     open,
     categoryName,
+    categoryPackagingPrice,
     product,
     isSaving = false,
     onClose,
@@ -62,7 +73,9 @@ export function AddProductModal({
     // Recipe typed while the product does not exist yet; saved right after it is created.
     const [recipeDraft, setRecipeDraft] = useState<RecipeLine[]>([])
     const [recipeErrors, setRecipeErrors] = useState<RecipeLineErrors>({})
+    const [templateDraft, setTemplateDraft] = useState<string[]>([])
     const ingredients = useIngredients({ search: '', status: 'ALL' })
+    const packagingEnabled = usePackagingEnabled()
     const [selectedImage, setSelectedImage] = useState<{ source: string; url: string } | null>(null)
     const {
         register,
@@ -75,7 +88,7 @@ export function AddProductModal({
     } = useForm<ProductFormValues>({
         resolver: zodResolver(productSchema),
         mode: 'onChange',
-        defaultValues: { name: '', description: '', price: '', image: null },
+        defaultValues: { name: '', description: '', price: '', image: null, packagingPrice: '' },
     })
 
     useEffect(() => {
@@ -87,10 +100,13 @@ export function AddProductModal({
         setSelectedImage(null)
         setRecipeDraft([])
         setRecipeErrors({})
+        setTemplateDraft([])
         reset({
             name: currentProduct?.name ?? '',
             description: currentProduct?.description ?? '',
             price: currentProduct ? String(currentProduct.price) : '',
+            packagingPrice:
+                currentProduct?.packagingPrice == null ? '' : String(currentProduct.packagingPrice),
             image: null,
         })
     }, [open, currentProduct, reset])
@@ -109,25 +125,24 @@ export function AddProductModal({
             ? selectedImage.url
             : (currentProduct?.imageUrl ?? null)
 
-    function selectImage(file: File | undefined) {
+    async function selectImage(file: File | undefined) {
         if (!file) return
-        if (!file.type.startsWith('image/')) {
+        const problem = await checkImageFile(file, { maxMb: PRODUCT_IMAGE_MAX_MB })
+        if (problem) {
             setError('image', {
                 type: 'validate',
-                message: 'Selecciona un archivo de imagen válido.',
+                message: `${problem.title}. ${problem.description}`,
             })
-            return
-        }
-        if (file.size > 5 * 1024 * 1024) {
-            setError('image', { type: 'validate', message: 'La imagen no puede superar 5 MB.' })
             return
         }
         setValue('image', file, { shouldDirty: true, shouldValidate: true })
         setSelectedImage({ source: imageSource, url: URL.createObjectURL(file) })
     }
 
-    const submit = (values: ProductFormValues) => {
-        if (currentProduct) return onSave(values, setError, [])
+    const submit = (submitted: ProductFormValues) => {
+        // Con el cobro apagado no se toca el desechable guardado del producto.
+        const values = packagingEnabled ? submitted : { ...submitted, packagingPrice: undefined }
+        if (currentProduct) return onSave(values, setError, { lines: [], templateIds: [] })
         const recipe = parseRecipeLines(recipeDraft, ingredients.data?.ingredients ?? [])
         if (!recipe.ok) {
             setRecipeErrors(recipe.errors)
@@ -136,7 +151,7 @@ export function AddProductModal({
                 ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
             return
         }
-        onSave(values, setError, recipe.lines)
+        onSave(values, setError, { lines: recipe.lines, templateIds: templateDraft })
     }
     const showDetailError = () => {
         if (productDetail.isError)
@@ -314,6 +329,44 @@ export function AddProductModal({
                         <p className="mt-1.5 text-xs text-[#8996A9]">
                             Ejemplo: 89 o 89.50. Máximo 2 decimales.
                         </p>
+                        {packagingEnabled && (
+                            <div className="mt-4">
+                                <label
+                                    htmlFor="product-packaging"
+                                    className="mb-2 block text-sm font-semibold text-[#243556]"
+                                >
+                                    Desechable para llevar{' '}
+                                    <span className="font-normal text-[#8996A9]">(opcional)</span>
+                                </label>
+                                <div className="relative">
+                                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[#65738A]">
+                                        $
+                                    </span>
+                                    <input
+                                        id="product-packaging"
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder={
+                                            Number(categoryPackagingPrice ?? 0) > 0
+                                                ? String(categoryPackagingPrice)
+                                                : '0.00'
+                                        }
+                                        className={`${inputClass} pl-8`}
+                                        {...register('packagingPrice')}
+                                    />
+                                </div>
+                                {errors.packagingPrice && (
+                                    <p role="alert" className="mt-1.5 text-xs text-[#B42318]">
+                                        {errors.packagingPrice.message}
+                                    </p>
+                                )}
+                                <p className="mt-1.5 text-xs text-[#8996A9]">
+                                    {Number(categoryPackagingPrice ?? 0) > 0
+                                        ? `Vacío: usa el de ${categoryName} ($${categoryPackagingPrice}). Pon 0 si este no lleva.`
+                                        : `Vacío: no cobra. ${categoryName} no tiene desechable.`}
+                                </p>
+                            </div>
+                        )}
                     </div>
                     <div>
                         <label
@@ -426,9 +479,9 @@ export function AddProductModal({
                                 Ingredientes
                             </h3>
                             <p className="mt-1 text-sm leading-6 text-[#65738A]">
-                                Busca tus ingredientes y anota cuánto gasta cada unidad vendida. Se
-                                descuentan del inventario cuando el pedido se marca como listo.
-                                Opcional.
+                                Busca tus ingredientes o una receta global y anota cuánto gasta cada
+                                unidad vendida. Se descuentan del inventario cuando el pedido se
+                                marca como listo. Opcional.
                             </p>
                         </div>
                         <RecipeLinesEditor
@@ -438,6 +491,7 @@ export function AddProductModal({
                                 setRecipeErrors({})
                                 setRecipeDraft(next)
                             }}
+                            templates={{ selectedIds: templateDraft, onChange: setTemplateDraft }}
                         />
                     </section>
                 )}

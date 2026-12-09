@@ -266,6 +266,8 @@ export async function createProduct(
     formData.append('description', input.description)
     formData.append('price', String(Number(input.price)))
     formData.append('active', String(input.active ?? true))
+    if (input.packagingPrice !== undefined)
+        formData.append('packagingPrice', input.packagingPrice.trim())
     if (input.image) formData.append('image', input.image)
     return request(async () =>
         apiClient.post<Product | Wrapped<Product>>(
@@ -286,6 +288,8 @@ export async function updateProduct(
     formData.append('price', String(Number(input.price)))
     if (input.categoryId) formData.append('categoryId', input.categoryId)
     if (input.active !== undefined) formData.append('active', String(input.active))
+    if (input.packagingPrice !== undefined)
+        formData.append('packagingPrice', input.packagingPrice.trim())
     if (input.image) formData.append('image', input.image)
     return request(async () =>
         apiClient.patch<Product | Wrapped<Product>>(

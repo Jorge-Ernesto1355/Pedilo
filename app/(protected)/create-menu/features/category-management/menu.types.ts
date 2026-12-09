@@ -3,6 +3,8 @@ export type MenuCategory = {
     menuId: string
     name: string
     description: string | null
+    /** Desechable por pieza que heredan sus productos (null = sin cobro). */
+    packagingPrice?: number | null
     isActive: boolean
     sortOrder: number
     products: MenuProduct[]
@@ -13,6 +15,8 @@ export type MenuProduct = {
     name: string
     categoryId: string | null
     price?: number | string
+    /** Desechable propio; null = el de su categoría. */
+    packagingPrice?: number | null
     type?: 'PRODUCT' | 'COMBO'
     includedProducts?: Array<{
         id: string
@@ -81,4 +85,6 @@ export type MenuUpdateInput = {
 export type CategoryInput = {
     name: string
     description: string
+    /** Solo se envía si el negocio cobra desechables. null = sin cobro. */
+    packagingPrice?: number | null
 }

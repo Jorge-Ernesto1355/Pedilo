@@ -7,6 +7,8 @@ export type Product = {
     name: string
     description: string | null
     price: number | string
+    /** Desechable propio para llevar; null = el de su categoría. */
+    packagingPrice?: number | null
     imageUrl: string | null
     imageBlurUrl?: string | null
     isAvailable: boolean
@@ -26,6 +28,8 @@ export type ProductInput = {
     name: string
     description: string
     price: string
+    /** Solo si el negocio cobra desechables: "" = el de su categoría. */
+    packagingPrice?: string
     image?: File | null
     categoryId?: string
     active?: boolean

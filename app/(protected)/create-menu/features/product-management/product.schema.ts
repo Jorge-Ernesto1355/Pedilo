@@ -22,6 +22,15 @@ export const productSchema = z.object({
             (value) => /^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0,
             'Usa un precio mayor que cero con máximo 2 decimales.',
         ),
+    /** Desechable propio para llevar: vacío = el de su categoría; 0 = este no cobra. */
+    packagingPrice: z
+        .string()
+        .trim()
+        .refine(
+            (value) => value === '' || /^\d{1,5}(\.\d{1,2})?$/.test(value),
+            'Usa un monto como 5 o 7.50, o déjalo vacío.',
+        )
+        .optional(),
     image: z
         .custom<File | null>(
             (value) => value === null || (typeof File !== 'undefined' && value instanceof File),

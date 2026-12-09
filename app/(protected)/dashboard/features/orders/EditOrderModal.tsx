@@ -29,6 +29,9 @@ import { getGlobalOptionGroupsForProduct } from '@/app/(protected)/create-menu/f
 import type { OptionGroup } from '@/app/(protected)/create-menu/features/option-management/option.types'
 import { getCombo } from '@/app/(protected)/create-menu/features/product-management/comboApi'
 import type { ComboOptionGroup } from '@/app/(protected)/create-menu/features/product-management/comboApi'
+import { usePackagingEnabled } from '@/app/(protected)/create-menu/features/packaging/PackagingSetting'
+import { packagingAppliesTo } from '@/src/lib/orders/packaging'
+import { PackagingLine } from './PackagingLine'
 
 type DraftItem = {
     id?: string
@@ -47,6 +50,28 @@ type DraftItem = {
 
 function productsFromMenus(menus: Awaited<ReturnType<typeof getMenus>> | undefined): MenuProduct[] {
     return menus?.flatMap((menu) => menu.categories.flatMap((category) => category.products)) ?? []
+}
+
+/**
+ * Desechable por pieza de cada producto, para estimar el total al editar. Primero lo que ya
+ * guardó el pedido; para productos nuevos, el del producto o el de su categoría.
+ */
+function packagingByProduct(
+    order: Order,
+    menus: Awaited<ReturnType<typeof getMenus>> | undefined,
+): Map<string, number> {
+    const prices = new Map<string, number>()
+    for (const menu of menus ?? [])
+        for (const category of menu.categories)
+            for (const product of category.products)
+                prices.set(
+                    product.id,
+                    Math.max(0, Number(product.packagingPrice ?? category.packagingPrice ?? 0)),
+                )
+    for (const item of order.items)
+        if ((item.packagingUnitPrice ?? 0) > 0)
+            prices.set(item.productId, Number(item.packagingUnitPrice))
+    return prices
 }
 
 export function EditOrderModal({
@@ -136,8 +161,25 @@ export function EditOrderModal({
         () => draftItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
         [draftItems],
     )
-    const draftTotal = Math.max(0, draftSubtotal - (order.discountAmount ?? 0))
+    // Desechables (para llevar / domicilio): estimado; el servidor confirma el total al guardar.
+    const packagingEnabled = usePackagingEnabled()
+    const [packagingWaived, setPackagingWaived] = useState(order.packagingWaived ?? false)
+    const packagingPrices = packagingByProduct(order, menus.data)
+    const draftPackaging =
+        packagingEnabled && !order.table && packagingAppliesTo(fulfillmentType)
+            ? Math.round(
+                  draftItems.reduce(
+                      (sum, item) =>
+                          sum + (packagingPrices.get(item.productId) ?? 0) * item.quantity,
+                      0,
+                  ) * 100,
+              ) / 100
+            : 0
+    const draftTotal =
+        Math.max(0, draftSubtotal - (order.discountAmount ?? 0)) +
+        (packagingWaived ? 0 : draftPackaging)
     const changed =
+        packagingWaived !== (order.packagingWaived ?? false) ||
         (selectedCustomer?.id ?? null) !== (order.customerId ?? null) ||
         fulfillmentType !== order.fulfillmentType ||
         paymentMethod !== (order.paymentMethod ?? 'CASH') ||
@@ -342,6 +384,7 @@ export function EditOrderModal({
                     // Un pedido a domicilio conserva su modalidad: la edición no la cambia.
                     ...(fulfillmentType !== 'DELIVERY' ? { fulfillmentType } : {}),
                     paymentMethod,
+                    ...(packagingAppliesTo(fulfillmentType) ? { packagingWaived } : {}),
                     items: draftItems.map((item) => ({
                         id: item.id,
                         productId: item.productId,
@@ -473,6 +516,14 @@ export function EditOrderModal({
                                     <span className="text-sm text-[#65738A]">
                                         {formatMoney(draftSubtotal, 'MXN')}
                                     </span>
+                                </div>
+                                <div className="-mt-3 mb-3">
+                                    <PackagingLine
+                                        show={draftPackaging > 0}
+                                        fee={draftPackaging}
+                                        waived={packagingWaived}
+                                        onWaivedChange={setPackagingWaived}
+                                    />
                                 </div>
                                 <div className="space-y-3">
                                     {draftItems.map((item, index) => (
