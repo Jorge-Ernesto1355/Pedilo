@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Search, Trash2 } from 'lucide-react'
-import type { Ingredient } from '../inventory.types'
+import { Layers, Search, Trash2, X } from 'lucide-react'
+import type { Ingredient, RecipeTemplate } from '../inventory.types'
 import { maxQuantity, maxQuantityLabel, unitLabels, unitNames } from '../inventoryFormat'
-import { useIngredients } from '../useInventory'
+import { useIngredients, useRecipeTemplates } from '../useInventory'
 import { inputClass, parseDecimal, quantityOnly } from './fields'
 
 export type RecipeLine = { ingredientId: string; quantity: string }
@@ -38,6 +38,15 @@ export function parseRecipeLines(
     return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, lines: parsed }
 }
 
+/** "Tiene 1 ingrediente" / "Tiene 7 ingredientes". */
+export function templateSizeLabel(count: number) {
+    return `Tiene ${count} ${count === 1 ? 'ingrediente' : 'ingredientes'}`
+}
+
+type PickerResult =
+    | { kind: 'template'; id: string; template: RecipeTemplate }
+    | { kind: 'ingredient'; id: string; ingredient: Ingredient }
+
 const normalize = (value: string) =>
     value
         .normalize('NFD')
@@ -48,16 +57,26 @@ const normalize = (value: string) =>
 /**
  * Controlled list of recipe rows with a searchable ingredient picker. It never
  * talks to the recipe API, so it works both for new products (draft) and saved ones.
+ * With `templates` (products only), the search also finds global recipes: picking one
+ * links it, and all its ingredients come along.
  */
 export function RecipeLinesEditor({
     lines,
     onChange,
     errors = {},
+    revealOnMount = false,
+    templates,
 }: {
     lines: RecipeLine[]
     onChange: (next: RecipeLine[]) => void
     errors?: RecipeLineErrors
+    /** Scroll the search box fully into view once it appears (opened from a button). */
+    revealOnMount?: boolean
+    templates?: { selectedIds: string[]; onChange: (next: string[]) => void }
 }) {
+    const templatesQuery = useRecipeTemplates(Boolean(templates))
+    const allTemplates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data])
+    const selectedTemplateIds = templates?.selectedIds ?? []
     const ingredientsQuery = useIngredients({ search: '', status: 'ALL' })
     const ingredients = useMemo(
         () => ingredientsQuery.data?.ingredients ?? [],
@@ -72,27 +91,70 @@ export function RecipeLinesEditor({
     const [query, setQuery] = useState('')
     const [open, setOpen] = useState(false)
     const [active, setActive] = useState(0)
-    const pendingFocus = useRef<string | null>(null)
-    const listRef = useRef<HTMLUListElement>(null)
+    // Renglón recién agregado: su cantidad recibe el foco al aparecer.
+    const [justAdded, setJustAdded] = useState<string | null>(null)
+    const pickerRef = useRef<HTMLDivElement>(null)
 
     const used = new Set(lines.map((line) => line.ingredientId))
-    const results = ingredients.filter(
-        (ingredient) =>
-            !used.has(ingredient.id) && normalize(ingredient.name).includes(normalize(query)),
-    )
+    const term = normalize(query)
+    const results: PickerResult[] = [
+        // Recetas primero: con una sola elección llegan varios ingredientes.
+        ...(templates
+            ? allTemplates
+                  .filter(
+                      (template) =>
+                          !selectedTemplateIds.includes(template.id) &&
+                          normalize(template.name).includes(term),
+                  )
+                  .map((template) => ({
+                      kind: 'template' as const,
+                      id: `template-${template.id}`,
+                      template,
+                  }))
+            : []),
+        ...ingredients
+            .filter(
+                (ingredient) =>
+                    !used.has(ingredient.id) && normalize(ingredient.name).includes(term),
+            )
+            .map((ingredient) => ({
+                kind: 'ingredient' as const,
+                id: ingredient.id,
+                ingredient,
+            })),
+    ]
     const atLimit = lines.length >= MAX_LINES
 
-    // Focus the quantity of the row that was just added, once it is rendered.
-    useEffect(() => {
-        if (!pendingFocus.current) return
-        document.getElementById(`${id}-qty-${pendingFocus.current}`)?.focus()
-        pendingFocus.current = null
-    }, [lines.length, id])
+    // Keep the search box and every result in view: when the picker opens, when the results
+    // change while typing, and when the visible area shrinks (the phone keyboard opening).
+    // 'nearest' scrolls only as much as needed; if the picker is taller than the screen it
+    // aligns its top, so the search box never scrolls away.
+    const resultCount = results.length
 
-    // When the picker opens, bring the whole list into view so nobody has to scroll for it.
+    // Opened on purpose ("Agregar ingredientes"): show the whole search box, not half of it.
+    // Waits for the ingredients to load, since the box only exists after that.
+    const revealed = useRef(false)
+    const pickerReady = !ingredientsQuery.isLoading && !ingredientsQuery.isError
     useEffect(() => {
-        if (open) listRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }, [open])
+        if (!revealOnMount || revealed.current || !pickerReady) return
+        revealed.current = true
+        const frame = window.requestAnimationFrame(() =>
+            pickerRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+        )
+        return () => window.cancelAnimationFrame(frame)
+    }, [revealOnMount, pickerReady])
+    useEffect(() => {
+        if (!open) return
+        const reveal = () =>
+            pickerRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        const frame = window.requestAnimationFrame(reveal)
+        const viewport = window.visualViewport
+        viewport?.addEventListener('resize', reveal)
+        return () => {
+            window.cancelAnimationFrame(frame)
+            viewport?.removeEventListener('resize', reveal)
+        }
+    }, [open, resultCount])
 
     // Keep the highlighted option visible while moving with the arrow keys.
     useEffect(() => {
@@ -103,13 +165,35 @@ export function RecipeLinesEditor({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [active, open])
 
-    function add(ingredient: Ingredient) {
+    function addIngredient(ingredient: Ingredient) {
         onChange([...lines, { ingredientId: ingredient.id, quantity: '' }])
         setQuery('')
         setOpen(false)
         setActive(0)
-        pendingFocus.current = ingredient.id
+        setJustAdded(ingredient.id)
     }
+
+    // Una receta global no tiene cantidades que escribir: queda ligada tal cual.
+    function linkTemplate(template: RecipeTemplate) {
+        templates?.onChange([...selectedTemplateIds, template.id])
+        setQuery('')
+        setOpen(false)
+        setActive(0)
+    }
+
+    function add(result: PickerResult) {
+        if (result.kind === 'template') linkTemplate(result.template)
+        else addIngredient(result.ingredient)
+    }
+
+    const linkedTemplates = selectedTemplateIds.map(
+        (templateId) =>
+            allTemplates.find((template) => template.id === templateId) ?? {
+                id: templateId,
+                name: 'Receta',
+                lines: [],
+            },
+    )
 
     if (ingredientsQuery.isLoading)
         return (
@@ -147,10 +231,52 @@ export function RecipeLinesEditor({
 
     return (
         <div className="space-y-3" data-testid="recipe-lines">
+            {linkedTemplates.length > 0 && (
+                <ul className="space-y-2" aria-label="Recetas globales">
+                    {linkedTemplates.map((template) => (
+                        <li
+                            key={template.id}
+                            data-testid="recipe-template-chip"
+                            className="flex items-start gap-3 rounded-xl border border-[#D6E2F5] bg-[#F6F9FE] px-3 py-2.5"
+                        >
+                            <span
+                                aria-hidden="true"
+                                className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-white text-[#2451C5]"
+                            >
+                                <Layers className="size-4" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-bold text-[#12234A]">
+                                    {template.name}
+                                </p>
+                                <p className="truncate text-xs text-[#65738A]">
+                                    {templateSizeLabel(template.lines.length)}
+                                    {template.lines.length > 0 &&
+                                        ` · ${template.lines.map((line) => line.ingredientName).join(', ')}`}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                aria-label={`Quitar la receta ${template.name}`}
+                                onClick={() =>
+                                    templates?.onChange(
+                                        selectedTemplateIds.filter((id) => id !== template.id),
+                                    )
+                                }
+                                className="grid size-8 shrink-0 place-items-center rounded-lg text-[#65738A] hover:bg-white hover:text-[#B42318]"
+                            >
+                                <X className="size-4" />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
             {lines.length === 0 ? (
-                <p className="text-sm text-[#8996A9]">
-                    Sin receta: este elemento no descuenta inventario.
-                </p>
+                linkedTemplates.length > 0 ? null : (
+                    <p className="text-sm text-[#8996A9]">
+                        Sin receta: este elemento no descuenta inventario.
+                    </p>
+                )
             ) : (
                 <ul className="divide-y divide-[#F0F3F8]">
                     {lines.map((line) => {
@@ -169,6 +295,8 @@ export function RecipeLinesEditor({
                                     <div className="relative w-32 shrink-0">
                                         <input
                                             id={`${id}-qty-${line.ingredientId}`}
+                                            // Recién elegido: listo para escribir la cantidad.
+                                            autoFocus={line.ingredientId === justAdded}
                                             aria-label={`Cantidad de ${ingredient?.name ?? 'ingrediente'}`}
                                             aria-invalid={Boolean(error)}
                                             value={line.quantity}
@@ -230,6 +358,7 @@ export function RecipeLinesEditor({
             )}
 
             <div
+                ref={pickerRef}
                 onBlur={(event) => {
                     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
                 }}
@@ -249,13 +378,17 @@ export function RecipeLinesEditor({
                                 ? `${id}-option-${results[active].id}`
                                 : undefined
                         }
-                        aria-label="Buscar ingrediente"
+                        aria-label={
+                            templates ? 'Buscar ingrediente o receta' : 'Buscar ingrediente'
+                        }
                         value={query}
                         disabled={atLimit}
                         placeholder={
                             atLimit
                                 ? 'Llegaste al máximo de ingredientes'
-                                : 'Buscar ingrediente para agregar…'
+                                : templates
+                                  ? 'Buscar ingrediente o receta para agregar…'
+                                  : 'Buscar ingrediente para agregar…'
                         }
                         onFocus={() => setOpen(true)}
                         onChange={(event) => {
@@ -284,10 +417,13 @@ export function RecipeLinesEditor({
                 </div>
                 {open && !atLimit && (
                     <ul
-                        ref={listRef}
                         id={listboxId}
                         role="listbox"
-                        aria-label="Ingredientes disponibles"
+                        aria-label={
+                            templates
+                                ? 'Ingredientes y recetas disponibles'
+                                : 'Ingredientes disponibles'
+                        }
                         style={{ maxHeight: VISIBLE_RESULTS * RESULT_ROW_PX + 8 }}
                         className="mt-1.5 overflow-y-auto overscroll-contain rounded-xl bg-[#F6F9FE] p-1"
                     >
@@ -295,26 +431,56 @@ export function RecipeLinesEditor({
                             <li className="px-3 py-2.5 text-sm text-[#65738A]">
                                 {query.trim()
                                     ? `Sin resultados para “${query.trim()}”.`
-                                    : 'Ya agregaste todos tus ingredientes.'}
+                                    : templates
+                                      ? 'Ya agregaste todos tus ingredientes y recetas.'
+                                      : 'Ya agregaste todos tus ingredientes.'}
                             </li>
                         ) : (
-                            results.map((ingredient, index) => (
+                            results.map((result, index) => (
                                 <li
-                                    key={ingredient.id}
-                                    id={`${id}-option-${ingredient.id}`}
+                                    key={result.id}
+                                    id={`${id}-option-${result.id}`}
                                     role="option"
                                     aria-selected={index === active}
+                                    data-testid={
+                                        result.kind === 'template'
+                                            ? 'recipe-template-option'
+                                            : undefined
+                                    }
                                     onMouseDown={(event) => event.preventDefault()}
                                     onMouseEnter={() => setActive(index)}
-                                    onClick={() => add(ingredient)}
+                                    onClick={() =>
+                                        result.kind === 'template'
+                                            ? linkTemplate(result.template)
+                                            : addIngredient(result.ingredient)
+                                    }
                                     className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition ${index === active ? 'bg-white text-[#12234A] shadow-sm' : 'text-[#243556]'}`}
                                 >
-                                    <span className="min-w-0 truncate font-semibold">
-                                        {ingredient.name}
-                                    </span>
-                                    <span className="shrink-0 text-xs text-[#8996A9]">
-                                        {unitNames[ingredient.unit]}
-                                    </span>
+                                    {result.kind === 'template' ? (
+                                        <>
+                                            <span className="flex min-w-0 items-center gap-2 font-semibold">
+                                                <Layers
+                                                    aria-hidden="true"
+                                                    className="size-4 shrink-0 text-[#2451C5]"
+                                                />
+                                                <span className="truncate">
+                                                    {result.template.name}
+                                                </span>
+                                            </span>
+                                            <span className="shrink-0 rounded-md bg-[#EAF0FF] px-2 py-0.5 text-xs font-bold text-[#1E40AF]">
+                                                {templateSizeLabel(result.template.lines.length)}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="min-w-0 truncate font-semibold">
+                                                {result.ingredient.name}
+                                            </span>
+                                            <span className="shrink-0 text-xs text-[#8996A9]">
+                                                {unitNames[result.ingredient.unit]}
+                                            </span>
+                                        </>
+                                    )}
                                 </li>
                             ))
                         )}

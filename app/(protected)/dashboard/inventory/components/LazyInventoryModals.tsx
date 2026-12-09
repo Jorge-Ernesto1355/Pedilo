@@ -84,3 +84,16 @@ export function LazyInventorySettingsModal(props: ComponentProps<typeof Inventor
         </Suspense>
     )
 }
+
+const RecipeTemplateModal = lazy(() =>
+    import('./RecipeTemplateModal').then((m) => ({ default: m.RecipeTemplateModal })),
+)
+
+export function LazyRecipeTemplateModal(props: ComponentProps<typeof RecipeTemplateModal>) {
+    if (!useOpenedOnce(props.open)) return null
+    return (
+        <Suspense fallback={null}>
+            <RecipeTemplateModal {...props} />
+        </Suspense>
+    )
+}

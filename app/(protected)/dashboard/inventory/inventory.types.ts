@@ -77,6 +77,35 @@ export type RecipeLine = {
     quantity: number
 }
 
+/** Receta global ligada a un producto: sus ingredientes también se descuentan al venderlo. */
+export type LinkedRecipeTemplate = {
+    id: string
+    name: string
+    lines: RecipeLine[]
+}
+
+/** Receta de un producto u opción. `templates` solo existe en productos. */
+export type RecipeData = {
+    lines: RecipeLine[]
+    templates: LinkedRecipeTemplate[]
+}
+
+/**
+ * Receta global: ingredientes compartidos por varios productos. Están ligados: editarla
+ * cambia lo que gastan todos sus productos.
+ */
+export type RecipeTemplate = LinkedRecipeTemplate & {
+    productIds: string[]
+    createdAt: string
+    updatedAt: string
+}
+
+export type RecipeTemplateInput = {
+    name: string
+    lines: { ingredientId: string; quantity: number }[]
+    productIds: string[]
+}
+
 export type InventorySettings = {
     alertsEnabled: boolean
     defaultLowStockPercent: number
