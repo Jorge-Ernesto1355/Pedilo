@@ -22,12 +22,13 @@ export function MenuHeader({ business }: { business: PublicBusiness }) {
                         src={business.coverUrl}
                         placeholderSrc={business.coverBlurUrl}
                         alt={`Portada de ${business.name}`}
+                        fallback={<CoverFallback />}
                         priority
                         sizes="(min-width: 1024px) 1024px, 100vw"
                         className="h-full w-full object-cover"
                     />
                 ) : (
-                    <div className="h-full w-full bg-[linear-gradient(115deg,#173A95,#2451C5_55%,#6D8EE2)]" />
+                    <CoverFallback />
                 )}
                 <div className="absolute inset-0 bg-[#0E225A]/20" />
             </div>
@@ -39,6 +40,7 @@ export function MenuHeader({ business }: { business: PublicBusiness }) {
                                 src={business.logoUrl}
                                 placeholderSrc={business.logoBlurUrl}
                                 alt={`Logo de ${business.name}`}
+                                fallback={<Utensils className="size-7 sm:size-8" />}
                                 sizes="96px"
                                 className="h-full w-full object-cover"
                             />
@@ -97,5 +99,12 @@ export function MenuHeader({ business }: { business: PublicBusiness }) {
                 </div>
             </div>
         </section>
+    )
+}
+
+/** Portada sin foto (o con una que ya no carga): el degradado azul de Pedilo. */
+function CoverFallback() {
+    return (
+        <div className="h-full w-full bg-[linear-gradient(115deg,#173A95,#2451C5_55%,#6D8EE2)]" />
     )
 }

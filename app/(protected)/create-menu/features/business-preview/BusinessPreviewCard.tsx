@@ -59,6 +59,9 @@ export function BusinessPreviewCard({
                                 src={coverPreview}
                                 placeholderSrc={coverBlurPreview}
                                 alt="Portada del negocio"
+                                fallback={
+                                    <div className="h-full w-full bg-[linear-gradient(115deg,#173A95,#2451C5_55%,#6D8EE2)]" />
+                                }
                                 className="h-full w-full object-cover"
                             />
                         ) : (
@@ -73,6 +76,7 @@ export function BusinessPreviewCard({
                                     src={logoPreview}
                                     placeholderSrc={logoBlurPreview}
                                     alt="Logo del negocio"
+                                    fallback={<Utensils className="size-7" />}
                                     className="h-full w-full object-cover"
                                 />
                             ) : (

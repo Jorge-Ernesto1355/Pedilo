@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useImageAvailable } from '@/app/components/ui/useImageAvailable'
 import { ProgressiveImage } from '@/app/(protected)/create-menu/features/business-profile/ProgressiveImage'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 import { GiftGlyph, StampIconGlyph, StampShapePath } from './LoyaltyGlyphs'
@@ -60,6 +61,8 @@ export function LoyaltyCard({
     onAnimationEnd,
     className = '',
 }: LoyaltyCardProps) {
+    // Un logo que ya no existe (borrado del almacenamiento) no deja un hueco en la tarjeta.
+    const logoAvailable = useImageAvailable(logoUrl)
     const uid = useId().replace(/:/g, '')
     const reduced = usePrefersReducedMotion()
     const required = Math.max(1, stampsRequired)
@@ -220,7 +223,7 @@ export function LoyaltyCard({
                 )}
                 <div className="lc-body">
                     <div className="lc-header">
-                        {design.text.showLogo && logoUrl ? (
+                        {design.text.showLogo && logoUrl && logoAvailable ? (
                             <span className="lc-logo">
                                 <ProgressiveImage
                                     src={logoUrl}

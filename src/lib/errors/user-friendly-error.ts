@@ -304,6 +304,24 @@ const knownErrors: Record<string, UserFriendlyError> = {
         title: 'Enlace ya utilizado',
         description: 'Este enlace ya fue utilizado. Solicita uno nuevo para continuar.',
     },
+    INVALID_IMAGE: {
+        title: 'La imagen está dañada o incompleta',
+        description:
+            'No pudimos procesarla. Ábrela para revisar que se vea completa, o elige otra foto.',
+    },
+    UNSUPPORTED_IMAGE: {
+        title: 'Ese archivo no es una imagen válida',
+        description: 'Solo se pueden subir fotos JPG, PNG o WebP.',
+    },
+    FILE_TOO_LARGE: {
+        title: 'La imagen pesa demasiado',
+        description:
+            'Elige una imagen más ligera. Una captura de pantalla de la foto suele pesar mucho menos.',
+    },
+    INVALID_UPLOAD: {
+        title: 'No se pudo subir la imagen',
+        description: 'Sube una sola imagen a la vez e inténtalo de nuevo.',
+    },
 }
 
 const technicalMessage =
@@ -376,6 +394,7 @@ function byStatus(status: number | undefined): UserFriendlyError | undefined {
             description:
                 'La información cambió o ya existe. Actualiza la página e inténtalo nuevamente.',
         }
+    if (status === 413) return knownErrors.FILE_TOO_LARGE
     if (status === 422) return knownErrors.VALIDATION_ERROR
     if (status === 410) return knownErrors.TOKEN_EXPIRED
     if (status === 429)

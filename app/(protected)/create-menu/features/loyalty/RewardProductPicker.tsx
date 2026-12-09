@@ -86,6 +86,7 @@ function Thumb({ item, size }: { item: RewardItem | null; size: 'sm' | 'md' }) {
                     alt=""
                     sizes={`${px}px`}
                     className="h-full w-full object-cover"
+                    fallback={<Utensils className="size-4" />}
                 />
             ) : item ? (
                 <Utensils className="size-4" />
