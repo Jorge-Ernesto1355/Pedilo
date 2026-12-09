@@ -3,7 +3,8 @@
 import { Checkbox } from '@/app/components/ui/Checkbox'
 import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 import { AlertCircle, Info, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { growFromProduct } from './growFromProduct'
 import type { PublicProduct } from './publicCatalog.types'
 import {
     getOptionMaxSelect,
@@ -23,10 +24,14 @@ export type CustomizeRecipeIngredient = {
 
 /** Receta del producto mientras se carga (la trae quien abre el diálogo). */
 export type CustomizeRecipe = {
+    /** Título de la sección: "Receta" en la captura; "Ingredientes" para el cliente. */
+    title?: string
     ingredients: CustomizeRecipeIngredient[] | undefined
     isLoading: boolean
     isError: boolean
     onRetry?: () => void
+    /** No se puede cargar ahora (sin internet y sin copia guardada): se explica por qué. */
+    unavailableMessage?: string
 }
 
 export type CustomizeAddDetails = {
@@ -41,23 +46,32 @@ export function ProductCustomizeDialog({
     onClose,
     onAdd,
     initialSelections = [],
+    initialRemovedIngredients = [],
+    initialQuantity = 1,
     editing = false,
     recipe,
     withQuantity = false,
+    showPackaging = false,
 }: {
     product: PublicProduct | null
     onClose: () => void
     /** `details` solo llega en la captura del restaurante (`recipe` o `withQuantity`). */
     onAdd: (selections: CartSelection[], details?: CustomizeAddDetails) => void
     initialSelections?: CartSelection[]
+    /** Al editar un renglón del carrito: los ingredientes que ya se habían quitado. */
+    initialRemovedIngredients?: CartRemovedIngredient[]
+    /** Al editar un renglón del carrito: su cantidad actual. */
+    initialQuantity?: number
     editing?: boolean
     /**
      * Captura del restaurante: muestra la receta para quitar ingredientes ("Sin cebolla").
      * Solo cambia este renglón del pedido, nunca la receta ni el inventario.
      */
     recipe?: CustomizeRecipe
-    /** Captura del restaurante: elegir cantidad y ver el desglose del precio antes de agregar. */
+    /** Elegir cantidad y ver el desglose del precio antes de agregar (captura y menú público). */
     withQuantity?: boolean
+    /** Menú público: avisa el desechable que se cobra si el pedido es para llevar. */
+    showPackaging?: boolean
 }) {
     const groups = useMemo(
         () => product?.optionGroups.slice().sort((a, b) => a.sortOrder - b.sortOrder) ?? [],
@@ -78,8 +92,10 @@ export function ProductCustomizeDialog({
                 .map((selection) => [selection.groupId!, selection.productId!]),
         ),
     )
-    const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set())
-    const [quantity, setQuantity] = useState(1)
+    const [removedIds, setRemovedIds] = useState<Set<string>>(
+        () => new Set(initialRemovedIngredients.map((removed) => removed.ingredientId)),
+    )
+    const [quantity, setQuantity] = useState(() => Math.max(1, initialQuantity))
     useEffect(() => {
         if (!withQuantity) return
         function onKeyDown(event: KeyboardEvent) {
@@ -88,13 +104,33 @@ export function ProductCustomizeDialog({
         window.addEventListener('keydown', onKeyDown)
         return () => window.removeEventListener('keydown', onKeyDown)
     }, [withQuantity, onClose])
+    const backdropRef = useRef<HTMLDivElement>(null)
+    const dialogRef = useRef<HTMLElement>(null)
+    const productId = product?.id
+    // Al abrir, el modal sale de la tarjeta del producto. Al editar desde el carrito no: la
+    // tarjeta queda detrás del carrito.
+    useLayoutEffect(() => {
+        if (!productId || editing || !dialogRef.current) return
+        growFromProduct(dialogRef.current, backdropRef.current, productId)
+    }, [productId, editing])
     if (!product) return null
     const recipeIngredients = recipe?.ingredients ?? []
     const showRecipe =
-        recipe !== undefined && (recipe.isLoading || recipe.isError || recipeIngredients.length > 0)
-    const removedIngredients: CartRemovedIngredient[] = recipeIngredients
-        .filter((ingredient) => removedIds.has(ingredient.ingredientId))
-        .map((ingredient) => ({ ingredientId: ingredient.ingredientId, name: ingredient.name }))
+        recipe !== undefined &&
+        (recipe.isLoading ||
+            recipe.isError ||
+            recipeIngredients.length > 0 ||
+            Boolean(recipe.unavailableMessage))
+    // Si la receta aún no carga (o falló) se conservan los ingredientes ya quitados del renglón.
+    const removedIngredients: CartRemovedIngredient[] =
+        recipeIngredients.length > 0
+            ? recipeIngredients
+                  .filter((ingredient) => removedIds.has(ingredient.ingredientId))
+                  .map((ingredient) => ({
+                      ingredientId: ingredient.ingredientId,
+                      name: ingredient.name,
+                  }))
+            : initialRemovedIngredients.filter((removed) => removedIds.has(removed.ingredientId))
     function toggleIngredient(ingredientId: string, included: boolean) {
         setRemovedIds((current) => {
             const next = new Set(current)
@@ -184,6 +220,7 @@ export function ProductCustomizeDialog({
     }
     return (
         <div
+            ref={backdropRef}
             className="fixed inset-0 z-50 flex items-end justify-center bg-[#10224A]/25 p-0 pb-[var(--mobile-nav-h)] sm:items-center sm:p-5 sm:pb-[calc(var(--mobile-nav-h)+1.25rem)]"
             role="presentation"
             onMouseDown={(event) => {
@@ -191,6 +228,7 @@ export function ProductCustomizeDialog({
             }}
         >
             <section
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="customize-title"
@@ -202,7 +240,11 @@ export function ProductCustomizeDialog({
                 >
                     <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold uppercase tracking-[.15em] text-[#2451C5]">
-                            {editing ? 'Edita tu pedido' : 'Personaliza tu pedido'}
+                            {editing
+                                ? 'Edita tu pedido'
+                                : nothingToCustomize
+                                  ? 'Agrega a tu pedido'
+                                  : 'Personaliza tu pedido'}
                         </p>
                         <h2
                             id="customize-title"
@@ -213,6 +255,15 @@ export function ProductCustomizeDialog({
                         {withQuantity && (
                             <p className="mt-1 text-base font-bold text-[#1E40AF]">
                                 ${money(basePrice)}
+                            </p>
+                        )}
+                        {showPackaging && Number(product.packagingPrice ?? 0) > 0 && (
+                            <p
+                                data-testid="customize-packaging-note"
+                                className="mt-1 text-xs font-medium text-[#8A4300]"
+                            >
+                                +${money(Number(product.packagingPrice))} de desechable si es para
+                                llevar
                             </p>
                         )}
                         {product.description && (
@@ -515,7 +566,7 @@ function RecipeSection({
         <section aria-labelledby="customize-recipe-title" data-testid="customize-recipe">
             <div className="flex items-baseline justify-between gap-3">
                 <h3 id="customize-recipe-title" className="text-sm font-bold text-[#243556]">
-                    Receta
+                    {recipe.title ?? 'Receta'}
                 </h3>
                 {ingredients.length > 0 && (
                     <p className="text-right text-xs text-[#8996A9]">Desmarca lo que no lleva</p>
@@ -535,6 +586,11 @@ function RecipeSection({
                         </div>
                     ))}
                 </div>
+            ) : recipe.unavailableMessage && ingredients.length === 0 ? (
+                <p className="mt-3 flex items-start gap-3 rounded-xl border border-[#E8EEF6] bg-[#F7F9FC] px-3.5 py-3 text-sm text-[#53647D]">
+                    <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{recipe.unavailableMessage}</span>
+                </p>
             ) : recipe.isError ? (
                 <div
                     role="alert"

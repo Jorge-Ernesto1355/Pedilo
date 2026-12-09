@@ -2,7 +2,10 @@
 
 import { Check, Copy, MessageCircle, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { OrderMorphOrigin } from './orderMorph'
+import { useOrderTracking } from './orderTracking'
+import { OrderTrackingStatus } from './OrderTrackingStatus'
 import type { OrderPaymentMethod, TransferCardSnapshot } from '@/src/lib/api/order-types'
 import {
     createTransferCardMessage,
@@ -24,6 +27,9 @@ export function OrderConfirmationModal({
     customerName = 'cliente',
     deliveryFee = null,
     loyaltySlot = null,
+    trackingToken = null,
+    morphFrom = null,
+    onMorphCovered,
 }: {
     onClose: () => void
     whatsappUrl?: string | null
@@ -37,11 +43,51 @@ export function OrderConfirmationModal({
     deliveryFee?: number | null
     /** Tarjeta de lealtad: bloque secundario debajo de los botones de pago y WhatsApp. */
     loyaltySlot?: ReactNode
+    /**
+     * Menú público: llave para seguir la solicitud. Con ella el encabezado muestra el estado
+     * real (en revisión, aceptado o rechazado) y la transferencia espera a que se acepte.
+     */
+    trackingToken?: string | null
+    /**
+     * Recién confirmado desde el panel del pedido: la tarjeta sale de ese panel. Una superficie
+     * blanca con su forma lo cubre, se despega y se encoge hasta el lugar de la tarjeta, y
+     * entonces aparece el contenido.
+     */
+    morphFrom?: OrderMorphOrigin | null
+    /** El panel ya quedó cubierto: quien lo abrió puede cerrarlo sin que se note. */
+    onMorphCovered?: () => void
 }) {
     const reducedMotion = useReducedMotion()
+    const morphing = Boolean(morphFrom) && !reducedMotion
+    // cover: la superficie tapa el panel · morph: viaja a su lugar · reveal: aparece el contenido.
+    const [phase, setPhase] = useState<'cover' | 'morph' | 'reveal' | 'done'>(
+        morphing ? 'cover' : 'done',
+    )
+    const sectionRef = useRef<HTMLElement>(null)
+    const [target, setTarget] = useState<{
+        top: number
+        left: number
+        width: number
+        height: number
+    } | null>(null)
+    useLayoutEffect(() => {
+        if (!morphing || !sectionRef.current) return
+        const rect = sectionRef.current.getBoundingClientRect()
+        // Medición única al montar: la tarjeta ya está en su lugar final, aún invisible.
+        setTarget({ top: rect.top, left: rect.left, width: rect.width, height: rect.height })
+    }, [morphing])
+    const settled = phase === 'reveal' || phase === 'done'
     const [copied, setCopied] = useState(false)
     const [showCard, setShowCard] = useState(false)
-    const isTransfer = paymentMethod === 'TRANSFER' && transferCard
+    const titleId = useId()
+    const tracking = useOrderTracking(trackingToken)
+    const trackingState = trackingToken ? (tracking.data?.state ?? 'REVIEWING') : null
+    const closedOut = trackingState === 'REJECTED' || trackingState === 'CANCELLED'
+    // No se pide transferir algo que el restaurante todavía no acepta (o que rechazó).
+    const canPay = !trackingState || trackingState === 'ACCEPTED'
+    const isTransfer = paymentMethod === 'TRANSFER' && transferCard && canPay
+    const transferWaiting =
+        paymentMethod === 'TRANSFER' && Boolean(transferCard) && trackingState === 'REVIEWING'
     const copyClabe = async () => {
         if (!transferCard) return
         await navigator.clipboard?.writeText(transferCard.clabe)
@@ -51,21 +97,83 @@ export function OrderConfirmationModal({
 
     return (
         <div
-            className="fixed inset-0 z-[70] grid place-items-center bg-[#10224A]/35 p-3 sm:p-6"
+            className="fixed inset-0 z-[70] grid place-items-center p-3 sm:p-6"
             role="presentation"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose()
+                if (event.target === event.currentTarget && settled) onClose()
             }}
         >
+            {/* Fondo aparte: mientras el panel sigue abierto lo oscurece su propio fondo (25 %);
+                al cerrarse, este toma su lugar en ese mismo tono y sube al suyo (35 %). */}
+            <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[#10224A]/35"
+                initial={morphing ? { opacity: 0 } : reducedMotion ? false : { opacity: 0 }}
+                animate={
+                    phase === 'cover'
+                        ? { opacity: 0 }
+                        : phase === 'morph'
+                          ? { opacity: [0.72, 1] }
+                          : { opacity: 1 }
+                }
+                transition={{ duration: phase === 'morph' ? 0.6 : 0.24, ease: 'easeOut' }}
+            />
+            {morphing && morphFrom && phase !== 'done' && (
+                <motion.div
+                    aria-hidden="true"
+                    data-cy="order-confirmation-morph"
+                    className="pointer-events-none fixed z-10 border border-[#DCE5F3] bg-white shadow-[0_24px_80px_-30px_rgba(19,49,117,.45)]"
+                    initial={{ ...morphFrom, opacity: 0 }}
+                    animate={
+                        phase === 'cover'
+                            ? { ...morphFrom, opacity: 1 }
+                            : phase === 'morph' && target
+                              ? { ...target, borderRadius: '24px 24px 24px 24px', opacity: 1 }
+                              : phase === 'reveal' && target
+                                ? { ...target, borderRadius: '24px 24px 24px 24px', opacity: 0 }
+                                : undefined
+                    }
+                    transition={
+                        phase === 'cover'
+                            ? { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
+                            : phase === 'morph'
+                              ? { duration: 0.62, ease: [0.32, 0.72, 0, 1] }
+                              : { duration: 0.22, delay: 0.12, ease: 'easeOut' }
+                    }
+                    onAnimationComplete={() => {
+                        if (phase === 'cover') {
+                            onMorphCovered?.()
+                            setPhase('morph')
+                        } else if (phase === 'morph' && target) setPhase('reveal')
+                        else if (phase === 'reveal') setPhase('done')
+                    }}
+                />
+            )}
             <motion.section
+                ref={sectionRef}
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="order-confirmation-title"
-                initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.24, ease: 'easeOut' }}
-                className="relative max-h-[calc(100dvh-24px)] w-full max-w-lg overflow-y-auto border border-[#DCE5F3] bg-white p-7 text-center shadow-[0_24px_80px_-30px_rgba(19,49,117,.45)] sm:p-10"
+                aria-labelledby={trackingToken ? titleId : 'order-confirmation-title'}
+                initial={
+                    morphing
+                        ? { opacity: 0, y: 0, scale: 1 }
+                        : reducedMotion
+                          ? false
+                          : { opacity: 0, y: 12, scale: 0.98 }
+                }
+                animate={settled ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 0, scale: 1 }}
+                transition={{ duration: morphing ? 0.28 : 0.24, ease: 'easeOut' }}
+                className="relative max-h-[calc(100dvh-24px)] w-full max-w-lg overflow-y-auto rounded-[24px] border border-[#DCE5F3] bg-white p-7 text-center shadow-[0_24px_80px_-30px_rgba(19,49,117,.45)] sm:p-10"
             >
+                {trackingToken ? (
+                    <OrderTrackingStatus
+                        tracking={tracking.data}
+                        orderNumber={orderNumber}
+                        checkFailed={tracking.isError}
+                        titleId={titleId}
+                    />
+                ) : (
+                    <>
                 <div className="relative mx-auto grid size-24 place-items-center rounded-[30px] bg-[#EAF8EF] text-[#16803D]">
                     <motion.span
                         initial={reducedMotion ? false : { scale: 0.75, opacity: 0 }}
@@ -91,7 +199,18 @@ export function OrderConfirmationModal({
                 <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#65738A]">
                     {isTransfer ? 'Tu pedido fue creado. Realiza la transferencia con los datos del negocio.' : 'Continúa en WhatsApp para enviarlo al negocio y esperar su respuesta.'}
                 </p>
-                {deliveryFee !== null && (
+                    </>
+                )}
+                {transferWaiting && (
+                    <p
+                        data-cy="transfer-after-accept"
+                        className="mx-auto mt-4 max-w-md rounded-xl bg-[#F5F8FC] px-4 py-3 text-sm font-semibold leading-6 text-[#243556]"
+                    >
+                        Te mostraremos los datos para transferir en cuanto el restaurante acepte tu
+                        pedido.
+                    </p>
+                )}
+                {deliveryFee !== null && !closedOut && (
                     <p
                         data-cy="confirmation-delivery-payment"
                         className="mx-auto mt-4 max-w-md rounded-xl bg-[#F5F8FC] px-4 py-3 text-sm font-semibold leading-6 text-[#243556]"

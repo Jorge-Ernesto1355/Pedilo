@@ -1,6 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+    publicRecipe,
+    removedIngredientIds,
+} from '@/app/menu/[slug]/features/public-menu/publicRecipe'
+import { useImageAvailable } from '@/app/components/ui/useImageAvailable'
+import { flyToCart } from '@/app/components/ui/cart/flyToCart'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -90,7 +96,9 @@ export function TableMenuScreen({
     const session = useDinerSession(token)
     const slug = session.data?.business.slug ?? ''
     const menuQuery = useBusinessMenu(slug)
-    const cart = useOrderCart()
+    // Cada producto agregado va en su propia línea (aunque sea igual a otra): la cantidad solo se
+    // cambia con el selector, en el detalle del producto o en el carrito.
+    const cart = useOrderCart(undefined, { separateLines: true })
     const client = useQueryClient()
     const router = useRouter()
     const dinerToken = session.data?.dinerToken ?? null
@@ -112,6 +120,8 @@ export function TableMenuScreen({
     const [product, setProduct] = useState<PublicProduct | null>(null)
     const [editingLineKey, setEditingLineKey] = useState<string | null>(null)
     const [editingSelections, setEditingSelections] = useState<CartLine['selections']>([])
+    const [editingQuantity, setEditingQuantity] = useState(1)
+    const [editingRemoved, setEditingRemoved] = useState<CartLine['removedIngredients']>([])
     const [cartOpen, setCartOpen] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [orderError, setOrderError] = useState<string | null>(null)
@@ -177,6 +187,10 @@ export function TableMenuScreen({
                 .sort((a, b) => a.sortOrder - b.sortOrder) ?? [],
         [menu],
     )
+
+    // Un logo que ya no existe (borrado del almacenamiento) se trata como si no hubiera: iniciales.
+    const savedLogoUrl = session.data?.business.logoUrl ?? null
+    const logoUrl = useImageAvailable(savedLogoUrl) ? savedLogoUrl : null
 
     if (session.isLoading || (slug && menuQuery.isLoading)) return <LoadingMenu />
 
@@ -308,6 +322,7 @@ export function TableMenuScreen({
             items: cart.lines.map((line) => ({
                 productId: line.product.id,
                 quantity: line.quantity,
+                ...removedIngredientIds(line),
                 expectedUnitPrice: line.unitPrice,
                 optionIds: line.selections
                     .filter((selection) => selection.kind !== 'combo-choice')
@@ -415,14 +430,10 @@ export function TableMenuScreen({
                     <div className="flex min-w-0 items-center gap-3">
                         <span
                             aria-hidden="true"
-                            className={`grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#E8EEFF] text-sm font-bold text-[#2451C5] ${business.logoUrl ? 'bg-cover bg-center text-transparent' : ''}`}
-                            style={
-                                business.logoUrl
-                                    ? { backgroundImage: `url(${business.logoUrl})` }
-                                    : undefined
-                            }
+                            className={`grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#E8EEFF] text-sm font-bold text-[#2451C5] ${logoUrl ? 'bg-cover bg-center text-transparent' : ''}`}
+                            style={logoUrl ? { backgroundImage: `url(${logoUrl})` } : undefined}
                         >
-                            {business.logoUrl ? null : initials(business.name)}
+                            {logoUrl ? null : initials(business.name)}
                         </span>
                         <div className="min-w-0">
                             <p className="truncate font-bold leading-5">{business.name}</p>
@@ -651,19 +662,26 @@ export function TableMenuScreen({
                                                 </div>
                                                 {!isCollapsed &&
                                                     (category.products.length > 0 ? (
-                                                        category.products.map((item) => (
-                                                            <ProductCard
-                                                                key={item.id}
-                                                                product={item}
-                                                                readOnly={!canOrder}
-                                                                onSelect={() => {
-                                                                    setEditingLineKey(null)
-                                                                    setEditingSelections([])
-                                                                    setProduct(item)
-                                                                }}
-                                                                onAdd={() => cart.add(item)}
-                                                            />
-                                                        ))
+                                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                                                            {category.products.map((item) => (
+                                                                <ProductCard
+                                                                    key={item.id}
+                                                                    product={item}
+                                                                    readOnly={!canOrder}
+                                                                    onSelect={() => {
+                                                                        setEditingLineKey(null)
+                                                                        setEditingSelections([])
+                                                                        setProduct(item)
+                                                                    }}
+                                                                    onAdd={() => {
+                                                                        cart.add(item)
+                                                                        flyToCart({
+                                                                            productId: item.id,
+                                                                        })
+                                                                    }}
+                                                                />
+                                                            ))}
+                                                        </div>
                                                     ) : (
                                                         <CatalogEmptyState
                                                             kind="category"
@@ -691,10 +709,13 @@ export function TableMenuScreen({
                             setOrderError(null)
                             setCartOpen(true)
                         }}
+                        data-cart-bar
                         className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 rounded-xl bg-[#1E40AF] px-4 py-3 text-sm font-bold text-white"
                     >
                         <span className="inline-flex items-center gap-2">
-                            <ShoppingBag className="size-4" />
+                            <span data-cart-target className="inline-flex">
+                                <ShoppingBag className="size-4" />
+                            </span>
                             Ver pedido · {cart.totalItems}{' '}
                             {cart.totalItems === 1 ? 'producto' : 'productos'}
                         </span>
@@ -717,6 +738,8 @@ export function TableMenuScreen({
                 onEditLine={(line) => {
                     setEditingLineKey(line.key)
                     setEditingSelections(line.selections)
+                    setEditingQuantity(line.quantity)
+                    setEditingRemoved(line.removedIngredients ?? [])
                     setProduct(line.product)
                 }}
                 onSubmit={(notes, acceptPriceChange) => void submitOrder(notes, acceptPriceChange)}
@@ -736,15 +759,26 @@ export function TableMenuScreen({
                 product={product}
                 initialSelections={editingSelections}
                 editing={editingLineKey !== null}
+                initialQuantity={editingLineKey ? editingQuantity : 1}
+                withQuantity
+                recipe={publicRecipe(product)}
+                initialRemovedIngredients={editingLineKey ? editingRemoved : undefined}
                 onClose={() => {
                     setProduct(null)
                     setEditingLineKey(null)
                     setEditingSelections([])
                 }}
-                onAdd={(selections) => {
+                onAdd={(selections, details) => {
                     if (!product) return
-                    if (editingLineKey) cart.edit(editingLineKey, selections)
-                    else cart.add(product, selections)
+                    const choice = {
+                        quantity: details?.quantity ?? 1,
+                        removedIngredients: details?.removedIngredients ?? [],
+                    }
+                    if (editingLineKey) cart.edit(editingLineKey, selections, choice)
+                    else {
+                        cart.add(product, selections, choice)
+                        flyToCart({ productId: product.id })
+                    }
                 }}
             />
         </main>
