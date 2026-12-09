@@ -12,10 +12,11 @@ import {
     type NominatimResult,
 } from '../business-location/useNominatimSearch'
 import { MapPinned } from 'lucide-react'
-import type { FormEventHandler } from 'react'
+import { useRef, type FormEventHandler } from 'react'
 import { ProgressiveImage } from './ProgressiveImage'
 import { BusinessProfileSkeleton } from '../../components/CreateMenuStates'
 import { BUSINESS_DESCRIPTION_MAX_LENGTH } from '../../description-limits'
+import { BUSINESS_SLUG_MAX_LENGTH, normalizeSlugInput, suggestSlug } from './businessSlug'
 
 const LOCATION_MAX_LENGTH = 100
 
@@ -33,6 +34,9 @@ type BusinessProfileFormProps = {
     isSaving: boolean
     isCreating: boolean
     isLoading: boolean
+    /** Al editar: la URL guardada y cuántos cambios de URL le quedan. */
+    savedSlug?: string
+    slugChangesLeft?: number
     saveState: 'idle' | 'success' | 'error'
     errorMessage?: string
 }
@@ -54,6 +58,8 @@ export function BusinessProfileForm({
     isSaving,
     isCreating,
     isLoading,
+    savedSlug,
+    slugChangesLeft,
     saveState,
     errorMessage,
 }: BusinessProfileFormProps) {
@@ -64,12 +70,20 @@ export function BusinessProfileForm({
         formState: { errors },
     } = useFormContext<BusinessProfileValues>()
     const description = useWatch({ control, name: 'description' }) ?? ''
+    const slug = useWatch({ control, name: 'slug' }) ?? ''
+    const slugLimit = isCreating ? undefined : slugChangesLeft
+    const slugLocked = slugLimit === 0
+    const slugChanging = savedSlug !== undefined && slug !== savedSlug
     const {
         setQuery: setLocationQuery,
         results,
         status: locationSearchStatus,
     } = useNominatimSearch()
     const locationRegister = register('location')
+    const slugField = register('slug')
+    const nameField = register('businessName')
+    // Al crear, la URL sigue al nombre hasta que la persona la escribe ella misma.
+    const slugEditedRef = useRef(false)
 
     function selectLocation(result: NominatimResult) {
         const location = formatLocationResult(result)
@@ -114,7 +128,15 @@ export function BusinessProfileForm({
                         autoComplete="organization"
                         placeholder="Ej. La Esquina"
                         className={inputClass}
-                        {...register('businessName')}
+                        {...nameField}
+                        onChange={(event) => {
+                            void nameField.onChange(event)
+                            if (isCreating && !slugEditedRef.current)
+                                setValue('slug', suggestSlug(event.target.value), {
+                                    shouldDirty: true,
+                                    shouldValidate: true,
+                                })
+                        }}
                     />
                     {errors.businessName && (
                         <p className="mt-1.5 text-xs text-[#B42318]" role="alert">
@@ -127,19 +149,43 @@ export function BusinessProfileForm({
                         URL del negocio
                     </label>
                     <span className="mt-4 max-w-md text-sm leading-7 text-[#65738A]">
-                        Crea tu URL personalizada. Solo minúsculas, sin espacios. Ejemplo:
-                        /la-esquina
+                        {slugLocked
+                            ? 'Ya usaste tus 3 cambios de URL: esta es la definitiva.'
+                            : 'Crea tu URL personalizada: minúsculas, números y guiones. Ejemplo: /la-esquina'}
                     </span>
                     <input
                         id="slug"
-                        autoComplete="organization"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        inputMode="url"
+                        readOnly={slugLocked}
+                        aria-describedby={slugLimit !== undefined ? 'slug-changes' : undefined}
+                        maxLength={BUSINESS_SLUG_MAX_LENGTH}
                         placeholder="Ej. la-esquina"
-                        className={inputClass}
-                        {...register('slug')}
+                        className={`${inputClass} read-only:cursor-not-allowed read-only:bg-[#F4F7FB] read-only:text-[#52627B]`}
+                        {...slugField}
+                        // Se corrige al escribir: "Tacos Don_Pepé" → "tacos-don-pepe".
+                        onChange={(event) => {
+                            event.target.value = normalizeSlugInput(event.target.value)
+                            // Si la borra toda, vuelve a sugerirse desde el nombre.
+                            slugEditedRef.current = event.target.value !== ''
+                            void slugField.onChange(event)
+                        }}
                     />
                     {errors.slug && (
                         <p className="mt-1.5 text-xs text-[#B42318]" role="alert">
                             {errors.slug.message}
+                        </p>
+                    )}
+                    {slugLimit !== undefined && !slugLocked && (
+                        <p
+                            id="slug-changes"
+                            className={`mt-1.5 text-xs ${slugChanging ? 'font-semibold text-[#9A6700]' : 'text-[#65738A]'}`}
+                        >
+                            {slugChanging
+                                ? `Al guardar usarás 1 de tus ${slugLimit} ${slugLimit === 1 ? 'cambio restante' : 'cambios restantes'}${slugLimit === 1 ? ': después ya no podrás cambiarla.' : '.'} Tu QR no cambia, y la URL anterior seguirá abriendo tu menú hasta que pase un mes sin visitas.`
+                                : `Puedes cambiarla ${slugLimit} ${slugLimit === 1 ? 'vez' : 'veces'} más.`}
                         </p>
                     )}
                 </div>
@@ -261,6 +307,7 @@ export function BusinessProfileForm({
                                 src={logoPreview}
                                 placeholderSrc={logoBlurPreview}
                                 alt="Vista previa del logo"
+                                fallback={<ImagePlus className="size-4" />}
                                 className="h-full w-full object-cover"
                             />
                         ) : (
@@ -303,16 +350,10 @@ export function BusinessProfileForm({
                             placeholderSrc={coverBlurPreview}
                             alt="Vista previa de la portada"
                             className="absolute inset-0 h-full w-full object-cover"
+                            fallback={<CoverUploadPrompt />}
                         />
                     ) : (
-                        <span className="text-center">
-                            <span className="block text-sm font-semibold text-[#243556]">
-                                Subir foto de portada
-                            </span>
-                            <span className="mt-1 block text-xs text-[#8996A9]">
-                                JPG, PNG o WebP · vista local
-                            </span>
-                        </span>
+                        <CoverUploadPrompt />
                     )}
                     <input
                         id="business-cover"
@@ -338,7 +379,9 @@ export function BusinessProfileForm({
                                 : 'Actualizando negocio…'
                             : saveState === 'success'
                               ? 'Cambios guardados'
-                              : 'Guardar cambios'}
+                              : isCreating
+                                ? 'Crear mi negocio'
+                                : 'Guardar cambios'}
                     </span>
                     {isSaving ? (
                         <LoaderCircle
@@ -359,5 +402,17 @@ export function BusinessProfileForm({
                 )}
             </div>
         </form>
+    )
+}
+
+/** Portada vacía (o una guardada que ya no carga): invita a subir una nueva. */
+function CoverUploadPrompt() {
+    return (
+        <span className="text-center">
+            <span className="block text-sm font-semibold text-[#243556]">
+                Subir foto de portada
+            </span>
+            <span className="mt-1 block text-xs text-[#8996A9]">JPG, PNG o WebP · vista local</span>
+        </span>
     )
 }
