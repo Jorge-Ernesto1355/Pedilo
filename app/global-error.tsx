@@ -6,10 +6,10 @@ import { PediloErrorScreen } from './components/PediloErrorScreen'
 
 export default function GlobalError({
     error,
-    reset,
+    retry,
 }: {
     error: Error & { digest?: string }
-    reset: () => void
+    retry: () => void
 }) {
     useEffect(() => {
         posthog.captureException(error)
@@ -18,7 +18,7 @@ export default function GlobalError({
     return (
         <html lang="es">
             <body className="m-0">
-                <PediloErrorScreen reset={reset} fullPage />
+                <PediloErrorScreen reset={retry} fullPage />
             </body>
         </html>
     )

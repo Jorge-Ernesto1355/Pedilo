@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Edit3, Percent, RefreshCw, Tag, Trash2, XCircle } from 'lucide-react'
+import { ChevronDown, Edit3, Percent, Tag, Trash2, XCircle } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { apiClient } from '@/src/lib/api/client'
 import { ApiError, normalizeApiError } from '@/app/auth/lib/client/api-error'
@@ -13,6 +13,8 @@ import { DiscountEditDialog } from './DiscountEditDialog'
 import { useCurrentBusiness } from '@/app/(protected)/create-menu/features/business-profile/useCurrentBusiness'
 import type { Menu } from '@/app/(protected)/create-menu/features/category-management/menu.types'
 import { DiscountsPageSkeleton } from '../../components/DashboardSkeletons'
+import { DashboardErrorState } from '@/app/(protected)/dashboard/components/DashboardErrorState'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 type Discount = {
     id: string
@@ -72,7 +74,6 @@ export default function DiscountsAdminPage() {
     const discounts = useQuery({
         queryKey: ['discounts', businessId],
         enabled: Boolean(businessId),
-        retry: false,
         queryFn: async () =>
             (await apiClient.get<{ discounts: Discount[] }>(`/businesses/${businessId}/discounts`))
                 .data.discounts,
@@ -123,9 +124,6 @@ export default function DiscountsAdminPage() {
             )
         },
     })
-    const error = discounts.error
-        ? getUserFriendlyError(normalizeApiError(discounts.error)).description
-        : ''
     const filteredDiscounts = useMemo(
         () =>
             (discounts.data ?? []).filter(
@@ -136,7 +134,7 @@ export default function DiscountsAdminPage() {
         [discounts.data, search, typeFilter],
     )
 
-    if (discounts.isLoading) return <DiscountsPageSkeleton />
+    if (discounts.isLoading && !isFailing(discounts)) return <DiscountsPageSkeleton />
 
     return (
         <main className="bg-[#F6F8FC] px-4 py-6 sm:px-8 lg:px-12">
@@ -202,21 +200,8 @@ export default function DiscountsAdminPage() {
                         <option value="FIXED">Monto fijo</option>
                     </select>
                 </div>
-                {discounts.isError ? (
-                    <div
-                        role="alert"
-                        className="rounded-2xl border border-[#F3C7C3] bg-[#FFF7F6] p-5 text-sm text-[#B42318]"
-                    >
-                        <p className="font-bold">No pudimos cargar tus descuentos.</p>
-                        <p className="mt-1">{error}</p>
-                        <button
-                            type="button"
-                            onClick={() => void discounts.refetch()}
-                            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 font-bold ring-1 ring-[#F3C7C3]"
-                        >
-                            <RefreshCw className="size-4" /> Reintentar
-                        </button>
-                    </div>
+                {isFailing(discounts) ? (
+                    <DashboardErrorState screen="discounts" onRetry={() => discounts.refetch()} />
                 ) : filteredDiscounts.length ? (
                     <div className="space-y-3">
                         {filteredDiscounts.map((discount) => (

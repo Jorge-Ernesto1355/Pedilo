@@ -2,17 +2,17 @@
 
 import { lazy, Suspense } from 'react'
 import {
-    LoaderCircle,
     Minus,
-    RefreshCw,
     Store,
     TrendingDown,
     TrendingUp,
     UsersRound,
 } from 'lucide-react'
+import { DashboardCardError } from '../../components/DashboardCardError'
 import { useStoreVisitsStats } from './useStoreVisitsStats'
 import { formatCount } from './menuVisitsFormat'
 import type { StoreVisitsPeriod, StoreVisitsStats } from './storeVisitsStats'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 // recharts (~110 KB gzip) no forma parte del JS inicial del resumen: la gráfica se
 // descarga aparte y mientras tanto se reserva su mismo alto para no mover el layout.
@@ -56,13 +56,10 @@ export function MenuVisitsCard({
                 </div>
             </header>
 
-            {visitsQuery.isPending ? (
+            {isFailing(visitsQuery) ? (
+                <ErrorState onRetry={() => visitsQuery.refetch()} />
+            ) : visitsQuery.isPending ? (
                 <LoadingState />
-            ) : visitsQuery.isError ? (
-                <ErrorState
-                    isRetrying={visitsQuery.isFetching}
-                    onRetry={() => void visitsQuery.refetch()}
-                />
             ) : stats ? (
                 <StatsContent stats={stats} />
             ) : (
@@ -91,35 +88,14 @@ function LoadingState() {
     )
 }
 
-function ErrorState({ isRetrying, onRetry }: { isRetrying: boolean; onRetry: () => void }) {
+function ErrorState({ onRetry }: { onRetry: () => unknown }) {
     return (
-        <div
-            className="mt-4 flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-[#E4C5B7] bg-[#FFFAF7] px-4 py-6 text-center"
-            role="alert"
-        >
-            <span className="grid size-11 place-items-center rounded-full bg-[#FFF0E8] text-[#9B4E35]">
-                <Store className="size-5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-3 text-sm font-semibold text-[#713C2C]">
-                No pudimos cargar las visitas
-            </h3>
-            <p className="mt-1 max-w-sm text-xs leading-5 text-[#8D685B]">
-                Esta sección no está disponible por ahora. Las demás métricas siguen funcionando.
-            </p>
-            <button
-                type="button"
-                onClick={onRetry}
-                disabled={isRetrying}
-                className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#E6BCA5] bg-white px-4 py-2 text-sm font-semibold text-[#8C4A2F] transition hover:bg-[#FFF0E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C4A2F] disabled:cursor-wait disabled:opacity-70"
-            >
-                {isRetrying ? (
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                ) : (
-                    <RefreshCw className="size-4" aria-hidden="true" />
-                )}
-                Reintentar
-            </button>
-        </div>
+        <DashboardCardError
+            scene="customers"
+            title="No pudimos cargar las visitas"
+            description="Esta sección no está disponible por ahora. Las demás métricas siguen funcionando."
+            onRetry={onRetry}
+        />
     )
 }
 

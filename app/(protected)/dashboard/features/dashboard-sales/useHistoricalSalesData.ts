@@ -18,6 +18,5 @@ export function useHistoricalSalesData() {
         // Avoid a duplicate request when the protected layout hydrates or remounts.
         staleTime: 5 * 60 * 1000,
         refetchOnMount: false,
-        retry: 0,
     })
 }

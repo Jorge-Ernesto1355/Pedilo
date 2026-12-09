@@ -27,8 +27,5 @@ export function useSalesData(period: SalesPeriod) {
         // different period still creates a different query key and fetches once.
         staleTime: 5 * 60 * 1000,
         refetchOnMount: false,
-        // The cards expose an explicit retry action. Automatic retries delayed
-        // the error state and caused several requests after a single failure.
-        retry: 0,
     })
 }

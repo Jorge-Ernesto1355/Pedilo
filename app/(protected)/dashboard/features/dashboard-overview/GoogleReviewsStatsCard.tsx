@@ -10,14 +10,16 @@ import {
     TrendingDown,
     TrendingUp,
 } from 'lucide-react'
+import { DashboardCardError } from '../../components/DashboardCardError'
 import { useGoogleReviewsStats } from './useGoogleReviewsStats'
 import type { GoogleReviewsStatsPeriod } from './googleReviewsStats'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 export interface QRAnalyticsCardProps {
     totalScans: number
     uniqueClients: number
     percentageChange: number
-    onRetry?: () => void
+    onRetry?: () => unknown
     isLoading?: boolean
     rating?: number
     monthlyReviewsCount?: number
@@ -35,9 +37,9 @@ export function GoogleReviewsStatsCard({ period, enabled = true }: { period: Goo
                 totalScans={stats?.total_scans ?? 0}
                 uniqueClients={stats?.unique_visitors_estimated ?? 0}
                 percentageChange={stats?.comparison_percentage ?? 0}
-                onRetry={() => void statsQuery.refetch()}
+                onRetry={() => statsQuery.refetch()}
                 isLoading={statsQuery.isFetching}
-                isError={statsQuery.isError}
+                isError={isFailing(statsQuery)}
             />
         </div>
     )
@@ -87,7 +89,7 @@ export function QRAnalyticsCard({
                 {onRetry ? (
                     <button
                         type="button"
-                        onClick={onRetry}
+                        onClick={() => void onRetry()}
                         disabled={isRetrying}
                         className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#D7E1EF] bg-white px-3 py-2 text-xs font-semibold text-[#243556] transition hover:bg-[#F5F8FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2451C5]/25 disabled:cursor-wait disabled:opacity-60"
                     >
@@ -167,9 +169,13 @@ export function QRAnalyticsCard({
                     <h3 className="text-xs font-semibold text-[#243556]">Seguimiento del QR</h3>
                 </div>
                 {isError ? (
-                    <div className="mt-4 rounded-xl border border-dashed border-[#E4C5B7] bg-[#FFFAF7] px-4 py-4 text-center" role="alert">
-                        <p className="text-xs font-semibold text-[#713C2C]">No pudimos cargar los datos del QR</p>
-                        <p className="mt-1 text-[11px] leading-4 text-[#8D685B]">Las métricas se actualizarán al reintentar.</p>
+                    <div className="mt-4">
+                        <DashboardCardError
+                            compact
+                            title="No pudimos cargar los datos del QR"
+                            description="Las reseñas siguen visibles. Los escaneos se cargan en cuanto el servidor responda."
+                            onRetry={onRetry}
+                        />
                     </div>
                 ) : (
                     <div className="mt-4 grid grid-cols-3 divide-x divide-[#E8EEF6]">

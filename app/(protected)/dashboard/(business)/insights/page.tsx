@@ -8,17 +8,17 @@ import { useDashboardInsights } from '../../features/dashboard-insights/useDashb
 import { InsightsCard } from '../../features/dashboard-insights/InsightsCard'
 import { DashboardErrorState } from '../../components/DashboardErrorState'
 import { InsightsSkeleton } from '../../components/DashboardSkeletons'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 export default function InsightsPage() {
     const { range, setRange } = useDateRangeFilter()
     const insights = useDashboardInsights(range)
-    if (insights.isLoading) return <InsightsSkeleton />
-    if (insights.isError || !insights.data) {
+    if (insights.isLoading && !isFailing(insights)) return <InsightsSkeleton />
+    if (isFailing(insights) || !insights.data) {
         return (
             <main className="mx-auto max-w-[1200px] px-5 py-10 sm:px-8 lg:py-14">
                 <DashboardErrorState
-                    title="No pudimos cargar tus insights"
-                    description="No logramos preparar las recomendaciones para este periodo. Inténtalo nuevamente."
+                    screen="insights"
                     onRetry={() => void insights.refetch()}
                 />
             </main>

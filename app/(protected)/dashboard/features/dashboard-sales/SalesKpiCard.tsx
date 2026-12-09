@@ -32,12 +32,12 @@ export function SalesKpiCard({
     currency?: string
     isLoading?: boolean
     isError?: boolean
-    onRetry?: () => void
+    onRetry?: () => unknown
     historicalData?: HistoricalSalesResponse
     historicalIsLoading?: boolean
     historicalIsError?: boolean
     historicalIsRetrying?: boolean
-    onHistoricalRetry?: () => void
+    onHistoricalRetry?: () => unknown
 }) {
     const [comparisonOpen, setComparisonOpen] = useState(false)
 
@@ -49,6 +49,7 @@ export function SalesKpiCard({
                     title="Ventas no disponibles"
                     description="No pudimos consultar las ventas de este periodo. Las demás tarjetas siguen disponibles."
                     onRetry={onRetry}
+                    scene="sales"
                 />
             </SalesCardShell>
         )
@@ -123,6 +124,15 @@ export function SalesKpiCard({
                     formatValue={(value) => formatMoney(value, currency)}
                 />
             </p>
+            {(data.packagingFees ?? 0) > 0 && (
+                <p data-cy="sales-packaging-fees" className="mt-1.5 text-sm text-[#65738A]">
+                    Incluye{' '}
+                    <span className="font-semibold text-[#8A4300]">
+                        {formatMoney(data.packagingFees ?? 0, currency)}
+                    </span>{' '}
+                    de desechables cobrados
+                </p>
+            )}
             <div
                 className="mt-6 border-t border-[#DCE5F3] pt-5"
                 aria-label="Comparación con el periodo anterior"
@@ -189,7 +199,7 @@ function HistoricalSalesSummary({
     isLoading: boolean
     isError: boolean
     isRetrying: boolean
-    onRetry?: () => void
+    onRetry?: () => unknown
 }) {
     return (
         <div className="mt-5 border-t border-[#DCE5F3] pt-4" aria-label="Ventas históricas">
@@ -199,6 +209,7 @@ function HistoricalSalesSummary({
                     description="No pudimos cargar el acumulado histórico. Las demás métricas siguen disponibles."
                     onRetry={onRetry}
                     isRetrying={isRetrying}
+                    compact
                 />
             ) : isLoading || !data ? (
                 <div className="flex items-center gap-3 rounded-xl border border-[#DCE5F3] bg-[#EEF4FF] px-3.5 py-3">

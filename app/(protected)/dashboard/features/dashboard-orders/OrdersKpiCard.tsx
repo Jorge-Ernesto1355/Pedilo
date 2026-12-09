@@ -16,17 +16,8 @@ export function OrdersKpiCard({
     compact?: boolean
     isLoading?: boolean
     isError?: boolean
-    onRetry?: () => void
+    onRetry?: () => unknown
 }) {
-    if (isLoading) {
-        return (
-            <div className="flex items-center gap-3 rounded-2xl border border-[#DCE5F3] bg-white p-4 shadow-[0_8px_22px_rgb(20_48_105_/_0.055)]">
-                <span className="size-9 shrink-0 animate-pulse rounded-xl bg-[#EEF2F7]" />
-                <span className="h-8 w-40 animate-pulse rounded-lg bg-[#EEF2F7]" />
-            </div>
-        )
-    }
-
     if (isError) {
         return (
             <div className="rounded-2xl border border-[#DCE5F3] bg-white p-4 shadow-[0_8px_22px_rgb(20_48_105_/_0.055)]">
@@ -38,9 +29,19 @@ export function OrdersKpiCard({
                 </div>
                 <DashboardCardError
                     title="Pedidos no disponibles"
+                    scene="orders"
                     description="No pudimos cargar este indicador en este momento."
                     onRetry={onRetry}
                 />
+            </div>
+        )
+    }
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center gap-3 rounded-2xl border border-[#DCE5F3] bg-white p-4 shadow-[0_8px_22px_rgb(20_48_105_/_0.055)]">
+                <span className="size-9 shrink-0 animate-pulse rounded-xl bg-[#EEF2F7]" />
+                <span className="h-8 w-40 animate-pulse rounded-lg bg-[#EEF2F7]" />
             </div>
         )
     }

@@ -23,7 +23,6 @@ export function useAchievements({ enabled = true }: { enabled?: boolean } = {}) 
         // hace falta volver a pedirlos en cada montaje.
         staleTime: 60 * 1000,
         refetchOnWindowFocus: false,
-        retry: 1,
     })
 }
 

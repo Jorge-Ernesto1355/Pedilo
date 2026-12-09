@@ -203,7 +203,7 @@ describe('Store visits dashboard card', () => {
         expect(screen.getByText('Otras métricas siguen disponibles')).toBeInTheDocument()
         expect(screen.queryByText('0')).not.toBeInTheDocument()
         expect(apiGet).toHaveBeenCalledTimes(1)
-        fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Reintentar ahora' }))
 
         expect(await screen.findByText('12')).toBeInTheDocument()
         await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))

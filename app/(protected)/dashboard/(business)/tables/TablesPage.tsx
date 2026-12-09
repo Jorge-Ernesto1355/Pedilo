@@ -4,17 +4,15 @@ import { useState } from 'react'
 import Link from 'next/link'
 import {
     Armchair,
+    CircleCheck,
     Pencil,
     Plus,
     QrCode,
-    RefreshCw,
     Rows3,
     Trash2,
     Users,
     XCircle,
 } from 'lucide-react'
-import { normalizeApiError } from '@/app/auth/lib/client/api-error'
-import { getUserFriendlyError } from '@/src/lib/errors/user-friendly-error'
 import { formatMoney } from '../../features/dashboard-data/formatters'
 import { callCopy, useMinutesAgo } from '../../features/tables/TableAlerts'
 import { useTables } from '../../features/tables/useTables'
@@ -27,6 +25,8 @@ import {
 import { TableQrModal } from '../../features/tables/TableQrModal'
 import { TablesSkeleton } from '../../components/DashboardSkeletons'
 import { TableActivationSetting } from '../../features/tables/TableActivationSetting'
+import { DashboardErrorState } from '@/app/(protected)/dashboard/components/DashboardErrorState'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 type FormState = { mode: 'create' } | { mode: 'edit'; table: DiningTable } | null
 
@@ -39,7 +39,7 @@ export default function TablesPage() {
     const [deleting, setDeleting] = useState<DiningTable | null>(null)
     const [notice, setNotice] = useState('')
 
-    if (tables.isLoading) return <TablesSkeleton />
+    if (tables.isLoading && !isFailing(tables)) return <TablesSkeleton />
 
     const list = tables.data ?? []
     const seats = list.reduce((sum, table) => sum + table.capacity, 0)
@@ -132,23 +132,8 @@ export default function TablesPage() {
                     </div>
                 )}
 
-                {tables.isError ? (
-                    <div
-                        role="alert"
-                        className="rounded-2xl border border-[#F3C7C3] bg-[#FFF7F6] p-5 text-sm text-[#B42318]"
-                    >
-                        <p className="font-bold">No pudimos cargar tus mesas.</p>
-                        <p className="mt-1">
-                            {getUserFriendlyError(normalizeApiError(tables.error)).description}
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => void tables.refetch()}
-                            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 font-bold ring-1 ring-[#F3C7C3]"
-                        >
-                            <RefreshCw className="size-4" /> Reintentar
-                        </button>
-                    </div>
+                {isFailing(tables) ? (
+                    <DashboardErrorState screen="tables" onRetry={() => tables.refetch()} />
                 ) : list.length === 0 ? (
                     <section
                         data-testid="tables-empty"
@@ -193,168 +178,205 @@ export default function TablesPage() {
                         className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
                         aria-label="Mesas"
                     >
-                        {list.map((table) => (
-                            <li
-                                key={table.id}
-                                data-testid="table-card"
-                                data-table-number={table.number}
-                                data-table-status={table.session ? 'occupied' : 'free'}
-                                data-has-call={table.calls.length > 0}
-                                className={`flex flex-col rounded-2xl border bg-white ${
-                                    table.calls.length > 0
-                                        ? 'border-[#E58C80] ring-2 ring-[#FCDAD4]'
-                                        : (table.session?.pendingApprovalCount ?? 0) > 0 ||
-                                            table.moveRequests.length > 0
-                                          ? 'border-[#F2B77E] ring-2 ring-[#FFE3C7]'
-                                          : 'border-[#DCE5F3]'
-                                }`}
-                            >
-                                <Link
-                                    href={`/dashboard/tables/${table.id}`}
-                                    prefetch={false}
-                                    data-testid="table-open-detail"
-                                    aria-label={`Ver mesa ${table.number}`}
-                                    className="block rounded-t-2xl px-4 pb-3 pt-4 outline-none transition hover:bg-[#F8FAFD] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2451C5]"
+                        {list.map((table) => {
+                            // Libre y sin avisos: se distingue de un vistazo (verde, franja y
+                            // etiqueta sólida). Los avisos de llamada o pendientes mandan.
+                            const free =
+                                !table.session &&
+                                table.calls.length === 0 &&
+                                table.moveRequests.length === 0
+                            return (
+                                <li
+                                    key={table.id}
+                                    data-testid="table-card"
+                                    data-table-number={table.number}
+                                    data-table-status={table.session ? 'occupied' : 'free'}
+                                    data-has-call={table.calls.length > 0}
+                                    className={`flex flex-col rounded-2xl border ${
+                                        table.calls.length > 0
+                                            ? 'border-[#E58C80] bg-white ring-2 ring-[#FCDAD4]'
+                                            : (table.session?.pendingApprovalCount ?? 0) > 0 ||
+                                                table.moveRequests.length > 0
+                                              ? 'border-[#F2B77E] bg-white ring-2 ring-[#FFE3C7]'
+                                              : free
+                                                ? 'border-[#9FD8B3] border-t-4 border-t-[#1F9D55] bg-[#F3FBF6]'
+                                                : 'border-[#DCE5F3] bg-white'
+                                    }`}
                                 >
-                                    <span className="flex items-start justify-between gap-2">
-                                        <span>
-                                            <span className="block text-[11px] font-bold uppercase tracking-[.14em] text-[#8996A9]">
-                                                Mesa
+                                    <Link
+                                        href={`/dashboard/tables/${table.id}`}
+                                        prefetch={false}
+                                        data-testid="table-open-detail"
+                                        aria-label={`Ver mesa ${table.number}`}
+                                        className={`block rounded-t-2xl px-4 pb-3 outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2451C5] ${
+                                            free
+                                                ? 'pt-3.5 hover:bg-[#E8F6EE]'
+                                                : 'pt-4 hover:bg-[#F8FAFD]'
+                                        }`}
+                                    >
+                                        <span className="flex items-start justify-between gap-2">
+                                            <span>
+                                                <span className="block text-[11px] font-bold uppercase tracking-[.14em] text-[#8996A9]">
+                                                    Mesa
+                                                </span>
+                                                <span className="block font-display text-4xl font-bold leading-none tracking-[-.05em] text-[#10224A]">
+                                                    {table.number}
+                                                </span>
                                             </span>
-                                            <span className="block font-display text-4xl font-bold leading-none tracking-[-.05em] text-[#10224A]">
-                                                {table.number}
+                                            <span
+                                                data-testid="table-status"
+                                                className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-2 py-1 font-bold ${
+                                                    table.session
+                                                        ? 'bg-[#EAF0FF] text-[11px] text-[#1E40AF]'
+                                                        : 'bg-[#16803D] text-xs text-white'
+                                                }`}
+                                            >
+                                                {!table.session && (
+                                                    <CircleCheck
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                                {table.session ? 'Ocupada' : 'Libre'}
                                             </span>
                                         </span>
                                         <span
-                                            data-testid="table-status"
-                                            className={`mt-0.5 rounded-md px-2 py-1 text-[11px] font-bold ${
-                                                table.session
-                                                    ? 'bg-[#EAF0FF] text-[#1E40AF]'
-                                                    : 'bg-[#EAF8EF] text-[#16803D]'
-                                            }`}
+                                            data-testid="table-capacity"
+                                            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#53647D]"
                                         >
-                                            {table.session ? 'Ocupada' : 'Libre'}
+                                            <Users className="size-4 text-[#8996A9]" />
+                                            {formatCapacity(table.capacity)}
                                         </span>
-                                    </span>
-                                    <span
-                                        data-testid="table-capacity"
-                                        className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#53647D]"
-                                    >
-                                        <Users className="size-4 text-[#8996A9]" />
-                                        {formatCapacity(table.capacity)}
-                                    </span>
-                                    {table.session && (
-                                        <span
-                                            data-testid="table-session-total"
-                                            className="mt-1 block text-sm text-[#53647D]"
-                                        >
-                                            Cuenta{' '}
-                                            <strong className="text-[#10224A]">
-                                                {formatMoney(table.session.acceptedTotal, 'MXN')}
-                                            </strong>
-                                        </span>
-                                    )}
-                                    {table.today && (
-                                        <span
-                                            data-testid="table-today"
-                                            className="mt-2 block border-t border-[#EDF2F8] pt-2 text-xs text-[#65738A]"
-                                        >
-                                            Hoy ·{' '}
-                                            <strong
-                                                data-testid="table-today-count"
-                                                className="text-[#243556]"
+                                        {free && (
+                                            <span
+                                                data-testid="table-free-hint"
+                                                className="mt-1 block text-sm font-semibold text-[#16803D]"
                                             >
-                                                {table.today.accountsCount}{' '}
-                                                {table.today.accountsCount === 1 ? 'vez' : 'veces'}
-                                            </strong>{' '}
-                                            ·{' '}
-                                            <strong
-                                                data-testid="table-today-revenue"
-                                                className="text-[#243556]"
+                                                Lista para recibir comensales
+                                            </span>
+                                        )}
+                                        {table.session && (
+                                            <span
+                                                data-testid="table-session-total"
+                                                className="mt-1 block text-sm text-[#53647D]"
                                             >
-                                                {formatMoney(table.today.revenue, 'MXN')}
-                                            </strong>
-                                        </span>
-                                    )}
-                                    {table.calls.map((call) => (
-                                        <span
-                                            key={call.id}
-                                            data-testid="table-call-badge"
-                                            data-call-type={call.type}
-                                            className="mt-2 flex items-center gap-1.5 rounded-md bg-[#FFECE8] px-2 py-1 text-xs font-bold text-[#9A2A1F]"
-                                        >
-                                            <span className="size-1.5 shrink-0 rounded-full bg-[#D6452F]" />
-                                            {callCopy[call.type].label} · {ago(call.createdAt)}
-                                        </span>
-                                    ))}
-                                    {table.session?.needsVerification && (
-                                        <span
-                                            data-testid="table-verify-badge"
-                                            className="mt-2 flex items-center gap-1.5 rounded-md bg-[#FFF1E3] px-2 py-1 text-xs font-bold text-[#9A4A05]"
-                                        >
-                                            <span className="size-1.5 shrink-0 rounded-full bg-[#E07B16]" />
-                                            Mesa libre: verificar
-                                        </span>
-                                    )}
-                                    {table.session?.stale && (
-                                        <span
-                                            data-testid="table-stale-badge"
-                                            className="mt-2 flex items-center gap-1.5 rounded-md bg-[#F1F4F9] px-2 py-1 text-xs font-bold text-[#53647D]"
-                                        >
-                                            Cuenta antigua sin cerrar
-                                        </span>
-                                    )}
-                                    {table.moveRequests.length > 0 && (
-                                        <span
-                                            data-testid="table-move-badge"
-                                            className="mt-2 flex items-center gap-1.5 rounded-md bg-[#EEF3FF] px-2 py-1 text-xs font-bold text-[#1E40AF]"
-                                        >
-                                            Cambio de mesa por aprobar
-                                        </span>
-                                    )}
-                                    {(table.session?.pendingApprovalCount ?? 0) > 0 && (
-                                        <span
-                                            data-testid="table-pending-count"
-                                            className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-[#FFF1E3] px-2 py-1 text-xs font-bold text-[#9A4A05]"
-                                        >
-                                            <span className="size-1.5 rounded-full bg-[#E07A12]" />
-                                            {table.session!.pendingApprovalCount} por aceptar
-                                        </span>
-                                    )}
-                                </Link>
-                                <div className="mt-auto flex items-center border-t border-[#EDF2F8] p-1.5">
-                                    <button
-                                        type="button"
-                                        data-testid="table-qr-open"
-                                        onClick={() => setQrTableId(table.id)}
-                                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-[#1E40AF] transition hover:bg-[#EEF3FF]"
+                                                Cuenta{' '}
+                                                <strong className="text-[#10224A]">
+                                                    {formatMoney(
+                                                        table.session.acceptedTotal,
+                                                        'MXN',
+                                                    )}
+                                                </strong>
+                                            </span>
+                                        )}
+                                        {table.today && (
+                                            <span
+                                                data-testid="table-today"
+                                                className="mt-2 block border-t border-[#EDF2F8] pt-2 text-xs text-[#65738A]"
+                                            >
+                                                Hoy ·{' '}
+                                                <strong
+                                                    data-testid="table-today-count"
+                                                    className="text-[#243556]"
+                                                >
+                                                    {table.today.accountsCount}{' '}
+                                                    {table.today.accountsCount === 1
+                                                        ? 'vez'
+                                                        : 'veces'}
+                                                </strong>{' '}
+                                                ·{' '}
+                                                <strong
+                                                    data-testid="table-today-revenue"
+                                                    className="text-[#243556]"
+                                                >
+                                                    {formatMoney(table.today.revenue, 'MXN')}
+                                                </strong>
+                                            </span>
+                                        )}
+                                        {table.calls.map((call) => (
+                                            <span
+                                                key={call.id}
+                                                data-testid="table-call-badge"
+                                                data-call-type={call.type}
+                                                className="mt-2 flex items-center gap-1.5 rounded-md bg-[#FFECE8] px-2 py-1 text-xs font-bold text-[#9A2A1F]"
+                                            >
+                                                <span className="size-1.5 shrink-0 rounded-full bg-[#D6452F]" />
+                                                {callCopy[call.type].label} · {ago(call.createdAt)}
+                                            </span>
+                                        ))}
+                                        {table.session?.needsVerification && (
+                                            <span
+                                                data-testid="table-verify-badge"
+                                                className="mt-2 flex items-center gap-1.5 rounded-md bg-[#FFF1E3] px-2 py-1 text-xs font-bold text-[#9A4A05]"
+                                            >
+                                                <span className="size-1.5 shrink-0 rounded-full bg-[#E07B16]" />
+                                                Mesa libre: verificar
+                                            </span>
+                                        )}
+                                        {table.session?.stale && (
+                                            <span
+                                                data-testid="table-stale-badge"
+                                                className="mt-2 flex items-center gap-1.5 rounded-md bg-[#F1F4F9] px-2 py-1 text-xs font-bold text-[#53647D]"
+                                            >
+                                                Cuenta antigua sin cerrar
+                                            </span>
+                                        )}
+                                        {table.moveRequests.length > 0 && (
+                                            <span
+                                                data-testid="table-move-badge"
+                                                className="mt-2 flex items-center gap-1.5 rounded-md bg-[#EEF3FF] px-2 py-1 text-xs font-bold text-[#1E40AF]"
+                                            >
+                                                Cambio de mesa por aprobar
+                                            </span>
+                                        )}
+                                        {(table.session?.pendingApprovalCount ?? 0) > 0 && (
+                                            <span
+                                                data-testid="table-pending-count"
+                                                className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-[#FFF1E3] px-2 py-1 text-xs font-bold text-[#9A4A05]"
+                                            >
+                                                <span className="size-1.5 rounded-full bg-[#E07A12]" />
+                                                {table.session!.pendingApprovalCount} por aceptar
+                                            </span>
+                                        )}
+                                    </Link>
+                                    <div
+                                        className={`mt-auto flex items-center border-t p-1.5 ${
+                                            free ? 'border-[#D5EEDD]' : 'border-[#EDF2F8]'
+                                        }`}
                                     >
-                                        <QrCode className="size-4" />
-                                        QR
-                                    </button>
-                                    <button
-                                        data-tooltip="Edita esta mesa"
-                                        type="button"
-                                        data-testid="table-edit-open"
-                                        aria-label={`Editar mesa ${table.number}`}
-                                        onClick={() => setForm({ mode: 'edit', table })}
-                                        className="grid size-9 place-items-center rounded-lg text-[#53647D] transition hover:bg-[#F3F6FB] hover:text-[#10224A]"
-                                    >
-                                        <Pencil className="size-4" />
-                                    </button>
-                                    <button
-                                        data-tooltip="Elimina esta mesa"
-                                        type="button"
-                                        data-testid="table-delete-open"
-                                        aria-label={`Eliminar mesa ${table.number}`}
-                                        onClick={() => setDeleting(table)}
-                                        className="grid size-9 place-items-center rounded-lg text-[#B42318] transition hover:bg-[#FFF4F2]"
-                                    >
-                                        <Trash2 className="size-4" />
-                                    </button>
-                                </div>
-                            </li>
-                        ))}
+                                        <button
+                                            type="button"
+                                            data-testid="table-qr-open"
+                                            onClick={() => setQrTableId(table.id)}
+                                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-[#1E40AF] transition hover:bg-[#EEF3FF]"
+                                        >
+                                            <QrCode className="size-4" />
+                                            QR
+                                        </button>
+                                        <button
+                                            data-tooltip="Edita esta mesa"
+                                            type="button"
+                                            data-testid="table-edit-open"
+                                            aria-label={`Editar mesa ${table.number}`}
+                                            onClick={() => setForm({ mode: 'edit', table })}
+                                            className="grid size-9 place-items-center rounded-lg text-[#53647D] transition hover:bg-[#F3F6FB] hover:text-[#10224A]"
+                                        >
+                                            <Pencil className="size-4" />
+                                        </button>
+                                        <button
+                                            data-tooltip="Elimina esta mesa"
+                                            type="button"
+                                            data-testid="table-delete-open"
+                                            aria-label={`Eliminar mesa ${table.number}`}
+                                            onClick={() => setDeleting(table)}
+                                            className="grid size-9 place-items-center rounded-lg text-[#B42318] transition hover:bg-[#FFF4F2]"
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </button>
+                                    </div>
+                                </li>
+                            )
+                        })}
                     </ul>
                 )}
             </div>

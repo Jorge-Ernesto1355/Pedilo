@@ -15,10 +15,12 @@ import { useHistoricalSalesData } from '../../features/dashboard-sales/useHistor
 import { SalesPointsTable } from '../../features/dashboard-sales/SalesPointsTable'
 import { OrdersKpiCard } from '../../features/dashboard-orders/OrdersKpiCard'
 import { DashboardCardError } from '../../components/DashboardCardError'
+import { DashboardErrorState } from '../../components/DashboardErrorState'
 import { SalesAccountingNotice } from '../../features/dashboard-sales/SalesAccountingNotice'
 import { useSeedServerKpis } from '../../features/dashboard-overview/useSeedServerKpis'
 import type { OverviewInitialData } from '../../features/dashboard-overview/getOverviewInitialData'
 import type { DateRange } from '../../features/dashboard-data/dashboardData.types'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 // recharts se descarga aparte: ganancias, ticket e históricas (normalmente ya en caché
 // desde el resumen) se pintan sin esperar a la librería de gráficas.
@@ -73,8 +75,22 @@ function SalesSections({
     const historicalSales = useHistoricalSalesData()
     const averageTicket = useAverageTicketData(range)
     // Datos del periodo anterior mientras llega el nuevo (ver keepPreviousInScope).
-    const showingPreviousPeriod =
-        sales.isPlaceholderData || trend.isPlaceholderData || averageTicket.isPlaceholderData
+    // Una tarjeta en error se muestra como error, no como periodo anterior atenuado.
+    const showingPreviousPeriod = [sales, trend, averageTicket].some(
+        (query) => query.isPlaceholderData && !isFailing(query),
+    )
+
+    // Si no llegó nada (ventas, tendencia ni ticket), una sola escena en lugar de tres errores.
+    if (isFailing(sales) && isFailing(trend) && isFailing(averageTicket)) {
+        return (
+            <DashboardErrorState
+                screen="sales"
+                onRetry={() =>
+                    Promise.all([sales.refetch(), trend.refetch(), averageTicket.refetch()])
+                }
+            />
+        )
+    }
 
     return (
         <div
@@ -87,29 +103,29 @@ function SalesSections({
                         data={sales.data}
                         currency={currency}
                         isLoading={sales.isLoading}
-                        isError={sales.isError}
-                        onRetry={() => void sales.refetch()}
+                        isError={isFailing(sales)}
+                        onRetry={() => sales.refetch()}
                         historicalData={historicalSales.data}
                         historicalIsLoading={historicalSales.isLoading}
-                        historicalIsError={historicalSales.isError}
+                        historicalIsError={isFailing(historicalSales)}
                         historicalIsRetrying={historicalSales.isFetching}
-                        onHistoricalRetry={() => void historicalSales.refetch()}
+                        onHistoricalRetry={() => historicalSales.refetch()}
                     />
                 </div>
                 <TrendKpiCard
                     data={trend.data}
                     currency={currency}
                     isLoading={trend.isLoading}
-                    isError={trend.isError}
+                    isError={isFailing(trend)}
                     isRetrying={trend.isFetching}
-                    onRetry={() => void trend.refetch()}
+                    onRetry={() => trend.refetch()}
                 />
                 <AverageTicketKpiCard
                     data={averageTicket.data?.data}
                     currency={averageTicket.data?.data.currency || currency}
                     isLoading={averageTicket.isLoading}
-                    isError={averageTicket.isError}
-                    onRetry={() => void averageTicket.refetch()}
+                    isError={isFailing(averageTicket)}
+                    onRetry={() => averageTicket.refetch()}
                 />
             </section>
             <section aria-label="Indicadores secundarios">
@@ -117,8 +133,8 @@ function SalesSections({
                     data={{ total: sales.data?.ordersCount ?? 0, recent: [] }}
                     compact
                     isLoading={sales.isLoading}
-                    isError={sales.isError}
-                    onRetry={() => void sales.refetch()}
+                    isError={isFailing(sales)}
+                    onRetry={() => sales.refetch()}
                 />
             </section>
             {trend.data ? (
@@ -142,13 +158,14 @@ function SalesSections({
                         </div>
                     ) : null}
                 </section>
-            ) : trend.isError ? (
+            ) : isFailing(trend) ? (
                 <section className="rounded-2xl border border-[#DCE5F3] bg-white p-5 shadow-[0_8px_22px_rgb(20_48_105_/_0.055)] sm:p-6">
                     <h2 className="font-display text-lg text-[#12234A]">Ventas por periodo</h2>
                     <DashboardCardError
                         title="Gráfica de ventas no disponible"
+                        scene="overview"
                         description="No pudimos cargar los datos de este periodo."
-                        onRetry={() => void trend.refetch()}
+                        onRetry={() => trend.refetch()}
                     />
                 </section>
             ) : (

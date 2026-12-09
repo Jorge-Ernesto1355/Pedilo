@@ -53,6 +53,7 @@ import {
     LoyaltyMetrics,
     LoyaltyProgress,
 } from '../../features/customers/loyalty/LoyaltyCustomerParts'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 const LoyaltyCardPanel = dynamic(
     () =>
         import('../../features/customers/loyalty/LoyaltyCardPanel').then(
@@ -151,7 +152,7 @@ export default function CustomersPage() {
     )
     const restaurantName = business.data?.name ?? 'Restaurante'
 
-    if (query.isLoading) return <CustomersSkeleton />
+    if (query.isLoading && !isFailing(query)) return <CustomersSkeleton />
 
     function openCreate() {
         setOpenCustomerMenu(null)
@@ -321,10 +322,9 @@ export default function CustomersPage() {
                         aria-busy={query.isPlaceholderData}
                         className={`space-y-6 transition-opacity duration-200 ${query.isPlaceholderData ? 'opacity-60' : ''}`}
                     >
-                        {query.isError ? (
+                        {isFailing(query) ? (
                             <DashboardErrorState
-                                title="No pudimos cargar tus clientes"
-                                description="No logramos obtener la lista de clientes. Revisa tu conexión e inténtalo nuevamente."
+                                screen="customers"
                                 onRetry={() => void query.refetch()}
                             />
                         ) : query.data?.customers.length === 0 ? (
@@ -348,12 +348,12 @@ export default function CustomersPage() {
                                     {query.data?.customers.map((customer) => (
                                         <div
                                             key={customer.id}
-                                            className="flex flex-col gap-4 p-4 transition hover:bg-[#FBFCFF] sm:flex-row sm:items-center sm:px-5"
+                                            className="relative flex flex-col gap-4 p-4 transition hover:bg-[#FBFCFF] sm:flex-row sm:items-center sm:px-5"
                                         >
                                             <button
                                                 type="button"
                                                 onClick={() => setSelected(customer)}
-                                                className="min-w-0 flex-1 text-left"
+                                                className="min-w-0 flex-1 pr-11 text-left sm:pr-0"
                                             >
                                                 <p className="truncate font-bold text-[#12234A]">
                                                     {customer.name}
@@ -404,7 +404,7 @@ export default function CustomersPage() {
                                                 </div>
                                             </div>
                                             <div
-                                                className="relative flex justify-end border-t border-[#EEF2F7] pt-2 sm:border-0 sm:pt-0"
+                                                className="absolute right-3 top-3 sm:relative sm:right-auto sm:top-auto"
                                                 data-customer-actions={customer.id}
                                             >
                                                 <button
@@ -639,7 +639,7 @@ export default function CustomersPage() {
                                 </p>
                                 <p className="-mt-2 text-xs text-[#8996A9]">
                                     El teléfono es opcional y se usa para contactar al cliente. Si
-                                    lo agregas, escribe 9 o 10 números juntos.
+                                    lo agregas, escribe los 10 dígitos juntos.
                                 </p>
                                 <input
                                     value={form.phone}
@@ -649,8 +649,12 @@ export default function CustomersPage() {
                                             phone: sanitizePhoneInput(event.target.value),
                                         })
                                     }
-                                    placeholder="Teléfono"
-                                    inputMode="tel"
+                                    placeholder="Teléfono (10 dígitos)"
+                                    type="tel"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    maxLength={10}
+                                    autoComplete="tel-national"
                                     className="w-full rounded-xl border px-3.5 py-3 text-sm"
                                 />
                                 {backendPhoneError && (

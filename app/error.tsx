@@ -6,14 +6,15 @@ import { PediloErrorScreen } from './components/PediloErrorScreen'
 
 export default function ErrorBoundary({
     error,
-    reset,
+    retry,
 }: {
     error: Error & { digest?: string }
-    reset: () => void
+    /** Vuelve a pedir los datos y a pintar la página (preferido sobre `reset`). */
+    retry: () => void
 }) {
     useEffect(() => {
         posthog.captureException(error)
     }, [error])
 
-    return <PediloErrorScreen reset={reset} />
+    return <PediloErrorScreen reset={retry} />
 }
