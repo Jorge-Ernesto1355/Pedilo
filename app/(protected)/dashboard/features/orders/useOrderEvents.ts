@@ -23,6 +23,7 @@ import {
     parseTablesUpdatedEvent,
 } from './services/orderEvents'
 import { playOrderSound, stopOrderSound, unlockOrderSound } from './services/orderSound'
+import { reportNetworkFailure, reportServerResponse } from '@/src/lib/offline/connectivity'
 
 function isOrder(value: Order, id: string, businessId: string) {
     return (
@@ -193,6 +194,7 @@ export function useOrderEvents() {
                     await readOrderEventStream({
                         signal: controller.signal,
                         onOpen: () => {
+                            reportServerResponse()
                             const wasReconnect = successfulConnections > 0
                             successfulConnections += 1
                             attempt = 0
@@ -231,6 +233,9 @@ export function useOrderEvents() {
                             )
                         break
                     }
+                    // Se cortó sin respuesta del servidor: puede ser que se fue el internet. Es lo
+                    // primero en enterarse (la comanda no pide nada más mientras tanto).
+                    if (!(error instanceof OrderEventsHttpError)) reportNetworkFailure()
                     attempt += 1
                     useOrderEventsStore.getState().setReconnectAttempts(attempt)
                     useOrderEventsStore.getState().setConnection('reconnecting')

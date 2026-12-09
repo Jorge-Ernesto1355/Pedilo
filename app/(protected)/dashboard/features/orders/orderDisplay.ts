@@ -1,4 +1,4 @@
-import type { OrderItem } from '@/src/lib/api/order-types'
+import type { Order, OrderItem } from '@/src/lib/api/order-types'
 
 export type GroupedOrderOption = {
     name: string
@@ -47,3 +47,16 @@ export function groupOrderOptions(options: OrderItem['options'] = []): OrderOpti
 
 // La comanda usa el mismo texto que vio quien capturó el pedido.
 export { removedIngredientsLabel } from '@/app/menu/[slug]/features/public-menu/removedIngredients'
+
+/**
+ * Número que se muestra de un pedido: el oficial (#052); el temporal (T-3) si espera conexión
+ * para enviarse; "#…" mientras se guarda por primera vez.
+ */
+export function orderNumberLabel(
+    order: Pick<Order, 'orderNumber' | 'provisionalNumber' | 'creationState'>,
+): string {
+    if (order.orderNumber > 0) return `#${String(order.orderNumber).padStart(3, '0')}`
+    if (order.creationState === 'uncertain' && order.provisionalNumber)
+        return `T-${order.provisionalNumber}`
+    return '#…'
+}

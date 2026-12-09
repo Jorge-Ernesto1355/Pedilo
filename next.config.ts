@@ -31,6 +31,15 @@ const nextConfig: NextConfig = {
     async headers() {
         return [
             {
+                // Service worker de la comanda sin internet: el navegador siempre revisa si hay
+                // una versión nueva.
+                source: '/sw.js',
+                headers: [
+                    { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+                    { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+                ],
+            },
+            {
                 // Link privado de la tarjeta de lealtad: no se indexa, no se guarda en cachés
                 // y no se filtra a otros sitios por Referer.
                 source: '/tarjeta/:token',

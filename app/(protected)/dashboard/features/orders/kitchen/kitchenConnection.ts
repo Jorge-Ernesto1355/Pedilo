@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import type { Order } from '@/src/lib/api/order-types'
+import { useConnectivity } from '@/src/lib/offline/useConnectivity'
 import { buildKitchenColumns, KITCHEN_COLUMNS } from './kitchenRules'
 
 // Cocina sin conexión: avisa si falta internet o si el servidor no responde, y conserva en el
@@ -9,22 +10,12 @@ import { buildKitchenColumns, KITCHEN_COLUMNS } from './kitchenRules'
 
 export type KitchenConnection = 'online' | 'offline' | 'unavailable'
 
-function subscribe(onChange: () => void) {
-    window.addEventListener('online', onChange)
-    window.addEventListener('offline', onChange)
-    return () => {
-        window.removeEventListener('online', onChange)
-        window.removeEventListener('offline', onChange)
-    }
-}
-
-/** El navegador sabe si perdió la red; en el servidor se asume conectado. */
+/**
+ * ¿Hay internet? No solo red: con el WiFi encendido pero sin servicio también cuenta como sin
+ * conexión (ver connectivity.ts). En el servidor se asume conectado.
+ */
 export function useOnlineStatus() {
-    return useSyncExternalStore(
-        subscribe,
-        () => navigator.onLine,
-        () => true,
-    )
+    return useConnectivity().online
 }
 
 /**
@@ -37,8 +28,11 @@ export function connectionState(input: { online: boolean; serverFailing: boolean
     return 'online' satisfies KitchenConnection
 }
 
-/** Pedidos guardados por etapa: los primeros de cada columna (los que más esperan). */
-export const SNAPSHOT_PER_COLUMN = 10
+/**
+ * Pedidos guardados por etapa: los primeros de cada columna (los que más esperan). Alcanza para
+ * seguir cocinando varias horas sin internet.
+ */
+export const SNAPSHOT_PER_COLUMN = 40
 /** Una copia más vieja que esto ya no sirve para cocinar. */
 export const SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000
 
@@ -65,6 +59,7 @@ export function trimForSnapshot(order: Order): Order {
         notes: order.notes,
         subtotal: 0,
         total: 0,
+        deviceCopy: true,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         handedOverAt: order.handedOverAt ?? null,
@@ -79,6 +74,7 @@ export function trimForSnapshot(order: Order): Order {
                 groupName: option.groupName,
             })),
             removedIngredients: item.removedIngredients,
+            notes: item.notes,
         })),
     }
 }

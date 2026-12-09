@@ -14,6 +14,8 @@ export type OrderDraft = {
     notes: string
     fulfillmentType: RestaurantFulfillmentType
     loyaltyRewardId: string | null
+    /** El personal quitó el cobro de desechables. */
+    packagingWaived?: boolean
     table?: { id: string; number: number; sessionId: string | null }
 }
 

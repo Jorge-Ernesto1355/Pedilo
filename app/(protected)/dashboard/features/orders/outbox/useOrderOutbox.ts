@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
 import type { Order } from '@/src/lib/api/order-types'
+import { useConnectivity } from '@/src/lib/offline/useConnectivity'
 import { inFlightOutboxOrders } from './outboxCache'
 import { enqueueOrder, isSending, sendOutboxEntry, type EnqueueInput } from './orderOutboxEngine'
 import { selectScopedEntries, useOrderOutboxStore, type OutboxEntry } from './orderOutboxStore'
@@ -68,10 +69,6 @@ export function useRetryOutboxEntry() {
 /** Otra pestaña podría estar enviándola: se revisa cada tanto si dejó de hacerlo. */
 const FOREIGN_SENDING_CHECK_MS = 5_000
 
-function isOnline() {
-    return typeof navigator === 'undefined' || navigator.onLine !== false
-}
-
 /**
  * Motor de la bandeja (uno por pestaña, montado en el área protegida): reenvía las órdenes
  * pendientes cuando les toca, al volver la conexión y al regresar a la pestaña.
@@ -81,8 +78,10 @@ export function useOrderOutboxRunner() {
     const hydrated = useOrderOutboxStore((state) => state.hydrated)
     const persistent = useOrderOutboxStore((state) => state.persistent)
     const entries = useScopedOutboxEntries()
-    const [online, setOnline] = useState(isOnline)
+    // Conexión real (no solo red): con el WiFi encendido pero sin internet no se insiste.
+    const { online } = useConnectivity()
     const [tick, setTick] = useState(0)
+    const draining = useRef(false)
 
     useEffect(() => {
         const store = useOrderOutboxStore.getState()
@@ -107,28 +106,26 @@ export function useOrderOutboxRunner() {
         }
     }, [hydrated, userId])
 
+    // Al volver la conexión no se espera el turno de cada orden: se envían ya.
+    const wasOnline = useRef(online)
+    useEffect(() => {
+        const cameBack = online && !wasOnline.current
+        wasOnline.current = online
+        if (!cameBack) return
+        const store = useOrderOutboxStore.getState()
+        for (const entry of Object.values(store.entries)) {
+            if (entry.status === 'waiting') store.patch(entry.id, { nextAttemptAt: Date.now() })
+        }
+    }, [online])
+
     useEffect(() => {
         const wake = () => setTick((value) => value + 1)
-        const onOnline = () => {
-            setOnline(true)
-            // Al volver la conexión no se espera el turno de cada orden: se envían ya.
-            const store = useOrderOutboxStore.getState()
-            for (const entry of Object.values(store.entries)) {
-                if (entry.status === 'waiting') store.patch(entry.id, { nextAttemptAt: Date.now() })
-            }
-            wake()
-        }
-        const onOffline = () => setOnline(false)
         const onVisible = () => {
             if (document.visibilityState === 'visible') wake()
         }
-        window.addEventListener('online', onOnline)
-        window.addEventListener('offline', onOffline)
         window.addEventListener('focus', wake)
         document.addEventListener('visibilitychange', onVisible)
         return () => {
-            window.removeEventListener('online', onOnline)
-            window.removeEventListener('offline', onOffline)
             window.removeEventListener('focus', wake)
             document.removeEventListener('visibilitychange', onVisible)
         }
@@ -138,6 +135,7 @@ export function useOrderOutboxRunner() {
         if (!hydrated) return
         const now = Date.now()
         let nextWake = Number.POSITIVE_INFINITY
+        const due: string[] = []
         for (const entry of entries) {
             const sendingHere = isSending(entry.id)
             if (entry.status === 'sending') {
@@ -153,10 +151,23 @@ export function useOrderOutboxRunner() {
             // El envío que acaba de fallar puede seguir cerrándose: siempre queda una alarma
             // puesta para su próximo turno, nunca se queda esperando para siempre.
             if (entry.nextAttemptAt <= now && !sendingHere) {
-                void sendOutboxEntry(entry.id, { client })
+                due.push(entry.id)
             } else {
                 nextWake = Math.min(nextWake, Math.max(entry.nextAttemptAt, now + 250))
             }
+        }
+        // Una a la vez y de la más vieja a la más nueva (`entries` ya viene así): al volver la
+        // conexión, los números oficiales quedan en el orden en que se tomaron las órdenes.
+        if (due.length > 0 && !draining.current) {
+            draining.current = true
+            void (async () => {
+                try {
+                    for (const id of due) await sendOutboxEntry(id, { client })
+                } finally {
+                    draining.current = false
+                    setTick((value) => value + 1)
+                }
+            })()
         }
         if (!Number.isFinite(nextWake)) return
         const timer = window.setTimeout(

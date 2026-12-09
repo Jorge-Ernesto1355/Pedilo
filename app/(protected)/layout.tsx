@@ -13,6 +13,7 @@ import { GlobalNewOrderButton } from './GlobalNewOrderButton'
 import { TableAlertsDock } from './dashboard/features/tables/TableAlertsDock'
 import { StockAlertsRuntime } from './dashboard/inventory/StockAlertsRuntime'
 import { AchievementsRuntime } from './dashboard/features/achievements/AchievementsRuntime'
+import { OfflineRuntime } from './dashboard/features/offline/OfflineRuntime'
 
 function toInitialBusiness(
     result: Awaited<ReturnType<typeof getCurrentBusiness>>,
@@ -21,9 +22,7 @@ function toInitialBusiness(
     if (result.unavailable) return undefined
     if (!result.exists) return null
     const business = result.business
-    return business && typeof business.id === 'string'
-        ? (business as CurrentBusiness)
-        : undefined
+    return business && typeof business.id === 'string' ? (business as CurrentBusiness) : undefined
 }
 
 export default async function ProtectedLayout({ children }: { children: ReactNode }) {
@@ -48,6 +47,7 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
                 <TableAlertsDock />
                 <div className="dashboard-shell min-h-screen">
                     <DashboardNav />
+                    <OfflineRuntime />
                     <div id="main-content" tabIndex={-1}>
                         {children}
                     </div>

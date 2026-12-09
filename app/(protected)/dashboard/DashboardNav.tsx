@@ -1,20 +1,13 @@
 'use client'
 
 import { createPortal } from 'react-dom'
+import { ConnectionStatusIndicator } from './ConnectionStatusIndicator'
+import { useImageAvailable } from '@/app/components/ui/useImageAvailable'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-    Armchair,
-    Boxes,
-    ChevronDown,
-    LayoutDashboard,
-    Menu,
-    ShoppingBag,
-    Volume2,
-    VolumeX,
-} from 'lucide-react'
+import { Armchair, Boxes, ChevronDown, LayoutDashboard, Menu, ShoppingBag } from 'lucide-react'
 import { notify } from '@/src/lib/notifications/notify'
 import { usePathname } from 'next/navigation'
 import { useAuthStore } from '@/store/authStore'
@@ -22,24 +15,25 @@ import { useCurrentBusiness } from '@/app/(protected)/create-menu/features/busin
 import posthog from 'posthog-js'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
 import { useOpenStockAlerts } from './inventory/useInventory'
-import { getOrderSoundPreferenceKey } from './features/orders/services/orderEvents'
 import { DashboardNavSkeleton } from '@/components/AppLoadingSkeleton'
 import { IntentLink } from './components/IntentLink'
 import { DashboardMoreMenu, DashboardMoreTab } from './components/DashboardMoreMenu'
 import { HelpSearchTrigger } from './features/help/HelpSearchTrigger'
-import {
-    tableAlertsCount,
-    useTableAlerts,
-} from './features/tables/TableAlertsDock'
+import { tableAlertsCount, useTableAlerts } from './features/tables/TableAlertsDock'
+import { NavTour } from './features/nav-tour/NavTour'
+import { useConnectivity } from '@/src/lib/offline/useConnectivity'
+import { clearOfflineData } from '@/src/lib/offline/serviceWorker'
+import type { NavTourStepId } from './features/nav-tour/navTourStorage'
 
 // Lo que se usa en cada turno va siempre a la vista. Productos, Ventas, Clientes, Descuentos y
 // Logros viven en "Más" (ver DashboardMoreMenu).
+// Pedidos es lo principal: va al centro (en el celular, la tercera de cinco con «Más»).
 const links = [
-    { href: '/dashboard', label: 'Resumen', icon: LayoutDashboard },
-    { href: '/dashboard/orders', label: 'Pedidos', icon: ShoppingBag },
-    { href: '/dashboard/tables', label: 'Mesas', icon: Armchair },
-    { href: '/dashboard/inventory', label: 'Inventario', icon: Boxes },
-]
+    { href: '/dashboard', label: 'Resumen', icon: LayoutDashboard, tour: 'resumen' },
+    { href: '/dashboard/tables', label: 'Mesas', icon: Armchair, tour: 'mesas' },
+    { href: '/dashboard/orders', label: 'Pedidos', icon: ShoppingBag, tour: 'pedidos' },
+    { href: '/dashboard/inventory', label: 'Inventario', icon: Boxes, tour: 'inventario' },
+] satisfies { href: string; label: string; icon: unknown; tour: NavTourStepId }[]
 
 // Por debajo de este ancho la barra solo muestra íconos; el nombre va en aria-label y title.
 const NAV_LABEL_CLASS = 'hidden min-[1180px]:inline'
@@ -60,40 +54,22 @@ export function DashboardNav() {
     const pathname = usePathname()
     const queryClient = useQueryClient()
     const clearUser = useAuthStore((state) => state.clearUser)
-    const businessId = useAuthStore((state) => state.user?.businessId)
     const authUser = useAuthStore((state) => state.user)
     const unseenCount = useOrderEventsStore((state) => state.unseenOrderIds.length)
     // Mesas que llaman, pedidos por QR por aceptar y solicitudes de cambio.
     const tableAlerts = tableAlertsCount(useTableAlerts().data)
-    const soundEnabled = useOrderEventsStore((state) => state.soundEnabled)
-    const setSoundEnabled = useOrderEventsStore((state) => state.setSoundEnabled)
-    const connectionStatus = useOrderEventsStore((state) => state.connectionStatus)
     const stockAlertCount = useOpenStockAlerts().data?.length ?? 0
     const businessQuery = useCurrentBusiness()
+    // Sin internet solo Pedidos funciona: las demás secciones se ven apagadas (y el clic se
+    // detiene en OfflineRuntime con una explicación).
+    const { online } = useConnectivity()
+    const offlineDim = online ? '' : 'opacity-40'
     const [accountMenuOpen, setAccountMenuOpen] = useState(false)
     const [isLoggingOut, setIsLoggingOut] = useState(false)
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 })
     const accountMenuRef = useRef<HTMLDivElement>(null)
     const accountMenuPortalRef = useRef<HTMLDivElement>(null)
     const accountButtonRef = useRef<HTMLButtonElement>(null)
-    const connectionIndicator = connectionStatus === 'connected'
-        ? {
-              color: 'bg-[#2E9B62]',
-              label: 'Conectado',
-              description: 'Las nuevas órdenes se actualizan en tiempo real.',
-          }
-        : connectionStatus === 'error'
-          ? {
-                color: 'bg-[#C94040]',
-                label: 'Sin conexión',
-                description: 'No se pudo conectar al tiempo real. Las órdenes no se actualizarán automáticamente.',
-            }
-          : {
-                color: 'bg-[#D49A22]',
-                label: 'Conectando',
-                description: 'Estamos intentando conectar las actualizaciones en tiempo real.',
-            }
-
     function updateMenuPosition() {
         const button = accountButtonRef.current
         if (!button) return
@@ -140,6 +116,9 @@ export function DashboardNav() {
             })
             posthog.reset()
             queryClient.clear()
+            // La copia de Pedidos y el catálogo guardados para usarse sin internet son de esta
+            // cuenta. Las órdenes sin enviar se quedan: se envían al volver a iniciar sesión.
+            await clearOfflineData()
             clearUser()
             window.location.replace('/auth/login')
         } catch {
@@ -154,7 +133,9 @@ export function DashboardNav() {
     // Keep showing the cached business while a refresh is in flight.
     const business = businessQuery.data ?? null
     const businessName = typeof business?.name === 'string' ? business.name.trim() : ''
-    const businessLogoUrl = typeof business?.logoUrl === 'string' ? business.logoUrl.trim() : ''
+    const savedLogoUrl = typeof business?.logoUrl === 'string' ? business.logoUrl.trim() : ''
+    // Un logo que ya no existe (borrado del almacenamiento) se trata como si no hubiera: iniciales.
+    const businessLogoUrl = useImageAvailable(savedLogoUrl) ? savedLogoUrl : ''
     const displayedBusinessName = businessName || 'Tu negocio'
 
     if (!authUser) return <DashboardNavSkeleton />
@@ -168,6 +149,7 @@ export function DashboardNav() {
                     <Link
                         href="/dashboard"
                         prefetch={false}
+                        data-nav-brand
                         className="flex shrink-0 items-center gap-2.5 text-4xl font-black tracking-[-.06em] text-[#12234A]"
                     >
                         <Image
@@ -196,20 +178,29 @@ export function DashboardNav() {
                                 <IntentLink
                                     key={link.href}
                                     href={link.href}
-                                        aria-label={
-                                            isOrders && unseenCount > 0
-                                                ? `Pedidos, ${unseenCount} nuevas órdenes`
-                                                : isInventory && stockAlertCount > 0
-                                                  ? `Inventario, ${stockAlertCount} alertas`
-                                                  : link.label
-                                        }
-                                        title={link.label}
-                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${active ? 'bg-[#EAF0FF] text-[#1E40AF]' : 'text-[#65738A] hover:bg-[#F5F8FC] hover:text-[#1E40AF]'}`}
+                                    data-tour={link.tour}
+                                    aria-label={
+                                        isOrders && unseenCount > 0
+                                            ? `Pedidos, ${unseenCount} nuevas órdenes`
+                                            : isInventory && stockAlertCount > 0
+                                              ? `Inventario, ${stockAlertCount} alertas`
+                                              : link.label
+                                    }
+                                    title={
+                                        online || isOrders
+                                            ? link.label
+                                            : `${link.label}: necesita internet`
+                                    }
+                                    aria-disabled={online || isOrders ? undefined : true}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${active ? 'bg-[#EAF0FF] text-[#1E40AF]' : 'text-[#65738A] hover:bg-[#F5F8FC] hover:text-[#1E40AF]'} ${isOrders ? '' : offlineDim}`}
                                 >
                                     <Icon className="size-4 shrink-0" />
                                     <span className={NAV_LABEL_CLASS}>{link.label}</span>
                                     {isOrders && unseenCount > 0 && (
-                                        <span className="rounded-full bg-[#C94040] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white" aria-label={`${unseenCount} nuevas órdenes`}>
+                                        <span
+                                            className="rounded-full bg-[#C94040] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+                                            aria-label={`${unseenCount} nuevas órdenes`}
+                                        >
                                             {unseenCount > 99 ? '99+' : unseenCount}
                                             <span className="sr-only"> nuevas órdenes</span>
                                         </span>
@@ -235,36 +226,17 @@ export function DashboardNav() {
                                 </IntentLink>
                             )
                         })}
-                        <DashboardMoreMenu pathname={pathname} showLabel={NAV_LABEL_CLASS} />
+                        <span className={offlineDim}>
+                            <DashboardMoreMenu pathname={pathname} showLabel={NAV_LABEL_CLASS} />
+                        </span>
                     </nav>
                     <div className="flex items-center gap-3">
                         <HelpSearchTrigger />
-                        <span
-                            className="group relative hidden size-8 items-center justify-center rounded-full outline-none lg:inline-flex"
-                            tabIndex={0}
-                            role="img"
-                            aria-label={`Estado de actualizaciones: ${connectionIndicator.label}`}
-                        >
-                            <span
-                                className={`size-2.5 rounded-full ring-4 ring-transparent transition group-hover:ring-[#E8EEF8] group-focus-visible:ring-[#DCE6FF] ${connectionIndicator.color}`}
-                                aria-hidden="true"
-                            />
-                            <span className="pointer-events-none absolute right-0 top-10 z-50 w-64 translate-y-[-4px] rounded-xl border border-[#DCE5F3] bg-white p-3 text-left opacity-0 shadow-[0_12px_30px_rgb(20_48_105_/_0.14)] transition duration-150 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
-                                <span className="block text-xs font-bold text-[#12234A]">
-                                    {connectionIndicator.label}
-                                </span>
-                                <span className="mt-1 block text-xs leading-5 text-[#65738A]">
-                                    {connectionIndicator.description}
-                                </span>
-                                <span className="mt-2 block text-[10px] font-semibold text-[#8996A9]">
-                                    Verde: conectado · Amarillo: conectando · Rojo: sin conexión
-                                </span>
-                            </span>
-                        </span>
+                        <ConnectionStatusIndicator />
                         <Link
                             href="/create-menu"
                             prefetch={false}
-                            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#C9D7EA] px-3 py-2 text-xs font-semibold text-[#243556] transition hover:border-[#9EB3D8] hover:bg-[#F5F8FC] hover:text-[#1E40AF] sm:inline-flex"
+                            className={`hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#C9D7EA] px-3 py-2 text-xs font-semibold text-[#243556] transition hover:border-[#9EB3D8] hover:bg-[#F5F8FC] hover:text-[#1E40AF] sm:inline-flex ${offlineDim}`}
                         >
                             <Menu className="size-3.5" />
                             Editar menú
@@ -326,26 +298,6 @@ export function DashboardNav() {
                                             <Menu className="size-4" />
                                             Crear menú
                                         </Link>
-                                        <button
-                                            type="button"
-                                            role="menuitemcheckbox"
-                                            aria-checked={soundEnabled}
-                                            onClick={() => {
-                                                const next = !soundEnabled
-                                                setSoundEnabled(next)
-                                                if (businessId) {
-                                                    try {
-                                                        window.localStorage.setItem(getOrderSoundPreferenceKey(businessId), String(next))
-                                                    } catch {
-                                                        // The preference remains active for this session.
-                                                    }
-                                                }
-                                            }}
-                                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#243556] transition hover:bg-[#F5F8FC] hover:text-[#1E40AF]"
-                                        >
-                                            {soundEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-                                            Sonido de nuevas órdenes
-                                        </button>
                                         <Link
                                             href="/dashboard/account"
                                             prefetch={false}
@@ -392,15 +344,17 @@ export function DashboardNav() {
                             <IntentLink
                                 key={link.href}
                                 href={link.href}
+                                data-tour={link.tour}
                                 aria-label={
-                                        isOrders && unseenCount > 0
-                                            ? `Pedidos, ${unseenCount} nuevas órdenes`
-                                            : isInventory && stockAlertCount > 0
-                                              ? `Inventario, ${stockAlertCount} alertas`
-                                              : undefined
-                                    }
+                                    isOrders && unseenCount > 0
+                                        ? `Pedidos, ${unseenCount} nuevas órdenes`
+                                        : isInventory && stockAlertCount > 0
+                                          ? `Inventario, ${stockAlertCount} alertas`
+                                          : undefined
+                                }
                                 aria-current={active ? 'page' : undefined}
-                                className={`flex min-w-0 flex-col items-center justify-center rounded-lg text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF] focus-visible:ring-offset-2 ${isOrders ? '-translate-y-1 gap-0.5' : 'gap-0.5'} ${active ? 'text-[#1E40AF]' : 'text-[#8996A9] hover:text-[#1E40AF]'}`}
+                                aria-disabled={online || isOrders ? undefined : true}
+                                className={`flex min-w-0 flex-col items-center justify-center rounded-lg text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF] focus-visible:ring-offset-2 ${isOrders ? '-translate-y-1 gap-0.5' : 'gap-0.5'} ${active ? 'text-[#1E40AF]' : 'text-[#8996A9] hover:text-[#1E40AF]'} ${isOrders ? '' : offlineDim}`}
                             >
                                 <span
                                     className={`relative grid place-items-center transition-colors ${isOrders ? `size-10 rounded-xl shadow-[0_6px_14px_rgb(30_64_175_/_0.22)] ${active ? 'bg-[#1E40AF] text-white' : 'bg-[#EAF0FF] text-[#2451C5]'}` : `size-7 rounded-lg ${active ? 'bg-[#EAF0FF]' : ''}`}`}
@@ -410,7 +364,10 @@ export function DashboardNav() {
                                         strokeWidth={active || isOrders ? 2.4 : 2}
                                     />
                                     {isOrders && unseenCount > 0 && (
-                                        <span className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#C94040] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white" aria-label={`${unseenCount} nuevas órdenes`}>
+                                        <span
+                                            className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#C94040] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white"
+                                            aria-label={`${unseenCount} nuevas órdenes`}
+                                        >
                                             {unseenCount > 99 ? '99+' : unseenCount}
                                         </span>
                                     )}
@@ -438,9 +395,14 @@ export function DashboardNav() {
                             </IntentLink>
                         )
                     })}
-                    <DashboardMoreTab pathname={pathname} />
+                    <span className={`grid ${offlineDim}`}>
+                        <DashboardMoreTab pathname={pathname} />
+                    </span>
                 </div>
             </nav>
+            {authUser.businessId && (
+                <NavTour businessId={authUser.businessId} pathname={pathname} />
+            )}
         </>
     )
 }

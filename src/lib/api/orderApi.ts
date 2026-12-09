@@ -12,6 +12,7 @@ import type {
     CustomersResponse,
     Order,
     OrderPeriod,
+    OrderRequestsView,
     OrderStatus,
     OrderStatusUpdate,
     OrdersResponse,
@@ -34,23 +35,41 @@ async function request<T>(call: () => Promise<{ data: T }>) {
     }
 }
 
-export function createPublicOrder(businessId: string, payload: CreateOrderPayload) {
+/**
+ * Con `idempotencyKey` el envío se puede repetir sin duplicar el pedido: si el primero sí se
+ * guardó, el servidor devuelve ese mismo pedido (con su token de seguimiento).
+ */
+export function createPublicOrder(
+    businessId: string,
+    payload: CreateOrderPayload,
+    idempotencyKey?: string,
+) {
     return request(() =>
-        publicApiClient.post<{ order: Order }>(`/businesses/${businessId}/orders`, payload),
+        publicApiClient.post<{ order: Order }>(
+            `/businesses/${businessId}/orders`,
+            payload,
+            idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
+        ),
     ).then((body) => body.order)
 }
 export function createRestaurantOrder(
     businessId: string,
     payload: CreateRestaurantOrderPayload,
     idempotencyKey?: string,
+    options: { ageMs?: number } = {},
 ) {
+    const headers: Record<string, string> = {}
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
+    // Orden tomada sin internet: cuánto lleva esperando (medido con el reloj de este dispositivo,
+    // así un reloj mal puesto no importa). El servidor la guarda con la hora en que se tomó.
+    if (options.ageMs !== undefined && options.ageMs > 0) {
+        headers['X-Order-Age-Ms'] = String(Math.round(options.ageMs))
+    }
     return request(() =>
         apiClient.post<{ order: Order }>(
             `/businesses/${businessId}/orders/restaurant`,
             payload,
-            idempotencyKey
-                ? { ...credentials, headers: { 'Idempotency-Key': idempotencyKey } }
-                : credentials,
+            Object.keys(headers).length > 0 ? { ...credentials, headers } : credentials,
         ),
     ).then((body) => body.order)
 }
@@ -69,6 +88,11 @@ export function getOrders(
         groupTables?: boolean
         /** Tablero de cocina: solo pedidos activos, del más antiguo al más reciente. */
         kitchen?: boolean
+        /**
+         * Solicitudes de clientes (menú público y QR de mesa): por aceptar (la más antigua
+         * primero) o ya respondidas (la decisión más reciente primero).
+         */
+        requests?: OrderRequestsView
     },
 ) {
     return request(() =>
@@ -97,21 +121,38 @@ export function getOrder(orderId: string, signal?: AbortSignal) {
     ).then((body) => body.order)
 }
 /** Tablero de cocina: "Entregar pedido". El pedido sigue READY y sale de la vista activa. */
-export function handOverOrder(orderId: string) {
+/**
+ * Cambio hecho sin internet en la cocina: cuánto lleva esperando en el dispositivo. El servidor
+ * lo guarda con la hora en que se hizo (ver X-Order-Age-Ms al crear).
+ */
+type ChangeOptions = { ageMs?: number }
+function changeAgeHeaders(options: ChangeOptions) {
+    return options.ageMs !== undefined
+        ? { headers: { 'X-Change-Age-Ms': String(Math.max(0, Math.round(options.ageMs))) } }
+        : {}
+}
+export function handOverOrder(orderId: string, options: ChangeOptions = {}) {
     return request(() =>
         apiClient.post<{ order: Order }>(
             `/businesses/orders/${orderId}/hand-over`,
             {},
-            credentials,
+            {
+                ...credentials,
+                ...changeAgeHeaders(options),
+            },
         ),
     ).then((body) => body.order)
 }
-export function updateOrderStatus(orderId: string, status: OrderStatus) {
+export function updateOrderStatus(
+    orderId: string,
+    status: OrderStatus,
+    options: ChangeOptions = {},
+) {
     return request(() =>
         apiClient.patch<{ order: OrderStatusUpdate }>(
             `/businesses/orders/${orderId}/status`,
             { status },
-            credentials,
+            { ...credentials, ...changeAgeHeaders(options) },
         ),
     ).then((body) => body.order)
 }
@@ -228,7 +269,7 @@ export function getCustomerOrders(customerId: string, params: { page: number; li
     )
 }
 
-/** Pedido por QR de mesa: "Aceptar" lo manda a la comanda. */
+/** Solicitud de un cliente (menú público o QR de mesa): "Aceptar" la manda a cocina. */
 export function approveTableOrder(orderId: string) {
     return request(() =>
         apiClient.post<{ order: OrderStatusUpdate }>(
@@ -239,7 +280,7 @@ export function approveTableOrder(orderId: string) {
     ).then((body) => body.order)
 }
 
-/** Pedido por QR de mesa: "Rechazar" con motivo opcional que verá el comensal. */
+/** Solicitud de un cliente: "Rechazar" con un motivo que verá el cliente. */
 export function rejectTableOrder(orderId: string, reason: string | null) {
     return request(() =>
         apiClient.post<{ order: OrderStatusUpdate }>(

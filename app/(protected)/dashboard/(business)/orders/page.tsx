@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useConnectivity } from '@/src/lib/offline/useConnectivity'
+import { notify } from '@/src/lib/notifications/notify'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
     ArrowRight,
@@ -16,6 +18,7 @@ import {
     Clock3,
     LoaderCircle,
     MapPin,
+    Package,
     Phone,
     RefreshCw,
     Search,
@@ -46,6 +49,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
 import {
     groupOrderOptions,
+    orderNumberLabel,
     removedIngredientsLabel,
 } from '../../features/orders/orderDisplay'
 import { CustomerDiscountPanel } from '../../features/orders/CustomerDiscountPanel'
@@ -67,10 +71,8 @@ import {
 } from '../../../../menu/[slug]/features/public-menu/whatsapp'
 import { useCurrentBusiness } from '../../../create-menu/features/business-profile/useCurrentBusiness'
 import { LazyNewRestaurantOrderDrawer } from '../../features/orders/LazyNewRestaurantOrderDrawer'
-import {
-    LazyEditOrderModal,
-    preloadEditOrderModal,
-} from '../../features/orders/LazyEditOrderModal'
+import { LazyEditOrderModal, preloadEditOrderModal } from '../../features/orders/LazyEditOrderModal'
+import { useWarmOrdersOffline } from '../../features/orders/useWarmOrdersOffline'
 import {
     LazyAssignOrderCustomerModal,
     preloadAssignOrderCustomerModal,
@@ -95,6 +97,9 @@ import {
 } from '../../features/orders/loyalty/OrderLoyaltyChip'
 import { OrderCustomerReward } from '../../features/orders/loyalty/OrderCustomerReward'
 import { KitchenBoard } from '../../features/orders/kitchen/KitchenBoard'
+import { packagingCount } from '@/src/lib/orders/packaging'
+import { isFailing } from '@/src/lib/retry/queryFailure'
+import { isTransientError } from '@/src/lib/retry/retryPolicy'
 
 type OrdersView = 'kitchen' | 'history'
 
@@ -131,6 +136,8 @@ function statusErrorMessage(error: unknown) {
         return 'La orden cambió en otra sesión. Actualiza la lista e inténtalo de nuevo.'
     if (error instanceof ApiError && error.code === 'ORDER_NOT_FOUND')
         return 'La orden ya no existe o no está disponible.'
+    if (isTransientError(error))
+        return 'Lo intentamos varias veces y no se guardó. La orden volvió a su estado anterior.'
     return 'No pudimos actualizar el estado. Inténtalo nuevamente.'
 }
 
@@ -174,7 +181,12 @@ export default function OrdersPage() {
     const searchParams = useSearchParams()
     const router = useRouter()
     const pathname = usePathname()
-    const view: OrdersView = searchParams.get('vista') === 'historial' ? 'history' : 'kitchen'
+    // El historial (búsqueda, filtros, páginas) necesita internet: sin conexión se ve la cocina.
+    const { online } = useConnectivity()
+    // Todo lo que Pedidos abre aparte queda descargado para usarse sin internet.
+    useWarmOrdersOffline()
+    const view: OrdersView =
+        online && searchParams.get('vista') === 'historial' ? 'history' : 'kitchen'
     const [page, setPage] = useState(1)
     const [status, setStatus] = useState<OrderStatus | undefined>()
     const [period, setPeriod] = useState<OrderPeriod | undefined>()
@@ -197,20 +209,26 @@ export default function OrdersPage() {
 
         return () => window.clearTimeout(timer)
     }, [search])
-    const query = useOrders({
-        page,
-        limit,
-        status,
-        search: debouncedSearch || undefined,
-        period,
-        // Una sola tarjeta por cuenta de mesa, con todas sus rondas.
-        groupTables: true,
-    }, { enabled: view === 'history' })
-    const statusCounts = useOrderStatusCounts({
-        period,
-        search: debouncedSearch || undefined,
-        groupTables: true,
-    }, { enabled: view === 'history' })
+    const query = useOrders(
+        {
+            page,
+            limit,
+            status,
+            search: debouncedSearch || undefined,
+            period,
+            // Una sola tarjeta por cuenta de mesa, con todas sus rondas.
+            groupTables: true,
+        },
+        { enabled: view === 'history' },
+    )
+    const statusCounts = useOrderStatusCounts(
+        {
+            period,
+            search: debouncedSearch || undefined,
+            groupTables: true,
+        },
+        { enabled: view === 'history' },
+    )
     const detail = useOrder(selectedId)
     // En Cocina la tarjeta que cambia de columna ya confirma el cambio: solo se avisan errores.
     const mutation = useOrderStatusMutation({
@@ -269,7 +287,12 @@ export default function OrdersPage() {
         router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false })
     }
 
-    function changeStatus(orderId: string, next: OrderStatus, knownOrder?: Order) {
+    function changeStatus(
+        orderId: string,
+        next: OrderStatus,
+        knownOrder?: Order,
+        callbacks?: { onError?: () => void },
+    ) {
         setMutationErrorOrderId(null)
         const order =
             knownOrder ??
@@ -278,7 +301,10 @@ export default function OrdersPage() {
         mutation.mutateStatus(
             { orderId, status: next },
             {
-                onError: () => setMutationErrorOrderId(orderId),
+                onError: () => {
+                    setMutationErrorOrderId(orderId)
+                    callbacks?.onError?.()
+                },
                 onSuccess: (update) => {
                     setMutationErrorOrderId(null)
                     loyaltyNotice(update, order)
@@ -300,12 +326,17 @@ export default function OrdersPage() {
         clearSearch()
     }
 
-    const viewSwitch = <OrdersViewSwitch view={view} onChange={changeView} />
+    const viewSwitch = (
+        <OrdersViewSwitch view={view} onChange={changeView} historyDisabled={!online} />
+    )
     const newOrderButton = (
         <button
             type="button"
             onClick={() => setNewOrderOpen(true)}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-[#1D5BFF] px-5 text-sm font-bold text-white shadow-[0_7px_18px_rgb(29_91_255_/_0.2)] transition hover:bg-[#174BD4] focus:outline-none focus:ring-4 focus:ring-[#1D5BFF]/15"
+            data-cy="new-order-button"
+            // En el celular es la acción principal: fila propia, a todo lo ancho y más alta,
+            // antes que los demás controles. Desde sm vuelve a su tamaño junto a ellos.
+            className="order-first inline-flex h-14 w-full items-center justify-center rounded-2xl bg-[#1D5BFF] px-5 text-lg font-bold text-white shadow-[0_7px_18px_rgb(29_91_255_/_0.28)] transition hover:bg-[#174BD4] focus:outline-none focus:ring-4 focus:ring-[#1D5BFF]/15 sm:order-none sm:h-11 sm:w-auto sm:rounded-full sm:text-sm"
         >
             + Nueva orden
         </button>
@@ -321,9 +352,7 @@ export default function OrdersPage() {
                     timezone={timezone}
                     isUpdating={mutation.pendingOrderIds.has(selectedId)}
                     hasMutationError={mutationErrorOrderId === selectedId}
-                    errorMessage={
-                        mutation.error ? statusErrorMessage(mutation.error) : undefined
-                    }
+                    errorMessage={mutation.error ? statusErrorMessage(mutation.error) : undefined}
                     onClose={() => setSelectedId(null)}
                     onStatusChange={changeStatus}
                     onEdit={setEditingOrder}
@@ -366,18 +395,28 @@ export default function OrdersPage() {
             // con pestañas.
             <main className="bg-[#F3F7FB] lg:h-[calc(100svh-86px)] lg:overflow-hidden">
                 <KitchenBoard
-                    onOpenOrder={setSelectedId}
-                    onStatusChange={(orderId, next, order) => changeStatus(orderId, next, order)}
+                    onOpenOrder={(orderId) => {
+                        // El detalle se lee del servidor; lo que cocina necesita ya está en la
+                        // tarjeta.
+                        if (!online) {
+                            notify.info({
+                                title: 'El detalle necesita internet',
+                                description:
+                                    'Lo que hay que preparar ya está en la tarjeta. El detalle completo se abre cuando vuelva la conexión.',
+                                dedupeKey: 'offline:order-detail',
+                            })
+                            return
+                        }
+                        setSelectedId(orderId)
+                    }}
+                    onStatusChange={(orderId, next, order, callbacks) =>
+                        changeStatus(orderId, next, order, callbacks)
+                    }
                     statusPendingIds={mutation.pendingOrderIds}
                     statusErrorOrderId={mutationErrorOrderId}
                     statusErrorMessage={
                         mutation.error ? statusErrorMessage(mutation.error) : undefined
                     }
-                    onShowApprovals={() => {
-                        setPage(1)
-                        setStatus('PENDING_APPROVAL')
-                        changeView('history')
-                    }}
                     viewSwitch={viewSwitch}
                     newOrderButton={newOrderButton}
                     businessName={business.data?.name ?? 'Restaurante'}
@@ -390,7 +429,7 @@ export default function OrdersPage() {
 
     // isPending (no isLoading): mientras la query está deshabilitada por falta de businessId
     // no hay datos ni petición; pintar la lista vacía y saltar luego al skeleton parpadea.
-    if (query.isPending) return <OrdersSkeleton />
+    if (query.isPending && !isFailing(query)) return <OrdersSkeleton />
 
     const averageMinutes = averagePreparationMinutes(query.data?.orders ?? [])
     // useOrderStatusCounts sigue el orden de ORDER_STATUSES.
@@ -462,7 +501,9 @@ export default function OrdersPage() {
                     <div className="flex flex-wrap items-center gap-2 xl:max-w-[620px] xl:justify-end">
                         <StatusPill
                             label="Todos"
-                            count={countsLoading ? null : allStatusesCount || query.data?.total || 0}
+                            count={
+                                countsLoading ? null : allStatusesCount || query.data?.total || 0
+                            }
                             active={!status}
                             onClick={() => updateStatusFilter()}
                         />
@@ -547,7 +588,8 @@ export default function OrdersPage() {
                             className="h-11 w-full rounded-xl border border-[#D7E1EF] bg-white py-2.5 pl-10 pr-10 text-sm text-[#243556] outline-none transition placeholder:text-[#8996A9] focus:border-[#2451C5] focus:ring-2 focus:ring-[#2451C5]/15"
                         />
                         {search && (
-                            <button data-tooltip="Borra la búsqueda"
+                            <button
+                                data-tooltip="Borra la búsqueda"
                                 type="button"
                                 onClick={clearSearch}
                                 className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-[#8996A9] transition hover:bg-[#F2F5FA] hover:text-[#243556] focus:outline-none focus:ring-2 focus:ring-[#2451C5]/20 sm:right-2 sm:size-7"
@@ -596,7 +638,8 @@ export default function OrdersPage() {
                                 aria-hidden="true"
                             />
                         </label>
-                        <button data-tooltip="Vuelve a cargar los pedidos"
+                        <button
+                            data-tooltip="Vuelve a cargar los pedidos"
                             type="button"
                             onClick={() => void query.refetch()}
                             className="grid size-11 place-items-center rounded-full border border-[#D7E1EF] bg-white text-[#65738A] shadow-[0_4px_14px_rgb(20_48_105_/_0.05)] transition hover:border-[#B9CDFD] hover:text-[#2451C5] focus:outline-none focus:ring-2 focus:ring-[#2451C5]/15"
@@ -626,12 +669,8 @@ export default function OrdersPage() {
                         </option>
                     ))}
                 </select>
-                {query.isError ? (
-                    <DashboardErrorState
-                        title="No pudimos cargar tus pedidos"
-                        description="No logramos consultar los pedidos de tu negocio. Inténtalo nuevamente para actualizar la operación diaria."
-                        onRetry={() => void query.refetch()}
-                    />
+                {isFailing(query) ? (
+                    <DashboardErrorState screen="orders" onRetry={() => void query.refetch()} />
                 ) : query.data?.orders.length === 0 ? (
                     <EmptyState
                         icon={ShoppingBag}
@@ -757,9 +796,12 @@ export default function OrdersPage() {
 function OrdersViewSwitch({
     view,
     onChange,
+    historyDisabled,
 }: {
     view: OrdersView
     onChange: (view: OrdersView) => void
+    /** Sin internet: el historial no puede cargar. */
+    historyDisabled: boolean
 }) {
     const options: { value: OrdersView; label: string }[] = [
         { value: 'kitchen', label: 'Cocina' },
@@ -776,8 +818,14 @@ function OrdersViewSwitch({
                     key={option.value}
                     type="button"
                     aria-pressed={view === option.value}
+                    disabled={option.value === 'history' && historyDisabled}
+                    title={
+                        option.value === 'history' && historyDisabled
+                            ? 'El historial necesita internet'
+                            : undefined
+                    }
                     onClick={() => onChange(option.value)}
-                    className={`min-h-9 rounded-lg px-3.5 text-sm font-bold transition ${view === option.value ? 'bg-[#12234A] text-white' : 'text-[#53647D] hover:text-[#12234A]'}`}
+                    className={`min-h-9 rounded-lg px-3.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${view === option.value ? 'bg-[#12234A] text-white' : 'text-[#53647D] hover:text-[#12234A] disabled:hover:text-[#53647D]'}`}
                 >
                     {option.label}
                 </button>
@@ -867,7 +915,7 @@ function OrderCard({
     }
     const isCreating = order.creationState === 'pending'
     const isUncertain = order.creationState === 'uncertain'
-    const number = order.orderNumber > 0 ? String(order.orderNumber).padStart(3, '0') : '…'
+    const number = orderNumberLabel(order)
     const transferPhone = normalizeMexicanWhatsAppNumber(order.customerPhone)
     const canSendTransferCard =
         order.paymentMethod === 'TRANSFER' && paymentCard?.isActive && transferPhone
@@ -887,7 +935,7 @@ function OrderCard({
             >
                 <span className="flex items-center gap-2.5">
                     <span className="font-display text-lg font-bold tracking-[-.03em] text-[#12234A]">
-                        {isCreating ? 'Nueva orden' : `#${number}`}
+                        {isCreating ? 'Nueva orden' : number}
                     </span>
                     {isNew && !isCreating && (
                         <span className="rounded-full bg-[#2451C5] px-2 py-1 text-[10px] font-bold text-white">
@@ -1110,8 +1158,8 @@ function OrderCard({
                             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A6500]"
                             role="status"
                         >
-                            <RefreshCw className="size-3.5" aria-hidden="true" /> Sin confirmar ·
-                            se reintenta sola
+                            <RefreshCw className="size-3.5" aria-hidden="true" /> Sin confirmar · se
+                            reintenta sola
                         </span>
                     ) : order.status === 'PENDING_APPROVAL' ? (
                         <TableOrderDecision orderId={order.id} orderNumber={order.orderNumber} />
@@ -1135,17 +1183,18 @@ function OrderCard({
                         !isUncertain &&
                         order.status !== 'READY' &&
                         canCancelOrder(order) && (
-                        <button data-tooltip="Cancela este pedido"
-                            type="button"
-                            disabled={isUpdating}
-                            onClick={requestCancel}
-                            className="grid size-10 place-items-center rounded-xl border border-[#F3C2BD] text-[#B42318] transition hover:bg-[#FFF3F1] focus:outline-none focus:ring-2 focus:ring-[#B42318]/20 disabled:cursor-wait disabled:opacity-50"
-                            aria-label={`Cancelar pedido #${order.orderNumber}`}
-                            title="Cancelar pedido"
-                        >
-                            <X className="size-4" />
-                        </button>
-                    )}
+                            <button
+                                data-tooltip="Cancela este pedido"
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={requestCancel}
+                                className="grid size-10 place-items-center rounded-xl border border-[#F3C2BD] text-[#B42318] transition hover:bg-[#FFF3F1] focus:outline-none focus:ring-2 focus:ring-[#B42318]/20 disabled:cursor-wait disabled:opacity-50"
+                                aria-label={`Cancelar pedido #${order.orderNumber}`}
+                                title="Cancelar pedido"
+                            >
+                                <X className="size-4" />
+                            </button>
+                        )}
                 </div>
             </div>
             {confirmingCancel && (
@@ -1234,7 +1283,8 @@ function OrderDetailModal({
                             Pedido #{order?.orderNumber ?? '…'}
                         </h2>
                     </div>
-                    <button data-tooltip="Cierra el detalle del pedido"
+                    <button
+                        data-tooltip="Cierra el detalle del pedido"
                         type="button"
                         onClick={onClose}
                         aria-label="Cerrar detalle"
@@ -1373,8 +1423,7 @@ function OrderDetailModal({
                                     <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#53647D]">
                                         <span>
                                             {order.delivery.distanceKm.toLocaleString('es-MX')} km ·
-                                            Envío{' '}
-                                            {formatMoney(order.deliveryFee ?? 0, currency)}
+                                            Envío {formatMoney(order.deliveryFee ?? 0, currency)}
                                         </span>
                                         <span>
                                             El cliente paga{' '}
@@ -1439,9 +1488,7 @@ function OrderDetailModal({
                                 format={(value) => formatMoney(value, currency)}
                             />
                         ) : null}
-                        {loyalty && (
-                            <OrderCustomerReward order={order} program={loyalty.program} />
-                        )}
+                        {loyalty && <OrderCustomerReward order={order} program={loyalty.program} />}
                         {loyalty && (
                             <div data-cy="order-detail-loyalty" className="empty:hidden">
                                 <OrderLoyaltyChip
@@ -1565,6 +1612,7 @@ function OrderDetailModal({
                                     </div>
                                 ))}
                             </div>
+                            <OrderPackagingRow order={order} currency={currency} />
                         </div>
                         <OrderTimeline
                             history={order.statusHistory}
@@ -1682,7 +1730,9 @@ function OrderDetailModal({
 }
 
 function SkeletonBlock({ className }: { className: string }) {
-    return <div aria-hidden="true" className={`animate-pulse rounded-md bg-[#E8EEF6] ${className}`} />
+    return (
+        <div aria-hidden="true" className={`animate-pulse rounded-md bg-[#E8EEF6] ${className}`} />
+    )
 }
 
 function OrderDetailSkeleton() {
@@ -1848,5 +1898,31 @@ function OrderTimeline({
                 </ol>
             )}
         </section>
+    )
+}
+
+/** Detalle: desechables de un pedido para llevar / a domicilio (ya incluidos en el total). */
+function OrderPackagingRow({ order, currency }: { order: Order; currency: string }) {
+    const pieces = order.table ? 0 : packagingCount(order.items)
+    const fee = order.packagingFee ?? 0
+    if (pieces === 0 && fee === 0) return null
+    return (
+        <div
+            data-cy="order-detail-packaging"
+            className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-[#FFF8EE] px-4 py-2.5 text-sm"
+        >
+            <span className="flex items-center gap-2 font-semibold text-[#8A4300]">
+                <Package className="size-4 shrink-0" aria-hidden="true" />
+                Desechables
+                {pieces > 0 && (
+                    <span className="font-normal text-[#9A6B3F]">
+                        · {pieces} {pieces === 1 ? 'pieza' : 'piezas'}
+                    </span>
+                )}
+            </span>
+            <span className="font-semibold tabular-nums text-[#243556]">
+                {order.packagingWaived ? 'Sin cobro' : formatMoney(fee, currency)}
+            </span>
+        </div>
     )
 }

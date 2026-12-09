@@ -6,6 +6,8 @@ type ListParams = Record<string, unknown> | undefined
 
 export function matchesOrderFilter(order: Order, params: ListParams) {
     if (!params) return true
+    // Lo que captura el personal nunca es una solicitud de cliente.
+    if (params.requests) return false
     if (params.status && params.status !== order.status) return false
     if (params.tableSessionId && params.tableSessionId !== order.tableSessionId) return false
     const search = typeof params.search === 'string' ? params.search.toLowerCase() : ''

@@ -51,7 +51,10 @@ export function saveOrderDraft(key: string | null, draft: OrderDraft, now = Date
             window.localStorage.removeItem(key)
             return
         }
-        window.localStorage.setItem(key, JSON.stringify({ savedAt: now, draft } satisfies StoredDraft))
+        window.localStorage.setItem(
+            key,
+            JSON.stringify({ savedAt: now, draft } satisfies StoredDraft),
+        )
     } catch {
         // Sin espacio o bloqueado: el borrador sigue en pantalla, solo no sobrevive a recargar.
     }
