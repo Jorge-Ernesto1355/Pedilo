@@ -4,14 +4,27 @@ import {
     isValidPhone,
     normalizePhone,
     normalizePhoneInput,
+    phoneLengthHint,
     sanitizePhoneInput,
     validateMxPhone,
 } from '@/src/lib/validation/phone'
 
 describe('phone validation', () => {
-    it('accepts nine or ten digits without separators', () => {
-        expect(isValidPhone('698119319')).toBe(true)
+    it('accepts exactly ten digits, never nine or eleven', () => {
         expect(isValidPhone('6691234567')).toBe(true)
+        expect(isValidPhone('698119319')).toBe(false)
+        expect(isValidPhone('66912345678')).toBe(false)
+    })
+
+    it('says how many digits are missing while typing', () => {
+        expect(phoneLengthHint('')).toBeNull()
+        expect(phoneLengthHint('669123456')).toBe(
+            'Falta 1 dígito. El número debe tener 10, sin +52 ni espacios.',
+        )
+        expect(phoneLengthHint('669')).toBe(
+            'Faltan 7 dígitos. El número debe tener 10, sin +52 ni espacios.',
+        )
+        expect(phoneLengthHint('6691234567')).toBeNull()
     })
 
     it('rejects separators, invalid lengths and country prefixes', () => {
@@ -23,6 +36,10 @@ describe('phone validation', () => {
     it('sanitizes the value sent by the form to digits only', () => {
         expect(normalizePhone('(669) 123-4567')).toBe('6691234567')
         expect(sanitizePhoneInput('669abc-123-4567')).toBe('6691234567')
+        // Pegado con lada internacional o prefijo viejo: quedan los 10 del número.
+        expect(sanitizePhoneInput('+52 669 123 4567')).toBe('6691234567')
+        expect(sanitizePhoneInput('044 669 123 4567')).toBe('6691234567')
+        expect(sanitizePhoneInput('66912345678')).toBe('6691234567')
     })
 })
 
