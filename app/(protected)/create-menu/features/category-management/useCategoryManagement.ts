@@ -28,7 +28,7 @@ export const menuQueryKeys = {
     detail: (menuId: string) => ['menus', 'detail', menuId] as const,
 }
 
-const menuDetailQueryOptions = (menuId: string) => ({
+export const menuDetailQueryOptions = (menuId: string) => ({
     queryKey: menuQueryKeys.detail(menuId),
     queryFn: () => getMenu(menuId),
     staleTime: 15 * 60 * 1000,
