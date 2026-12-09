@@ -145,14 +145,22 @@ export const failureReasonLabels: Record<DeliveryFailureReason, string> = {
     OTHER: 'Otro motivo',
 }
 
-/** "Av. del Mar 100, Col. Centro" (sin repetir el prefijo si el cliente ya lo escribió). */
+/** El cliente solo marcó el pin, sin escribir dirección ni colonia. */
+export const PIN_ONLY_ADDRESS_LABEL = 'Ubicación marcada en el mapa'
+
+/**
+ * "Av. del Mar 100, Col. Centro" (sin repetir el prefijo si el cliente ya lo escribió). Sin
+ * dirección ni colonia, avisa que solo hay pin.
+ */
 export function deliveryAddressLine(delivery: NonNullable<Order['delivery']>) {
+    const address = delivery.address?.trim()
     const neighborhood = delivery.neighborhood?.trim()
-    if (!neighborhood) return delivery.address
-    const label = /^(colonia(\s+|$)|col\.\s*|col(\s+|$))/i.test(neighborhood)
-        ? neighborhood
-        : `Col. ${neighborhood}`
-    return `${delivery.address}, ${label}`
+    const label = !neighborhood
+        ? null
+        : /^(colonia(\s+|$)|col\.\s*|col(\s+|$))/i.test(neighborhood)
+          ? neighborhood
+          : `Col. ${neighborhood}`
+    return [address, label].filter(Boolean).join(', ') || PIN_ONLY_ADDRESS_LABEL
 }
 
 export function deliveryMapsUrl(delivery: NonNullable<Order['delivery']>) {

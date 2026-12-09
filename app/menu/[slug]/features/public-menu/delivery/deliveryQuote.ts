@@ -31,10 +31,8 @@ export type DeliveryFeeChange = {
     distanceKm: number
 }
 
-export const DELIVERY_ADDRESS_MIN_LENGTH = 5
 export const DELIVERY_TEXT_MAX_LENGTH = 200
-/** La colonia se muestra al repartidor como zona aproximada antes de tomar la entrega. */
-export const DELIVERY_NEIGHBORHOOD_MIN_LENGTH = 2
+/** La colonia (opcional) se muestra al repartidor como zona aproximada antes de tomar la entrega. */
 export const DELIVERY_NEIGHBORHOOD_MAX_LENGTH = 100
 
 export const emptyDeliveryDraft: DeliveryDraft = {
@@ -111,10 +109,10 @@ export function useDeliveryQuote(businessId: string, pin: DeliveryPin | null, en
     return { state, isFetching: query.isFetching, refetch: query.refetch }
 }
 
+/**
+ * Basta el pin (tu ubicación o un punto del mapa): con él se calcula el envío y el repartidor
+ * sabe a dónde ir. Dirección, colonia y referencia son opcionales.
+ */
 export function isDeliveryDraftComplete(draft: DeliveryDraft) {
-    return (
-        draft.address.trim().length >= DELIVERY_ADDRESS_MIN_LENGTH &&
-        draft.neighborhood.trim().length >= DELIVERY_NEIGHBORHOOD_MIN_LENGTH &&
-        draft.pin !== null
-    )
+    return draft.pin !== null
 }

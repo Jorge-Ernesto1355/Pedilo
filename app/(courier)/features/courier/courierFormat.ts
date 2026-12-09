@@ -24,12 +24,19 @@ export function phoneLabel(phone: string) {
     return `${digits.slice(0, 2)} ${digits.slice(2, 6)} ${digits.slice(6)}`
 }
 
-/** "Av. del Mar 100, Col. Centro" (sin duplicar el prefijo si el cliente ya lo escribió). */
-export function addressLine(address: string, neighborhood: string | null) {
+/**
+ * "Av. del Mar 100, Col. Centro" (sin duplicar el prefijo si el cliente ya lo escribió). Si el
+ * cliente solo marcó el pin, lo dice: el mapa y el botón de cómo llegar llevan al punto.
+ */
+export function addressLine(address: string | null, neighborhood: string | null) {
+    const street = address?.trim()
     const value = neighborhood?.trim()
-    if (!value) return address
-    const label = /^(colonia(\s+|$)|col\.\s*|col(\s+|$))/i.test(value) ? value : `Col. ${value}`
-    return `${address}, ${label}`
+    const label = !value
+        ? null
+        : /^(colonia(\s+|$)|col\.\s*|col(\s+|$))/i.test(value)
+          ? value
+          : `Col. ${value}`
+    return [street, label].filter(Boolean).join(', ') || 'Ubicación marcada en el mapa'
 }
 
 export const failureReasonOptions: Array<{ value: CourierFailureReason; label: string }> = [

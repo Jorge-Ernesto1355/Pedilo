@@ -33,3 +33,27 @@ describe('business WhatsApp orders', () => {
         ).toContain('WhatsApp: 668-123-4567')
     })
 })
+
+describe('mensaje de WhatsApp a domicilio solo con pin', () => {
+    it('omite dirección y colonia vacías y conserva la ubicación', () => {
+        const message = createWhatsAppOrderMessage({
+            businessName: 'Tacos',
+            customerName: 'Ana',
+            customerPhone: '6691234567',
+            fulfillmentType: 'DELIVERY',
+            lines: ['1x Taco'],
+            total: '$100.00',
+            notes: '',
+            delivery: {
+                address: '',
+                neighborhood: '',
+                latitude: 23.25,
+                longitude: -106.41,
+                paymentNote: 'Efectivo al repartidor ($100.00)',
+            },
+        })
+        expect(message).not.toContain('Dirección:')
+        expect(message).not.toContain('Colonia:')
+        expect(message).toContain('Ubicación: https://www.google.com/maps?q=23.25,-106.41')
+    })
+})

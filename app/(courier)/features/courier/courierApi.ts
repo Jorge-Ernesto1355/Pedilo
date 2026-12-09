@@ -30,7 +30,8 @@ export type CourierDelivery = {
     restaurant: { name: string; address: string | null; location: Coordinates | null }
     /** El backend solo manda el teléfono mientras la entrega está activa. */
     customer: { name: string | null; phone: string | null }
-    address: string
+    /** Null si el cliente solo marcó el pin en el mapa. */
+    address: string | null
     neighborhood: string | null
     reference: string | null
     destination: Coordinates
