@@ -36,12 +36,12 @@ describe('Descuentos · creación granular', () => {
 
     it('CRE-00B: muestra error amigable y permite reintentar las opciones de menú', () => {
         cy.get('[role="dialog"] [aria-label="Cerrar"]').click()
-        cy.intercept('GET', '**/api/v1/businesses/mine/menus', { times: 2, statusCode: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } } }).as('menusFail') // petición inicial + su único reintento automático (retry: 1)
+        cy.intercept('GET', '**/api/v1/businesses/mine/menus', { times: 5, statusCode: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } } }).as('menusFail') // petición inicial + sus 4 reintentos automáticos (src/lib/retry/retryPolicy.ts)
         cy.reload()
         cy.wait('@discounts')
         cy.get('[data-cy="create-discount"]').click()
         cy.wait('@menusFail')
-        cy.get('[role="dialog"] [role="alert"]').should('contain', 'No pudimos cargar las opciones del menú')
+        cy.get('[role="dialog"] [role="alert"]', { timeout: 20_000 }).should('contain', 'No pudimos cargar las opciones del menú')
         cy.intercept('GET', '**/api/v1/businesses/mine/menus', { statusCode: 200, body: { menus: [createMenu, secondCreateMenu] } }).as('menusRetry')
         cy.contains('[role="dialog"] button', 'Reintentar').click()
         cy.wait('@menusRetry')

@@ -27,7 +27,9 @@ function customizeDialog() {
     return cy.get('[data-testid="product-customize-dialog"]').should('be.visible')
 }
 
-describe('Nueva orden: personalizar producto (receta + extras)', () => {
+// Centrar al hacer clic: pegado arriba, el foco desplaza la página bajo el encabezado fijo entre
+// mousedown y click, y el clic cae en el encabezado o en el fondo del panel (que lo cierra).
+describe('Nueva orden: personalizar producto (receta + extras)', { scrollBehavior: 'center' }, () => {
     let seed: CustomizeSeed
 
     beforeEach(() => {

@@ -57,17 +57,18 @@ describe('Auth · acceso condicionado a negocio', () => {
             'app/home/components/Gemini_Generated_Image_4tokpo4tokpo4tok-2.jpg',
             { force: true },
         )
-        cy.intercept('GET', '**/api/v1/businesses/mine').as('businessAfterCreate')
+        // Las imágenes se revisan antes de aceptarlas: crear solo cuando ya se ven.
+        cy.get('img[alt="Vista previa del logo"]').should('exist')
+        cy.get('img[alt="Vista previa de la portada"]').should('exist')
         cy.contains('button', 'Crear mi negocio').click()
 
+        // El negocio creado ya trae las imágenes subidas. (Un GET /businesses/mine en vuelo
+        // desde antes del clic todavía respondería sin negocio, por eso no se usa aquí.)
         cy.wait('@createBusiness').then(({ request, response }) => {
             expect(response?.statusCode).to.be.oneOf([200, 201])
             expect(request.headers['content-type']).to.include('multipart/form-data')
-            expect(response?.body).to.have.property('business')
-        })
-        cy.wait('@businessAfterCreate').then(({ response }) => {
             const business = response?.body?.business
-            expect(response?.statusCode).to.eq(200)
+            expect(business).to.be.an('object')
             expect(business?.logoUrl).to.be.a('string').and.not.be.empty
             expect(business?.coverUrl).to.be.a('string').and.not.be.empty
         })

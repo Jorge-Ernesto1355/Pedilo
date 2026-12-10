@@ -1,4 +1,4 @@
-import { setBusinessTime } from './businessHours'
+import { openBusinessAllDay, setBusinessTime } from './businessHours'
 // Pasos de interfaz reutilizables para las pruebas que usan el backend real (sin respuestas
 // simuladas): registro, negocio, catálogo y WhatsApp. Cada helper encola comandos de Cypress.
 // Los specs que los usan crean cuentas y slugs únicos, así que no chocan entre corridas.
@@ -64,6 +64,7 @@ export function createBusiness(slug: string) {
     // arman el menú desde «Negocio», así que se vuelve ahí.
     cy.contains('ya está en Pedilo', { timeout: 15_000 }).should('be.visible')
     cy.location('pathname', { timeout: 15_000 }).should('eq', '/dashboard/primeros-pasos')
+    openBusinessAllDay()
     cy.visit('/create-menu')
     cy.contains('h1', 'Cuéntanos sobre tu negocio.').should('be.visible')
 }

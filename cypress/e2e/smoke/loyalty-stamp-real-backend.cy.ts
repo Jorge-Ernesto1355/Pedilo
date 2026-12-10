@@ -1,3 +1,4 @@
+import { acceptCustomerRequest, assertOrderAwaitingReview } from '../../support/orderRequests'
 import {
     configureWhatsapp,
     createBusiness,
@@ -60,9 +61,8 @@ describe('Humo · tarjeta de lealtad y sello', () => {
             cy.get('#customer-phone').clear().type('669-555-0147')
             cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
             cy.wait('@createOrder').its('response.statusCode').should('be.oneOf', [200, 201])
-            cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should(
-                'be.visible',
-            )
+            assertOrderAwaitingReview()
+            acceptCustomerRequest(customer)
 
             // Dueño: termina el pedido y le da el sello.
             cy.visit('/dashboard/orders?vista=historial')

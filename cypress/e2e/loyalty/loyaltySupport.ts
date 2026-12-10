@@ -417,7 +417,20 @@ export function publicOrder(business: LoyaltyBusiness, options: OrderOptions = {
         fulfillmentType: 'PICKUP',
         paymentMethod: options.paymentMethod ?? 'CASH',
         ...(options.loyalty ? { loyalty: options.loyalty } : {}),
+    }).then((created) => {
+        // Lo que pide el cliente llega como solicitud (PENDING_APPROVAL): el restaurante la
+        // acepta para que entre a cocina como "Entrando", igual que lo haría desde la bandeja.
+        if (created.status !== 201) return cy.wrap(created)
+        return approveOrder(created.body.order.id as string).then((approved) => {
+            expect(approved.status, JSON.stringify(approved.body)).to.eq(200)
+            return cy.wrap(created)
+        })
     })
+}
+
+/** Acepta una solicitud del cliente (PENDING_APPROVAL → PENDING). */
+export function approveOrder(orderId: string) {
+    return owner('POST', `/businesses/orders/${orderId}/approve`)
 }
 
 export function setStatus(orderId: string, status: string) {
@@ -454,6 +467,8 @@ export function finishedOrder(
         (response) => {
             expect(response.status, JSON.stringify(response.body)).to.eq(201)
             const id = response.body.order.id as string
+            // Lo que pide el cliente llega como solicitud: el restaurante la acepta antes de cocina.
+            approveOrder(id).its('status').should('eq', 200)
             setStatus(id, 'PREPARING').its('status').should('eq', 200)
             setStatus(id, 'READY').its('status').should('eq', 200)
             return cy.wrap(id)

@@ -85,7 +85,15 @@ export function createDeliveryOrder(
         backendApi(`/businesses/${seed.businessId}/orders`).then((url) =>
             cy
                 .request('POST', url, deliveryOrderBody(id, seed, paymentMethod))
-                .then((response) => response.body.order),
+                .then((response) => {
+                    const order = response.body.order
+                    // Lo que pide el cliente llega como solicitud: el restaurante (con la sesión
+                    // del dueño) la acepta antes de que entre a cocina.
+                    loginOwner(seed)
+                    return backendApi(`/businesses/orders/${order.id}/approve`).then((approveUrl) =>
+                        cy.request('POST', approveUrl).then(() => ({ ...order, status: 'PENDING' })),
+                    )
+                }),
         ),
     )
 }

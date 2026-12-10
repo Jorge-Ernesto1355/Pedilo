@@ -153,6 +153,7 @@ describe('Mesas · pedidos en el panel', () => {
 
     it('el mesero agrega un pedido a la mesa y entra aceptado a la cuenta', () => {
         loginAsTablesOwner()
+        cy.intercept('POST', '**/orders/restaurant').as('createTableOrder')
         cy.visit(`/dashboard/tables/${table.id}`)
         cy.get('[data-testid="table-detail-free"]').should('be.visible')
         cy.get('[data-testid="table-add-order"]').click()
@@ -175,6 +176,9 @@ describe('Mesas · pedidos en el panel', () => {
             .find('[data-testid="table-detail-order"]')
             .should('have.length', 1)
             .and('contain.text', 'Capturado por el restaurante')
+        // El panel muestra la orden al instante (bandeja de envío); la API se consulta cuando
+        // el servidor ya la creó.
+        cy.wait('@createTableOrder').its('response.statusCode').should('be.oneOf', [200, 201])
         getTableApi(seed.api, table.id).its('session.pendingApprovalCount').should('eq', 0)
     })
 })

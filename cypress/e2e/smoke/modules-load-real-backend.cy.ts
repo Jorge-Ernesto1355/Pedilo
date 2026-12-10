@@ -21,17 +21,6 @@ type ServerError = { method: string; url: string; status: number }
 let business: SmokeBusiness
 let serverErrors: ServerError[] = []
 
-// cypress/support/e2e.ts ya ignora los avisos de hidratación, pero en el build de producción
-// (dev.pedilo.mx) React los lanza minificados (#418, #423, #425) y no dicen "hydration".
-// React se recupera solo volviendo a pintar en el cliente: no es un error que vea el usuario.
-const MINIFIED_HYDRATION_ERROR = /Minified React error #(418|423|425)\b/
-
-beforeEach(() => {
-    cy.on('uncaught:exception', (error) =>
-        MINIFIED_HYDRATION_ERROR.test(error.message) ? false : undefined,
-    )
-})
-
 function watchBackendErrors() {
     serverErrors = []
     cy.intercept('**/api/v1/**', (request) => {

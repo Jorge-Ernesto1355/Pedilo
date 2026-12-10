@@ -553,7 +553,7 @@ describe('Descuentos personales para clientes', () => {
             .contains('button', 'Confirmar pedido')
             .click()
         cy.wait('@createDiscountedOrder')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]')
             .should('be.visible')
             .and('contain', '¡Tu pedido está listo!')
         cy.then(() => {
@@ -836,7 +836,7 @@ describe('Descuentos personales para clientes', () => {
         cy.get('[data-testid="coupon-application-error"]').should('contain', 'Error al aplicar el cupón').and('contain', 'Reintentar')
         cy.get('[role="dialog"][aria-labelledby="order-title"]').contains('button', 'Reintentar').click()
         cy.wait('@couponOrderRetry')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should('be.visible')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]').should('be.visible')
     })
 
     it('permite crear el pedido sin cupón después de un fallo de aplicación', () => {
@@ -865,7 +865,7 @@ describe('Descuentos personales para clientes', () => {
         cy.wait('@couponOrderFailureSkip')
         cy.get('[data-testid="coupon-application-error"]').contains('button', 'Sin cupón').click()
         cy.wait('@couponOrderWithoutDiscount')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should('be.visible')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]').should('be.visible')
     })
 })
 

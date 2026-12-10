@@ -1,4 +1,5 @@
-import { setBusinessTime } from '../../support/businessHours'
+import { assertOrderAwaitingReview, openRequestsTray } from '../../support/orderRequests'
+import { openBusinessAllDay, setBusinessTime } from '../../support/businessHours'
 import { visitViaClientNavigation } from '../../support/clientNavigation'
 import { revealDashboardModules } from '../../support/deferredModules'
 // Las cifras de "Hoy" llegan del servidor en una carga completa; para inspeccionar la
@@ -58,6 +59,7 @@ function createBusiness(slug: string) {
     // El asistente confirma y pasa solo a los primeros pasos; el menú se arma desde «Negocio».
     cy.contains('ya está en Pedilo', { timeout: 15_000 }).should('be.visible')
     cy.location('pathname', { timeout: 15_000 }).should('eq', '/dashboard/primeros-pasos')
+    openBusinessAllDay()
     cy.visit('/create-menu')
     cy.contains('h1', 'Cuéntanos sobre tu negocio.').should('be.visible')
 }
@@ -152,9 +154,7 @@ function placeOrder(slug: string, seed: OrderSeed, index: number) {
     cy.wait('@createHighVolumeOrder').then(({ request, response }) => {
         expect(response?.statusCode, `${JSON.stringify(request.body)} -> ${JSON.stringify(response?.body)}`).to.be.oneOf([200, 201])
     })
-    cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
-        .should('be.visible')
-        .and('contain', '¡Tu pedido está listo!')
+    assertOrderAwaitingReview()
     cy.get('button[aria-label="Cerrar confirmación"]').click()
 }
 
@@ -220,6 +220,18 @@ describe('High volume · restaurante con actividad real y métricas', () => {
                 createdOrders.push(order)
                 placeOrder(slug, order, index)
             }
+
+            // Los 15 llegan como solicitudes: el restaurante los acepta desde la bandeja.
+            cy.visit('/dashboard/orders')
+            openRequestsTray()
+            createdOrders.forEach((order) => {
+                cy.contains('[data-cy="request-card"]', order.customer, { timeout: 15_000 })
+                    .find('[data-cy="request-card-accept"]')
+                    .click()
+                cy.contains('[data-cy="request-card"]', order.customer, { timeout: 15_000 }).should(
+                    'not.exist',
+                )
+            })
 
             // La página también pide contadores por estado (limit=1); solo las listas
             // (limit distinto de 1) llevan el total y los pedidos que se verifican aquí.

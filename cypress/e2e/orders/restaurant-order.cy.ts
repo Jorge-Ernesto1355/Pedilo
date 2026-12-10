@@ -144,7 +144,7 @@ describe('Nueva orden desde el dashboard', () => {
         cy.get('button[aria-label="Agregar una unidad de Hamburguesa de la casa"]').click()
         cy.contains('button', 'Continuar').click()
         cy.get('input').filter('[role="combobox"][aria-controls="customer-suggestions"]').type('Juan')
-        cy.get('input').filter('[autocomplete="tel"]').type('6681234567')
+        cy.get('input').filter('[autocomplete="tel-national"]').type('6681234567')
         cy.get('textarea').type('Sin cebolla')
         cy.contains('button', 'Crear orden').click()
         cy.get('[role="dialog"][aria-labelledby="new-restaurant-order-title"]').should('not.exist')
@@ -176,7 +176,12 @@ describe('Nueva orden desde el dashboard', () => {
 
     it('muestra un skeleton del catálogo mientras carga el menú de la nueva orden', () => {
         stubOrderCatalog(catalog.menus, { alias: 'slowCatalog', delay: 5000 })
-        visitOrders()
+        // Sin la copia del catálogo que se guarda en el dispositivo (para trabajar sin internet)
+        // de pruebas anteriores: así se ve la primera carga.
+        cy.visit('/dashboard/orders?vista=historial', {
+            onBeforeLoad: (win) => void win.indexedDB.deleteDatabase('pedilo-offline'),
+        })
+        cy.wait('@orders')
 
         cy.contains('button', '+ Nueva orden').click()
         cy.get('[data-testid="restaurant-catalog-skeleton"]')

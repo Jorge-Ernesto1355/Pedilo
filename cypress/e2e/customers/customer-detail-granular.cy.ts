@@ -49,6 +49,11 @@ const discounts: Discount[] = [
     { id: 'discount-expired', type: 'PERCENTAGE', value: 10, status: 'EXPIRED', expiresAt: '2026-09-01T00:00:00.000Z', createdAt: '2026-08-01T00:00:00.000Z', usedAt: null },
 ]
 
+// El panel reintenta solo 4 veces un 500 (src/lib/retry/retryPolicy.ts) antes de mostrar el error:
+// las 5 primeras lecturas fallan para que el usuario vea el error, y la que sigue al botón responde bien.
+const FAILED_READS_BEFORE_ERROR = 5
+const AUTO_RETRY_ERROR_TIMEOUT = 20_000
+
 function installApi(options: { ordersError?: boolean; discountsError?: boolean } = {}) {
     let orderReads = 0
     let discountReads = 0
@@ -57,7 +62,7 @@ function installApi(options: { ordersError?: boolean; discountsError?: boolean }
     cy.intercept('GET', `**/businesses/customers/${customerId}/orders*`, (request) => {
         orderReads += 1
         request.alias = 'getCustomerOrders'
-        request.reply(options.ordersError && orderReads === 1 ? { statusCode: 500, body: { error: { code: 'INTERNAL_ERROR' } } } : {
+        request.reply(options.ordersError && orderReads <= FAILED_READS_BEFORE_ERROR ? { statusCode: 500, body: { error: { code: 'INTERNAL_ERROR' } } } : {
             statusCode: 200,
             body: { orders: orderReads > 1 ? [order(11)] : [order(11)], page: 1, limit: 10, total: 11 },
         })
@@ -65,7 +70,7 @@ function installApi(options: { ordersError?: boolean; discountsError?: boolean }
     cy.intercept('GET', `**/businesses/customers/${customerId}/discounts`, (request) => {
         discountReads += 1
         request.alias = 'getCustomerDiscounts'
-        request.reply(options.discountsError && discountReads === 1 ? { statusCode: 500, delay: 150, body: { error: { code: 'INTERNAL_ERROR' } } } : { statusCode: 200, body: { discounts } })
+        request.reply(options.discountsError && discountReads <= FAILED_READS_BEFORE_ERROR ? { statusCode: 500, delay: 150, body: { error: { code: 'INTERNAL_ERROR' } } } : { statusCode: 200, body: { discounts } })
     })
     cy.intercept('POST', `**/businesses/customers/${customerId}/discounts`, (request) => {
         request.alias = 'grantCustomerDiscount'
@@ -114,7 +119,7 @@ describe('Detalle de cliente · pruebas granulares', () => {
         installApi({ ordersError: true })
         openDetail()
         cy.wait('@getCustomerOrders')
-        cy.get('[aria-label="Historial de pedidos"]').find('[role="alert"]').should('contain', 'No pudimos cargar')
+        cy.get('[aria-label="Historial de pedidos"]').find('[role="alert"]', { timeout: AUTO_RETRY_ERROR_TIMEOUT }).should('contain', 'No pudimos cargar')
         cy.contains('Intentar de nuevo').click()
         cy.wait('@getCustomerOrders')
         cy.get('[aria-label="Historial de pedidos"]').should('contain', 'Pedido #11')
@@ -138,7 +143,7 @@ describe('Detalle de cliente · pruebas granulares', () => {
         cy.contains('button', 'Ver cupones').click()
         cy.get('[aria-label="Cupones del cliente"]').find('[role="status"]').should('exist')
         cy.wait('@getCustomerDiscounts')
-        cy.get('[aria-label="Cupones del cliente"]').find('[role="alert"]').should('contain', 'No pudimos cargar')
+        cy.get('[aria-label="Cupones del cliente"]').find('[role="alert"]', { timeout: AUTO_RETRY_ERROR_TIMEOUT }).should('contain', 'No pudimos cargar')
         cy.contains('Intentar de nuevo').click()
         cy.wait('@getCustomerDiscounts')
         cy.get('[aria-label="Cupones del cliente"]').should('contain', '15% de descuento')

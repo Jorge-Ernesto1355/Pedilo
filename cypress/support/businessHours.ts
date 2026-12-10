@@ -18,3 +18,24 @@ export function setBusinessTime(field: 'open' | 'close', value: string) {
     }
     cy.get(`#${field}-time`).should('have.attr', 'data-value', value)
 }
+
+/**
+ * Deja el negocio de la sesión actual recibiendo pedidos las 24 horas. Fuera de horario el
+ * backend rechaza solo ("Restaurante cerrado") los pedidos por aceptar, así que sin esto las
+ * pruebas con negocio recién creado (09:00–22:00) fallan si corren de noche.
+ */
+export function openBusinessAllDay() {
+    const shifts = [
+        { open: '00:00', close: '12:00' },
+        { open: '12:00', close: '00:00' },
+    ]
+    cy.env(['backendUrl']).then(({ backendUrl }) => {
+        const api = `${String(backendUrl).replace(/\/$/, '')}/api/v1`
+        cy.request('PUT', `${api}/businesses/ordering-hours`, {
+            week: Object.fromEntries(
+                ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [day, shifts]),
+            ),
+            lastOrderMinutes: 0,
+        })
+    })
+}

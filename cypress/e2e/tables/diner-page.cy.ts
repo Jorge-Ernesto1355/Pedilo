@@ -54,7 +54,8 @@ describe('Mesas · página del comensal', () => {
         addProduct(TABLES_PRODUCTS.tacos.name)
         cy.get('[data-testid="table-cart-open"]').should('contain.text', '2 productos').click()
         cy.get('[data-testid="table-cart"]').within(() => {
-            cy.get('[data-testid="table-cart-line"]').should('have.length', 1)
+            // Cada agregado va en su propia línea (2 tacos y otros 2 tacos se piden aparte).
+            cy.get('[data-testid="table-cart-line"]').should('have.length', 2)
             cy.contains('Nombre').should('not.exist')
             cy.contains('Teléfono').should('not.exist')
             cy.get('[data-testid="table-cart-notes"]').type('Sin cebolla')

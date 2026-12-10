@@ -1,3 +1,4 @@
+import { acceptCustomerRequest, assertOrderAwaitingReview } from '../../support/orderRequests'
 import {
     createBusiness,
     createMenuAndCategory,
@@ -73,9 +74,8 @@ describe('Humo · el negocio necesita WhatsApp para recibir pedidos', () => {
             cy.contains('Taco WhatsApp', { timeout: 15_000 }).should('be.visible')
             orderAsCustomer(customer)
             cy.wait('@createOrder').its('response.statusCode').should('be.oneOf', [200, 201])
-            cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
-                .should('be.visible')
-                .and('contain', '¡Tu pedido está listo!')
+            assertOrderAwaitingReview()
+            acceptCustomerRequest(customer)
 
             cy.visit('/dashboard/orders?vista=historial')
             cy.contains('article', customer, { timeout: 15_000 }).should('contain', 'Pendiente')

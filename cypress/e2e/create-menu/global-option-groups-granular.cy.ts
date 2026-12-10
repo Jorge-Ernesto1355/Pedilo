@@ -347,6 +347,11 @@ describe('Grupos globales · casos de uso granulares', () => {
         })
         cy.intercept('GET', '**/api/v1/public/businesses/global-options-public/discounts', { statusCode: 200, body: { discounts: [] } })
         cy.visit('/menu/global-options-public')
-        cy.contains('button', 'Seleccionar opciones').should('be.visible')
+        // Grupo opcional: el cliente agrega directo y la tarjeta avisa que se puede personalizar
+        // (solo abre «Seleccionar opciones» cuando hay algo obligatorio que elegir).
+        cy.contains('article', 'Hamburguesa clásica')
+            .should('contain', 'Personalizable')
+            .contains('button', 'Agregar al carrito')
+            .should('be.visible')
     })
 })

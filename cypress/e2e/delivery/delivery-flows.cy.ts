@@ -38,9 +38,10 @@ function visitOrders() {
 
 /** Ruta /e/:token del último mensaje compartido desde la comanda. */
 function lastSharedOfferPath(): Cypress.Chainable<string> {
+    // Compartir llega después de que el servidor crea la oferta: se espera (con reintentos).
+    cy.get('@share', { timeout: 15_000 }).should('have.been.called')
     return cy.get('@share').then((share) => {
         const stub = share as unknown as sinon.SinonStub
-        expect(stub.called, 'se compartió la oferta').to.eq(true)
         const text: string = stub.lastCall.args[0].text
         const match = text.match(/(\/e\/[A-Za-z0-9_-]+)$/)
         expect(match, 'link de la oferta en el mensaje').not.to.eq(null)

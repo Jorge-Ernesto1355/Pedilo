@@ -7,10 +7,10 @@
 export function waitForProtectedShellHydration() {
     // El indicador de tiempo real sale de "Conectando" solo después de hidratar: un clic
     // anterior haría una carga completa del documento (con datos del servidor).
-    cy.get('[aria-label^="Estado de actualizaciones"]', { timeout: 15_000 }).should(
+    cy.get('[aria-label^="Conexión en tiempo real"]', { timeout: 15_000 }).should(
         'not.have.attr',
         'aria-label',
-        'Estado de actualizaciones: Conectando',
+        'Conexión en tiempo real: Conectando…',
     )
 }
 

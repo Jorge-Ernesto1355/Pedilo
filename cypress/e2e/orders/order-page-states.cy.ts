@@ -41,7 +41,8 @@ function installOrderApi({ empty = true, failMain = false } = {}) {
             // QueryProvider configura `retry: 1`. Se falla la petición inicial y su único
             // reintento automático para que el estado de error sea observable; el reintento
             // explícito desde la UI es la tercera petición y responde bien.
-            if (failMain && mainCalls <= 2) {
+            // Petición inicial + los 4 reintentos automáticos (src/lib/retry/retryPolicy.ts).
+            if (failMain && mainCalls <= 5) {
                 request.reply({ statusCode: 500, body: { error: { message: 'temporary failure' } } })
                 return
             }
@@ -93,7 +94,7 @@ describe('Página de pedidos · estados y recuperación', () => {
         installOrderApi({ empty: false, failMain: true })
         cy.visit('/dashboard/orders?vista=historial')
         cy.wait('@mainOrders')
-        cy.contains('[data-error-screen="orders"]', 'Los pedidos están en pausa').should('be.visible')
+        cy.contains('[data-error-screen="orders"]', 'Los pedidos están en pausa', { timeout: 20_000 }).should('be.visible')
         cy.contains('button', 'Intentar de nuevo').click()
         cy.wait('@retryOrders')
         cy.get('article').should('contain', '#7001').and('be.visible')

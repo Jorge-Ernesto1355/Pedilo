@@ -1596,7 +1596,7 @@ describe(
                 ...extra,
             })
 
-            it('un producto y un combo con grupo global asignado ofrecen "Seleccionar opciones"', () => {
+            it('un producto y un combo con extras globales opcionales se agregan directo y avisan que son personalizables', () => {
                 cy.intercept('GET', `**/api/v1/public/businesses/${slug}/catalog`, {
                     statusCode: 200,
                     body: {
@@ -1646,15 +1646,18 @@ describe(
                     body: { discounts: [] },
                 })
                 cy.visit(`/menu/${slug}`)
+                // Extras opcionales: se agrega directo y la tarjeta avisa que es personalizable.
                 cy.contains('article', 'Hamburguesa clásica')
-                    .contains('button', 'Seleccionar opciones')
+                    .should('contain', 'Personalizable')
+                    .contains('button', 'Agregar al carrito')
                     .should('be.visible')
+                // Un combo sin grupos propios, solo con extras opcionales: también va directo.
                 cy.contains('article', 'Combo familiar')
-                    .contains('button', 'Seleccionar opciones')
+                    .should('contain', 'Personalizable')
+                    .contains('button', 'Agregar al carrito')
                     .should('be.visible')
-                cy.contains('article', 'Combo familiar')
-                    .contains('button', 'Seleccionar opciones')
-                    .click()
+                // Al abrir la tarjeta se ven los extras globales asignados.
+                cy.contains('article', 'Combo familiar').find('h3').click()
                 cy.contains('Extras globales').should('be.visible')
                 cy.contains('Queso extra').should('be.visible')
             })

@@ -220,13 +220,18 @@ describe('Crear pedido desde el catálogo público', () => {
                 cy.contains('$119.00 c/u').should('be.visible')
                 cy.contains('$35.00 c/u').should('be.visible')
 
-                cy.get(`button[aria-label="Agregar una unidad de Agua fresca"]`).click()
+                // Cada agregado de Agua fresca va en su propia línea.
+                cy.get(`button[aria-label="Agregar una unidad de Agua fresca"]`).should('have.length', 2)
+                cy.get(`button[aria-label="Agregar una unidad de Agua fresca"]`).first().click()
                 cy.contains('button', 'Confirmar pedido')
                     .should('contain', '$224')
                     .and('be.disabled')
 
-                cy.get(`button[aria-label="Quitar una unidad de Agua fresca"]`).click()
-                cy.get(`button[aria-label="Quitar una unidad de Agua fresca"]`).click()
+                // 2 → 1 y se quita la primera línea; luego la segunda.
+                cy.get(`button[aria-label="Quitar una unidad de Agua fresca"]`).first().click()
+                cy.contains('button', 'Confirmar pedido').should('contain', '$189')
+                cy.get(`button[aria-label="Quitar una unidad de Agua fresca"]`).first().click()
+                cy.get(`button[aria-label="Quitar una unidad de Agua fresca"]`).should('have.length', 1)
                 cy.get(`button[aria-label="Quitar una unidad de Agua fresca"]`).click()
                 cy.contains('Agua fresca').should('not.exist')
                 cy.contains('button', 'Confirmar pedido').should('contain', '$119')
@@ -263,7 +268,7 @@ describe('Crear pedido desde el catálogo público', () => {
             })
         })
 
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]')
             .should('be.visible')
             .and('contain', '¡Tu pedido está listo!')
             .and('contain', 'Continúa en WhatsApp para enviarlo al negocio y esperar su respuesta.')
@@ -302,7 +307,7 @@ describe('Crear pedido desde el catálogo público', () => {
 
         cy.wait('@createPublicOrder')
         cy.then(() => expect(requests.orders).to.eq(1))
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should(
+        cy.get('[role="dialog"][data-cy="order-confirmation"]').should(
             'contain',
             '¡Tu pedido está listo!',
         )
@@ -377,8 +382,8 @@ describe('Crear pedido desde el catálogo público', () => {
             cy.wait('@createPublicOrder')
             cy.then(() => expect(requests.orders).to.eq(1))
 
-            assertDialogFitsViewport('[role="dialog"][aria-labelledby="order-confirmation-title"]')
-            cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should(
+            assertDialogFitsViewport('[role="dialog"][data-cy="order-confirmation"]')
+            cy.get('[role="dialog"][data-cy="order-confirmation"]').should(
                 'contain',
                 '¡Tu pedido está listo!',
             )

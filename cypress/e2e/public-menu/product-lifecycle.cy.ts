@@ -169,7 +169,7 @@ describe('Catálogo público · cambios de disponibilidad y precio', () => {
         serverPrice = 35
         cy.contains('button', 'Confirmar pedido').click()
         cy.wait('@createOrder')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]')
             .should('be.visible')
             .and('contain', '¡Tu pedido está listo!')
     })

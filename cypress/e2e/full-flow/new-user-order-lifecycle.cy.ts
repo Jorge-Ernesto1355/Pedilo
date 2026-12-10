@@ -1,3 +1,4 @@
+import { acceptCustomerRequest, assertOrderAwaitingReview } from '../../support/orderRequests'
 import {
     configureWhatsapp,
     createBusiness,
@@ -98,9 +99,8 @@ describe('Flujo completo · usuario nuevo hasta orden lista', () => {
                 )
                 expect(comboItem?.comboChoiceIds).to.have.length(1)
             })
-            cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
-                .should('be.visible')
-                .and('contain', '¡Tu pedido está listo!')
+            assertOrderAwaitingReview()
+            acceptCustomerRequest('Cliente Cypress')
 
             // Volver al dashboard → verificar → buscar la nueva orden.
             cy.intercept('GET', '**/businesses/*/orders*', (request) => {

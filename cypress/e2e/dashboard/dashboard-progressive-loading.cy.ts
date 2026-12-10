@@ -26,7 +26,7 @@ describe('Dashboard · carga progresiva de módulos', { retries: 0 }, () => {
         assertRequestCount('@dashboardSales', 0)
         assertRequestCount('@historicalSales', 0)
         assertRequestCount('@averageTicket', 0)
-        cy.get('#google-reviews-stats-title').should('be.visible')
+        cy.get('#customer-feedback-title').should('be.visible')
         cy.get('#menu-visits-title').should('be.visible')
 
         // Los módulos diferidos aún conservan su fallback y no ejecutaron consultas.

@@ -96,7 +96,7 @@ describe('Lealtad · premio del cliente en pedidos', () => {
                 }).as('cards')
                 newOrderCustomerStep()
                 cy.get('[data-cy="new-order-loyalty-loading"]').should('not.exist')
-                cy.get('input[autocomplete="tel"]').type(customer.phone)
+                cy.get('input[autocomplete="tel-national"]').type(customer.phone)
                 cy.get('[data-cy="new-order-loyalty-loading"]')
                     .should('be.visible')
                     .and('contain', 'Buscando premio de lealtad…')
@@ -114,7 +114,7 @@ describe('Lealtad · premio del cliente en pedidos', () => {
                     })
                 }).as('cards')
                 newOrderCustomerStep()
-                cy.get('input[autocomplete="tel"]').type(customer.phone)
+                cy.get('input[autocomplete="tel-national"]').type(customer.phone)
                 cy.get('[data-cy="new-order-loyalty-loading"]').should('be.visible')
                 cy.wait('@cards')
                 cy.get('[data-cy="new-order-loyalty-loading"]').should('not.exist')
@@ -126,17 +126,17 @@ describe('Lealtad · premio del cliente en pedidos', () => {
         it('si la consulta falla avisa y "Reintentar" vuelve a buscar el premio', () => {
             customerWithStamps(seed.a, 8, 'Ema Error').then((customer) => {
                 visitOrders()
-                // La petición inicial y su único reintento automático fallan.
+                // La petición inicial y sus 4 reintentos automáticos (1 s, 2 s, 4 s, 8 s) fallan.
                 cy.intercept(
-                    { method: 'GET', url: '**/businesses/loyalty/cards?*', times: 2 },
+                    { method: 'GET', url: '**/businesses/loyalty/cards?*', times: 5 },
                     {
                         statusCode: 500,
                         body: { error: { code: 'INTERNAL_ERROR', message: 'Error interno' } },
                     },
                 ).as('cardsFail')
                 newOrderCustomerStep()
-                cy.get('input[autocomplete="tel"]').type(customer.phone)
-                cy.get('[data-cy="new-order-loyalty-error"]')
+                cy.get('input[autocomplete="tel-national"]').type(customer.phone)
+                cy.get('[data-cy="new-order-loyalty-error"]', { timeout: 20_000 })
                     .should('be.visible')
                     .and('contain', 'No pudimos revisar el premio de lealtad.')
                 cy.get('[data-cy="new-order-loyalty-reward"]').should('not.exist')
@@ -151,7 +151,7 @@ describe('Lealtad · premio del cliente en pedidos', () => {
             createCustomer(seed.a, 'Pau Pausa').then((customer) => {
                 visitOrders()
                 newOrderCustomerStep()
-                cy.get('input[autocomplete="tel"]').type(customer.phone)
+                cy.get('input[autocomplete="tel-national"]').type(customer.phone)
                 cy.get('[data-cy="new-order-loyalty-loading"]').should('not.exist')
                 cy.get('[data-cy="new-order-loyalty-reward"]').should('not.exist')
                 cy.get('[data-cy="new-order-loyalty-error"]').should('not.exist')
