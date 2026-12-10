@@ -28,6 +28,18 @@ const nextConfig: NextConfig = {
     outputFileTracingIncludes: {
         '/*': ['./docs/legal/**/*'],
     },
+    webpack(config, { dev }) {
+        // En desarrollo el watcher vigila la raíz del proyecto: las capturas y videos que Cypress
+        // escribe mientras corre la app disparaban un hot reload que reiniciaba el estado de la
+        // página a mitad de la prueba. Se ignoran junto con lo que Next ya ignora.
+        if (dev)
+            config.watchOptions = {
+                ...config.watchOptions,
+                ignored:
+                    /[\\/](?:\.git|\.next|node_modules|cypress[\\/](?:screenshots|videos|downloads))(?:[\\/]|$)/,
+            }
+        return config
+    },
     async headers() {
         return [
             {
