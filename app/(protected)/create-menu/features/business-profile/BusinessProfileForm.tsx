@@ -32,6 +32,8 @@ type BusinessProfileFormProps = {
     onLocationSelect: (location: string, coordinates: LocationCoordinates) => void
     onSubmit: FormEventHandler<HTMLFormElement>
     isSaving: boolean
+    /** Logo o portada aún se están revisando: guardar ahora los dejaría fuera. */
+    isPreparingImages?: boolean
     isCreating: boolean
     isLoading: boolean
     /** Al editar: la URL guardada y cuántos cambios de URL le quedan. */
@@ -56,6 +58,7 @@ export function BusinessProfileForm({
     onLocationSelect,
     onSubmit,
     isSaving,
+    isPreparingImages = false,
     isCreating,
     isLoading,
     savedSlug,
@@ -368,8 +371,8 @@ export function BusinessProfileForm({
             <div className="border-t border-[#E3EAF4] pt-6">
                 <button
                     type="submit"
-                    disabled={isSaving}
-                    aria-busy={isSaving}
+                    disabled={isSaving || isPreparingImages}
+                    aria-busy={isSaving || isPreparingImages}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1E40AF] px-4 py-3 text-sm font-bold text-white shadow-[0_10px_22px_rgb(30_64_175_/_0.18)] transition hover:-translate-y-0.5 hover:bg-[#183991] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1E40AF]/20 disabled:cursor-wait disabled:opacity-60"
                 >
                     <span aria-live="polite">
@@ -377,13 +380,15 @@ export function BusinessProfileForm({
                             ? isCreating
                                 ? 'Creando negocio…'
                                 : 'Actualizando negocio…'
-                            : saveState === 'success'
-                              ? 'Cambios guardados'
-                              : isCreating
-                                ? 'Crear mi negocio'
-                                : 'Guardar cambios'}
+                            : isPreparingImages
+                              ? 'Preparando imágenes…'
+                              : saveState === 'success'
+                                ? 'Cambios guardados'
+                                : isCreating
+                                  ? 'Crear mi negocio'
+                                  : 'Guardar cambios'}
                     </span>
-                    {isSaving ? (
+                    {isSaving || isPreparingImages ? (
                         <LoaderCircle
                             aria-hidden="true"
                             className="size-4 motion-reduce:animate-none animate-spin"

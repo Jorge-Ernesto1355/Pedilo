@@ -161,6 +161,10 @@ export default function BusinessSetupScreen({
     const [coverBlurPreview, setCoverBlurPreview] = useState<string | null>(null)
     const [logoFile, setLogoFile] = useState<File | null>(null)
     const [coverFile, setCoverFile] = useState<File | null>(null)
+    // Logo y portada se revisan (se abren) antes de quedar listos para enviarse: mientras tanto
+    // no se puede guardar, o el negocio se crearía sin ellos.
+    const [pendingImageChecks, setPendingImageChecks] = useState(0)
+    const isPreparingImages = pendingImageChecks > 0
     const [businessSettingsOpen, setBusinessSettingsOpen] = useState(false)
     const [googleReviewsOpen, setGoogleReviewsOpen] = useState(false)
     // Nombre del negocio recién creado: la guía lo confirma y pasa a los primeros pasos.
@@ -217,9 +221,18 @@ export default function BusinessSetupScreen({
         [coverPreview],
     )
 
+    async function checkBusinessImage(file: File) {
+        setPendingImageChecks((count) => count + 1)
+        try {
+            return await checkImageFile(file, { maxMb: BUSINESS_IMAGE_MAX_MB })
+        } finally {
+            setPendingImageChecks((count) => count - 1)
+        }
+    }
+
     async function selectLogo(file: File | undefined) {
         if (!file) return
-        const problem = await checkImageFile(file, { maxMb: BUSINESS_IMAGE_MAX_MB })
+        const problem = await checkBusinessImage(file)
         if (problem) return notify.error({ ...problem, dedupeKey: 'business-logo-file' })
         if (logoPreview) URL.revokeObjectURL(logoPreview)
         setLogoFile(file)
@@ -229,7 +242,7 @@ export default function BusinessSetupScreen({
 
     async function selectCover(file: File | undefined) {
         if (!file) return
-        const problem = await checkImageFile(file, { maxMb: BUSINESS_IMAGE_MAX_MB })
+        const problem = await checkBusinessImage(file)
         if (problem) return notify.error({ ...problem, dedupeKey: 'business-cover-file' })
         if (coverPreview) URL.revokeObjectURL(coverPreview)
         setCoverFile(file)
@@ -256,6 +269,7 @@ export default function BusinessSetupScreen({
     }
 
     function handleProfileSubmit(values: BusinessProfileValues) {
+        if (isPreparingImages) return
         const isNewBusiness = !businessQuery.data
 
         saveProfile.mutate(
@@ -371,6 +385,7 @@ export default function BusinessSetupScreen({
                                 onLocationSelect={handleLocationSelect}
                                 onSubmit={form.handleSubmit(handleProfileSubmit)}
                                 isSaving={saveProfile.isPending}
+                                isPreparingImages={isPreparingImages}
                                 isCreating={businessConfirmed && !businessQuery.data}
                                 isLoading={!businessConfirmed}
                                 savedSlug={businessQuery.data?.slug}
@@ -574,6 +589,7 @@ export default function BusinessSetupScreen({
                         <CreateBusinessGuide
                             onCreate={() => void form.handleSubmit(handleProfileSubmit)()}
                             isCreating={saveProfile.isPending}
+                            isPreparingImages={isPreparingImages}
                             createdName={createdBusinessName}
                             onContinue={continueToSetup}
                         />

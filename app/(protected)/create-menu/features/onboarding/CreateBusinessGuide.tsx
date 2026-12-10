@@ -33,6 +33,8 @@ type CreateBusinessGuideProps = {
     /** Envía el formulario (el mismo «Crear mi negocio» de la izquierda). */
     onCreate: () => void
     isCreating: boolean
+    /** Logo o portada aún se están revisando: crear ahora los dejaría fuera. */
+    isPreparingImages?: boolean
     /** Nombre del negocio recién creado: la guía lo confirma y pasa a los primeros pasos. */
     createdName: string | null
     onContinue: () => void
@@ -46,6 +48,7 @@ type CreateBusinessGuideProps = {
 export function CreateBusinessGuide({
     onCreate,
     isCreating,
+    isPreparingImages = false,
     createdName,
     onContinue,
 }: CreateBusinessGuideProps) {
@@ -345,14 +348,19 @@ export function CreateBusinessGuide({
                                     onCorrect={() => correct('hours')}
                                 />
                             </dl>
-                            <PrimaryButton onClick={onCreate} disabled={isCreating}>
-                                {isCreating ? (
+                            <PrimaryButton
+                                onClick={onCreate}
+                                disabled={isCreating || isPreparingImages}
+                            >
+                                {isCreating || isPreparingImages ? (
                                     <>
                                         <LoaderCircle
                                             aria-hidden="true"
                                             className="size-4 animate-spin motion-reduce:animate-none"
                                         />
-                                        Creando tu negocio…
+                                        {isCreating
+                                            ? 'Creando tu negocio…'
+                                            : 'Preparando imágenes…'}
                                     </>
                                 ) : (
                                     <>
