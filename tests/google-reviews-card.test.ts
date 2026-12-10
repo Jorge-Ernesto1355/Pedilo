@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const qrMock = vi.hoisted(() => ({ toDataURL: vi.fn() }))
 
-vi.mock('qrcode', () => ({ default: qrMock }))
+// La tarjeta carga qrcode con import() dinámico y usa el export con nombre.
+vi.mock('qrcode', () => ({ default: qrMock, toDataURL: qrMock.toDataURL }))
 
 import {
     buildCustomGoogleReviewsCard,

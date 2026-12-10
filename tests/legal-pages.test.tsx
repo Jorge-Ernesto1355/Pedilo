@@ -37,8 +37,8 @@ describe('Páginas legales', () => {
         expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
     })
 
-    it('expone de forma visible cuando el documento de restaurantes está vacío', () => {
+    it('publica el texto de los términos para restaurantes (sin el aviso de documento vacío)', () => {
         render(<RestaurantTermsPage />)
-        expect(screen.getByText(/documento fuente todavía no contiene texto publicado/i)).toBeInTheDocument()
+        expect(screen.queryByText(/documento fuente todavía no contiene texto publicado/i)).not.toBeInTheDocument()
     })
 })
