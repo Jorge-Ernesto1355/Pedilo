@@ -129,11 +129,25 @@ describe('public order flow', () => {
         await user.click(screen.getByRole('button', { name: /confirmar pedido/i }))
 
         await waitFor(() =>
-            expect(createPublicOrder).toHaveBeenCalledWith('business-1', {
-                customer: { name: 'Jorge', phone: '6681234567' },
-                fulfillmentType: 'PICKUP',
-                items: [{ productId: 'product-1', quantity: 1, optionIds: [] }],
-            }),
+            expect(createPublicOrder).toHaveBeenCalledWith(
+                'business-1',
+                {
+                    customer: { name: 'Jorge', phone: '6681234567' },
+                    fulfillmentType: 'PICKUP',
+                    // Lo que el cliente vio: el servidor avisa si el precio cambió mientras pedía.
+                    expectedSubtotal: 129,
+                    items: [
+                        {
+                            productId: 'product-1',
+                            quantity: 1,
+                            optionIds: [],
+                            expectedUnitPrice: 129,
+                        },
+                    ],
+                },
+                // Llave de idempotencia: reintentar el envío no duplica el pedido.
+                expect.any(String),
+            ),
         )
         expect(open).toHaveBeenCalledWith('about:blank', '_blank')
         expect(location.href).toContain('https://wa.me/526681234567?text=')

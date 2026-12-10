@@ -430,7 +430,12 @@ export default function PublicMenuPage({
     const [orderMorph, setOrderMorph] = useState<OrderMorphOrigin | null>(null)
     // Cambia al terminar un pedido para que el panel vuelva a abrir limpio.
     const [drawerGeneration, setDrawerGeneration] = useState(0)
+    // Pedido confirmado cuyo panel aún no se cierra. Se cierra una sola vez: al quedar cubierto
+    // por la confirmación o, si se cierra antes de terminar la animación, al cerrarla.
+    const checkoutPendingRef = useRef(false)
     const finishCheckout = () => {
+        if (!checkoutPendingRef.current) return
+        checkoutPendingRef.current = false
         cart.clear()
         setOrderOpen(false)
         setDrawerGeneration((current) => current + 1)
@@ -810,6 +815,7 @@ export default function PublicMenuPage({
             // El siguiente pedido llega con nombre y teléfono listos (solo en este navegador).
             saveCheckoutCustomer(customerName, customerPhone)
             const origin = readOrderDrawerOrigin()
+            checkoutPendingRef.current = true
             // Con animación, el panel se cierra cuando la tarjeta ya lo tapó (onMorphCovered).
             if (origin) setOrderMorph(origin)
             else finishCheckout()
@@ -1131,6 +1137,8 @@ export default function PublicMenuPage({
                     morphFrom={orderMorph}
                     onMorphCovered={finishCheckout}
                     onClose={() => {
+                        // Cerrada antes de que la animación tapara el panel: se cierra ahora.
+                        finishCheckout()
                         setOrderConfirmed(false)
                         setOrderMorph(null)
                         setManualWhatsAppUrl(null)
