@@ -25,6 +25,12 @@ export type OrderTracking = {
     createdAt: string
     decidedAt: string | null
     reason: string | null
+    /** La opinión que ya dejó el cliente (null si aún no opina). */
+    feedback?: { rating: number } | null
+    /** El pedido ya está listo o entregado y todavía se puede calificar. */
+    canRate?: boolean
+    /** Enlace de reseñas del negocio en Google (null si no lo configuró). */
+    googleReviewUrl?: string | null
 }
 
 export async function getOrderTracking(token: string) {
@@ -68,6 +74,14 @@ export type SavedOrderTracking = {
     transferCard: TransferCardSnapshot | null
     customerName: string
     savedAt: number
+}
+
+/** Listo para recoger o comer, o entregado si es a domicilio (igual que en el servidor). */
+export function isTrackingFinished(tracking: OrderTracking | undefined) {
+    if (!tracking || tracking.state !== 'ACCEPTED') return false
+    return tracking.fulfillmentType === 'DELIVERY'
+        ? tracking.status === 'DELIVERED'
+        : tracking.status === 'READY'
 }
 
 /** Se deja de mostrar un pedido guardado al día siguiente. */

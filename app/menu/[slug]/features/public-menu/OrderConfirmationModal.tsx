@@ -2,10 +2,11 @@
 
 import { Check, Copy, MessageCircle, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { OrderMorphOrigin } from './orderMorph'
 import { useOrderTracking } from './orderTracking'
 import { OrderTrackingStatus } from './OrderTrackingStatus'
+import { OrderFeedbackPanel } from './OrderFeedbackPanel'
 import type { OrderPaymentMethod, TransferCardSnapshot } from '@/src/lib/api/order-types'
 import {
     createTransferCardMessage,
@@ -59,6 +60,13 @@ export function OrderConfirmationModal({
 }) {
     const reducedMotion = useReducedMotion()
     const morphing = Boolean(morphFrom) && !reducedMotion
+    // Sin animación (movimiento reducido) la tarjeta tapa el panel desde el primer momento.
+    const coveredWithoutMorph = Boolean(morphFrom) && Boolean(reducedMotion)
+    useEffect(() => {
+        if (coveredWithoutMorph) onMorphCovered?.()
+        // Solo al montar con movimiento reducido: el panel se cierra una vez.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [coveredWithoutMorph])
     // cover: la superficie tapa el panel · morph: viaja a su lugar · reveal: aparece el contenido.
     const [phase, setPhase] = useState<'cover' | 'morph' | 'reveal' | 'done'>(
         morphing ? 'cover' : 'done',
@@ -151,6 +159,7 @@ export function OrderConfirmationModal({
             )}
             <motion.section
                 ref={sectionRef}
+                data-cy="order-confirmation"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={trackingToken ? titleId : 'order-confirmation-title'}
@@ -200,6 +209,9 @@ export function OrderConfirmationModal({
                     {isTransfer ? 'Tu pedido fue creado. Realiza la transferencia con los datos del negocio.' : 'Continúa en WhatsApp para enviarlo al negocio y esperar su respuesta.'}
                 </p>
                     </>
+                )}
+                {trackingToken && tracking.data && (
+                    <OrderFeedbackPanel token={trackingToken} tracking={tracking.data} />
                 )}
                 {transferWaiting && (
                     <p

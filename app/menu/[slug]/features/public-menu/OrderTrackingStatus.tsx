@@ -2,7 +2,7 @@
 
 import { Ban, Check, Hourglass } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import type { OrderTracking } from './orderTracking'
+import { isTrackingFinished, type OrderTracking } from './orderTracking'
 
 /**
  * Encabezado de la confirmación con el estado real de la solicitud. Nunca dice "preparando"
@@ -23,12 +23,24 @@ export function OrderTrackingStatus({
     const reducedMotion = useReducedMotion()
     const state = tracking?.state ?? 'REVIEWING'
     const number = tracking?.orderNumber ?? orderNumber
+    // Ya listo (o entregado): el seguimiento lo dice, y debajo se puede calificar.
+    const finished = isTrackingFinished(tracking)
     const view =
         state === 'ACCEPTED'
             ? {
-                  eyebrow: 'Pedido aceptado',
-                  title: '¡Tu pedido fue aceptado!',
-                  body: 'El restaurante ya lo recibió en cocina.',
+                  eyebrow: finished
+                      ? tracking?.fulfillmentType === 'DELIVERY'
+                          ? 'Pedido entregado'
+                          : 'Pedido listo'
+                      : 'Pedido aceptado',
+                  title: finished
+                      ? tracking?.fulfillmentType === 'DELIVERY'
+                          ? '¡Tu pedido fue entregado!'
+                          : '¡Tu pedido está listo!'
+                      : '¡Tu pedido fue aceptado!',
+                  body: finished
+                      ? '¡Buen provecho!'
+                      : 'El restaurante ya lo recibió en cocina.',
                   tone: 'text-[#16803D]',
                   badge: 'bg-[#EAF8EF] text-[#16803D]',
                   Icon: Check,

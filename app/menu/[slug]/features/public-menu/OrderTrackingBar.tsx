@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronRight, X } from 'lucide-react'
-import { useOrderTracking, type SavedOrderTracking } from './orderTracking'
+import { isTrackingFinished, useOrderTracking, type SavedOrderTracking } from './orderTracking'
 
 const LABEL = {
     REVIEWING: { text: 'En revisión', dot: 'bg-[#E07A12]' },
@@ -24,7 +24,13 @@ export function OrderTrackingBar({
     // Llave desconocida para el servidor (pedido de otra base o borrado): no hay qué seguir.
     if (tracking.error && 'status' in tracking.error && tracking.error.status === 404) return null
     const state = tracking.data?.state ?? 'REVIEWING'
-    const label = LABEL[state]
+    const finished = isTrackingFinished(tracking.data)
+    const label = finished
+        ? {
+              ...LABEL.ACCEPTED,
+              text: tracking.data?.fulfillmentType === 'DELIVERY' ? 'Entregado' : 'Listo',
+          }
+        : LABEL[state]
     const decided = state !== 'REVIEWING'
     return (
         <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-stretch overflow-hidden rounded-2xl border border-[#DCE5F3] bg-white shadow-[0_18px_48px_-24px_rgb(16_34_74_/_0.45)]">
@@ -42,10 +48,14 @@ export function OrderTrackingBar({
                     <span className="block text-sm font-bold text-[#12234A]">
                         Pedido #{String(saved.orderNumber).padStart(3, '0')} · {label.text}
                     </span>
-                    <span className="block truncate text-xs text-[#65738A]">
-                        {decided
-                            ? 'Toca para ver el detalle'
-                            : 'El restaurante está revisando tu pedido'}
+                    <span
+                        className={`block truncate text-xs ${tracking.data?.canRate ? 'font-semibold text-[#2451C5]' : 'text-[#65738A]'}`}
+                    >
+                        {tracking.data?.canRate
+                            ? '¿Cómo estuvo? Toca para calificarlo'
+                            : decided
+                              ? 'Toca para ver el detalle'
+                              : 'El restaurante está revisando tu pedido'}
                     </span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-[#8996A9]" aria-hidden="true" />
