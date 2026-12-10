@@ -1,15 +1,11 @@
 'use client'
 
 import { lazy, Suspense } from 'react'
-import {
-    Minus,
-    Store,
-    TrendingDown,
-    TrendingUp,
-    UsersRound,
-} from 'lucide-react'
+import { MapPin, Minus, Store, TrendingDown, TrendingUp } from 'lucide-react'
 import { DashboardCardError } from '../../components/DashboardCardError'
 import { useStoreVisitsStats } from './useStoreVisitsStats'
+import { useGoogleReviewsStats } from './useGoogleReviewsStats'
+import type { GoogleReviewsStats } from './googleReviewsStats'
 import { formatCount } from './menuVisitsFormat'
 import type { StoreVisitsPeriod, StoreVisitsStats } from './storeVisitsStats'
 import { isFailing } from '@/src/lib/retry/queryFailure'
@@ -33,6 +29,13 @@ export function MenuVisitsCard({
 }) {
     const visitsQuery = useStoreVisitsStats(period, enabled)
     const stats = visitsQuery.data?.data
+    // Visitas a tu Google Maps: escaneos del QR de reseñas (la redirección los cuenta).
+    const mapsQuery = useGoogleReviewsStats(period, enabled)
+    const maps = {
+        stats: mapsQuery.data?.data,
+        failed: isFailing(mapsQuery),
+        loading: mapsQuery.isPending,
+    }
 
     return (
         <section
@@ -45,13 +48,13 @@ export function MenuVisitsCard({
                 </span>
                 <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#477A5E]">
-                        Tráfico del menú
+                        Tráfico
                     </p>
                     <h2
                         id="menu-visits-title"
                         className="mt-0.5 truncate font-display text-base tracking-[-.03em] text-[#12234A] sm:text-lg"
                     >
-                        Visitas a la tienda
+                        Visitas a tu negocio
                     </h2>
                 </div>
             </header>
@@ -61,7 +64,7 @@ export function MenuVisitsCard({
             ) : visitsQuery.isPending ? (
                 <LoadingState />
             ) : stats ? (
-                <StatsContent stats={stats} />
+                <StatsContent stats={stats} maps={maps} />
             ) : (
                 <div className="mt-4 rounded-xl border border-dashed border-[#DCE5F3] bg-[#FBFCFE] p-5 text-center text-sm text-[#65738A]">
                     No hay estadísticas disponibles para este periodo.
@@ -99,7 +102,9 @@ function ErrorState({ onRetry }: { onRetry: () => unknown }) {
     )
 }
 
-function StatsContent({ stats }: { stats: StoreVisitsStats }) {
+type MapsVisits = { stats: GoogleReviewsStats | undefined; failed: boolean; loading: boolean }
+
+function StatsContent({ stats, maps }: { stats: StoreVisitsStats; maps: MapsVisits }) {
     const comparison = stats.comparison
     const hasComparison = comparison.has_previous_data && comparison.percentage_change !== null
     const isDown = comparison.direction === 'down'
@@ -126,10 +131,13 @@ function StatsContent({ stats }: { stats: StoreVisitsStats }) {
                 <article className="min-w-0 rounded-xl border border-[#DCE5F3] bg-[#FBFCFE] p-3 sm:p-3.5">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-[#65738A]">
                         <Store className="size-3.5 shrink-0 text-[#34714B]" aria-hidden="true" />
-                        <span>Visitas a la tienda</span>
+                        <span>Tu tienda en Pedilo</span>
                     </div>
                     <p className="mt-1 font-display text-2xl tracking-[-.05em] text-[#12234A]">
                         {formatCount(stats.total_visits)}
+                    </p>
+                    <p className="text-[10px] leading-4 text-[#7A879A]">
+                        ≈ {formatPeople(stats.unique_visitors_estimated)}
                     </p>
                     <div
                         className={`mt-0.5 flex min-h-5 items-center gap-1 text-[10px] font-semibold leading-4 ${comparisonColor}`}
@@ -147,21 +155,7 @@ function StatsContent({ stats }: { stats: StoreVisitsStats }) {
                         )}
                     </div>
                 </article>
-                <article className="min-w-0 rounded-xl border border-[#DCE5F3] bg-[#FBFCFE] p-3 sm:p-3.5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#65738A]">
-                        <UsersRound
-                            className="size-3.5 shrink-0 text-[#2451C5]"
-                            aria-hidden="true"
-                        />
-                        <span>Visitantes únicos estimados</span>
-                    </div>
-                    <p className="mt-1 font-display text-2xl tracking-[-.05em] text-[#12234A]">
-                        {formatCount(stats.unique_visitors_estimated)}
-                    </p>
-                    <p className="mt-0.5 text-[10px] leading-4 text-[#7A879A]">
-                        Estimación anónima
-                    </p>
-                </article>
+<MapsVisitsTile maps={maps} />
             </div>
 
             <div className="mt-4 rounded-xl border border-[#E7ECF4] bg-white p-3 sm:p-4">
@@ -211,10 +205,59 @@ function StatsContent({ stats }: { stats: StoreVisitsStats }) {
                 )}
             </div>
             <p className="mt-2 text-[10px] leading-4 text-[#7A879A]">
-                Las visitas no equivalen a pedidos. Los visitantes únicos son estimaciones.
+                Las visitas no equivalen a pedidos. Las personas son una estimación anónima. Google
+                Maps cuenta quién abrió tu perfil desde el QR de reseñas.
             </p>
         </div>
     )
+}
+
+function MapsVisitsTile({ maps }: { maps: MapsVisits }) {
+    const stats = maps.stats
+    const change = stats?.comparison_percentage ?? 0
+    const hasChange = Boolean(stats?.comparison_has_previous_data) && change !== 0
+    return (
+        <article className="min-w-0 rounded-xl border border-[#DCE5F3] bg-[#FBFCFE] p-3 sm:p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-[#65738A]">
+                <MapPin className="size-3.5 shrink-0 text-[#2451C5]" aria-hidden="true" />
+                <span>Tu Google Maps</span>
+            </div>
+            {maps.loading ? (
+                <div className="mt-1.5 h-8 w-16 animate-pulse rounded-md bg-[#EEF2F8]" />
+            ) : maps.failed || !stats ? (
+                <p className="mt-1 text-sm font-semibold text-[#7A879A]">No disponible ahora</p>
+            ) : (
+                <>
+                    <p className="mt-1 font-display text-2xl tracking-[-.05em] text-[#12234A]">
+                        {formatCount(stats.total_scans)}
+                    </p>
+                    <p className="text-[10px] leading-4 text-[#7A879A]">
+                        ≈ {formatPeople(stats.unique_visitors_estimated)}
+                    </p>
+                    <div
+                        className={`mt-0.5 flex min-h-5 items-center gap-1 text-[10px] font-semibold leading-4 ${!hasChange ? 'text-[#7A879A]' : change < 0 ? 'text-[#B54747]' : 'text-[#23814C]'}`}
+                    >
+                        {hasChange ? (
+                            <>
+                                {change < 0 ? (
+                                    <TrendingDown className="size-3.5" aria-hidden="true" />
+                                ) : (
+                                    <TrendingUp className="size-3.5" aria-hidden="true" />
+                                )}
+                                <span>{formatPercentage(change)} vs. periodo anterior</span>
+                            </>
+                        ) : (
+                            <span>Desde el QR de reseñas</span>
+                        )}
+                    </div>
+                </>
+            )}
+        </article>
+    )
+}
+
+function formatPeople(value: number) {
+    return `${formatCount(value)} ${value === 1 ? 'persona' : 'personas'}`
 }
 
 function formatPercentage(value: number) {

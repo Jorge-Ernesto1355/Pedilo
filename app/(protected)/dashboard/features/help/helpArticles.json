@@ -803,7 +803,43 @@
                 "label": "Ir a Editar menú",
                 "href": "/create-menu"
             },
-            "related": ["compartir-menu"]
+            "related": ["compartir-menu", "opiniones-clientes"]
+        },
+        {
+            "id": "opiniones-clientes",
+            "category": "clientes",
+            "question": "¿Cómo sé si mis clientes quedaron contentos con su pedido?",
+            "keywords": [
+                "opiniones",
+                "calificacion",
+                "estrellas",
+                "quejas",
+                "cliente molesto",
+                "comentarios",
+                "feedback",
+                "resenas"
+            ],
+            "summary": "Cuando un pedido del menú está listo (o entregado), tu cliente lo califica desde su celular. La opinión solo la ves tú, con su pedido y su WhatsApp.",
+            "path": [
+                {
+                    "label": "Resumen",
+                    "href": "/dashboard"
+                },
+                {
+                    "label": "Lo que dicen tus clientes"
+                }
+            ],
+            "steps": [
+                "Tu cliente ve «¿Cómo estuvo tu pedido?» en la pantalla de su pedido cuando lo marcas como listo, o como entregado si es a domicilio.",
+                "En el Resumen ves el promedio, lo que más mencionan y las opiniones de 1 a 3 estrellas por atender.",
+                "Toca «Escribir por WhatsApp» para hablar con el cliente y después «Ya lo atendí»."
+            ],
+            "tip": "Después de opinar, a todos tus clientes se les invita a dejar una reseña en Google, si ya configuraste tu enlace de reseñas.",
+            "action": {
+                "label": "Ir al Resumen",
+                "href": "/dashboard"
+            },
+            "related": ["resenas-google"]
         },
         {
             "id": "mesas-qr",

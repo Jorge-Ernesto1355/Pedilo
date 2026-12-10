@@ -10,7 +10,7 @@ import { SalesKpiCard } from '../dashboard-sales/SalesKpiCard'
 import { AverageTicketKpiCard } from '../dashboard-sales/AverageTicketKpiCard'
 import { useAverageTicketData } from '../dashboard-sales/useAverageTicketData'
 import { useSeedServerKpis } from './useSeedServerKpis'
-import { GoogleReviewsStatsCard } from './GoogleReviewsStatsCard'
+import { CustomerFeedbackCard } from '../customer-feedback/CustomerFeedbackCard'
 import { MenuVisitsCard } from './MenuVisitsCard'
 import { NextAchievementStrip } from '../achievements/NextAchievementStrip'
 import { DeferredDashboardModule, DeferredDashboardCardFallback } from './DeferredDashboardModule'
@@ -74,9 +74,9 @@ export function DashboardOverviewProgressive({
 
             <section
                 className="grid min-w-0 gap-4 lg:grid-cols-2"
-                aria-label="Actividad del menú y reseñas"
+                aria-label="Opiniones de clientes y visitas"
             >
-                <GoogleReviewsStatsCard period={range} enabled={secondaryPriorityEnabled} />
+                <CustomerFeedbackCard period={range} enabled={secondaryPriorityEnabled} />
                 <MenuVisitsCard period={range} enabled={secondaryPriorityEnabled} />
             </section>
 

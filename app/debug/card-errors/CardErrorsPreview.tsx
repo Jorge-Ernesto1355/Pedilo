@@ -9,7 +9,6 @@ import { TrendKpiCard } from '@/app/(protected)/dashboard/features/dashboard-sal
 import { AverageTicketKpiCard } from '@/app/(protected)/dashboard/features/dashboard-sales/AverageTicketKpiCard'
 import { OrdersKpiCard } from '@/app/(protected)/dashboard/features/dashboard-orders/OrdersKpiCard'
 import { SummaryKpiCard } from '@/app/(protected)/dashboard/features/dashboard-overview/SummaryKpiCard'
-import { QRAnalyticsCard } from '@/app/(protected)/dashboard/features/dashboard-overview/GoogleReviewsStatsCard'
 import { errorScreens } from '@/app/components/service-error/errorScreens'
 
 type Outcome = 'fail' | 'recover'
@@ -117,14 +116,16 @@ export function CardErrorsPreview() {
                         />
                     </Slot>
                     <div className={`grid gap-4 ${width === 'full' ? 'lg:grid-cols-2' : ''}`}>
-                        <Slot id="r-qr" failing={failing('r-qr')} label="Datos del QR (dentro de Reseñas)">
-                            <QRAnalyticsCard
-                                totalScans={0}
-                                uniqueClients={0}
-                                percentageChange={0}
-                                isError
-                                onRetry={retry('r-qr')}
-                            />
+                        <Slot id="r-feedback" failing={failing('r-feedback')} label="Opiniones de clientes">
+                            <section className={CARD}>
+                                <h2 className="font-display text-lg">Lo que dicen tus clientes</h2>
+                                <DashboardCardError
+                                    scene="customers"
+                                    title="No pudimos cargar las opiniones"
+                                    description="Las demás métricas siguen funcionando."
+                                    onRetry={retry('r-feedback')}
+                                />
+                            </section>
                         </Slot>
                         <Slot id="r-visits" failing={failing('r-visits')} label="Visitas a la tienda">
                             <section className={CARD}>
