@@ -59,6 +59,14 @@ import { MobileCartBar } from './MobileCartBar'
 import { CartLineActions } from './CartLineActions'
 import { useIsSmallScreen } from './useIsSmallScreen'
 import { MobilePortal } from './MobilePortal'
+import {
+    NEW_ORDER_COLUMNS,
+    NEW_ORDER_ENTER,
+    NEW_ORDER_OVERLAY,
+    NEW_ORDER_PANEL,
+    NEW_ORDER_PRODUCT_GRID,
+    newOrderSkeletonJustShown,
+} from './newOrderLayout'
 import type { Order, RestaurantFulfillmentType } from '@/src/lib/api/order-types'
 import { packagingTotal } from '@/src/lib/orders/packaging'
 import { PackagingLine, formatPackagingMoney } from './PackagingLine'
@@ -147,6 +155,10 @@ export function NewRestaurantOrderDrawer({
     // Sin internet se captura con lo guardado en el dispositivo: catálogo y recetas ya vistas.
     const { online } = useConnectivity()
     const isSmall = useIsSmallScreen()
+    // Cada apertura entra animada. Solo la primera se la salta si el skeleton ya la hizo
+    // (el panel aún se estaba descargando).
+    const [animateEnter, setAnimateEnter] = useState(() => !newOrderSkeletonJustShown())
+    if (!open && !animateEnter) setAnimateEnter(true)
     const userId = useAuthStore((state) => state.user?.id)
     const businessId = useAuthStore((state) => state.user?.businessId)
     // Al corregir una orden rechazada no se usa (ni se pisa) el borrador de la captura normal.
@@ -337,9 +349,18 @@ export function NewRestaurantOrderDrawer({
             setCustomizing(product)
             return
         }
-        // Toques seguidos (menos de 1 s entre uno y otro) suman; con pausa, línea aparte.
+        quickAddProduct(product)
+    }
+
+    /**
+     * Agrega el producto tal cual, sin abrir el modal (también si tiene extras opcionales).
+     * Toques seguidos (menos de 1 s entre uno y otro) suman; con pausa, línea aparte.
+     * `fly: false`: sin la animación de volar al carrito (el botón «Agregar al carrito» de las
+     * tarjetas no la lleva, a petición del negocio).
+     */
+    function quickAddProduct(product: PublicProduct, { fly = true }: { fly?: boolean } = {}) {
         cart.add(product, [], { quick: true })
-        flyToCart({ productId: product.id })
+        if (fly) flyToCart({ productId: product.id })
         setAddedAnnouncement(`${product.name} agregado al carrito.`)
     }
 
@@ -366,6 +387,27 @@ export function NewRestaurantOrderDrawer({
 
     // Evita crear dos pedidos si se pulsa dos veces mientras se verifican los descuentos.
     const creatingRef = useRef(false)
+
+    // Escape cierra el panel (como la ✕; lo capturado queda en el borrador). Antes se respeta lo
+    // que ya usa Escape dentro: limpiar la búsqueda, cerrar «Repetir pedido», las sugerencias de
+    // nombre (marcan el evento con preventDefault), el carrito del celular (lo detiene) y
+    // cualquier diálogo abierto encima (personalizar producto, confirmaciones).
+    const sectionRef = useRef<HTMLElement>(null)
+    useEffect(() => {
+        if (!open) return
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+            if (customizing) return
+            const dialogAbove = [
+                ...document.querySelectorAll('[role="dialog"][aria-modal="true"]'),
+            ].some((dialog) => dialog !== sectionRef.current)
+            if (dialogAbove) return
+            event.preventDefault()
+            onClose()
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [open, customizing, onClose])
 
     // Con teclado: Enter en los productos pasa a "Datos del cliente" (como "Continuar"), salvo
     // que el modal de un producto esté abierto o el foco esté en un campo o botón.
@@ -557,27 +599,17 @@ export function NewRestaurantOrderDrawer({
     if (!open) return null
 
     return (
-        <MobilePortal>
+        <MobilePortal always>
             <div
-                className={
-                    isSmall
-                        ? 'fixed inset-0 z-[110] flex bg-[#F8FAFE]'
-                        : 'fixed inset-0 z-[60] flex items-end justify-center bg-[#10224A]/35 p-0 pb-[var(--mobile-nav-h)] backdrop-blur-[2px] sm:items-center sm:p-5 sm:pb-[calc(var(--mobile-nav-h)+1.25rem)]'
-                }
+                className={NEW_ORDER_OVERLAY}
                 role="presentation"
-                onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) close()
-                }}
             >
                 <section
+                    ref={sectionRef}
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="new-restaurant-order-title"
-                    className={
-                        isSmall
-                            ? 'flex h-dvh w-full flex-col overflow-hidden bg-[#F8FAFE]'
-                            : 'flex max-h-[calc(94svh-var(--mobile-nav-h))] w-full flex-col overflow-hidden rounded-t-[24px] border border-[#DCE5F3] bg-[#F8FAFE] shadow-[0_24px_80px_-32px_rgba(19,49,117,.45)] sm:max-w-6xl sm:rounded-[24px]'
-                    }
+                    className={`${NEW_ORDER_PANEL} ${animateEnter ? NEW_ORDER_ENTER : ''}`}
                 >
                     <header
                         className={`flex shrink-0 items-center justify-between gap-4 border-b border-[#E8EEF6] bg-white px-4 py-3 sm:items-start sm:px-7 sm:py-4 ${isSmall ? 'pt-[max(0.75rem,env(safe-area-inset-top))]' : ''}`}
@@ -668,8 +700,10 @@ export function NewRestaurantOrderDrawer({
                             className={
                                 isSmall
                                     ? 'flex min-h-0 flex-1 flex-col'
-                                    : // Alto mínimo: al buscar, la lista se acorta y el modal no debe saltar.
-                                      'grid min-h-[min(40rem,calc(94svh-var(--mobile-nav-h)-9rem))] flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_360px]'
+                                    : // Pantalla completa. Con dos columnas (lg) cada una se desplaza
+                                      // sola: el carrito ocupa todo el alto y no se va al bajar por el
+                                      // catálogo.
+                                      `grid min-h-0 flex-1 overflow-y-auto ${NEW_ORDER_COLUMNS} lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden`
                             }
                         >
                             <div
@@ -839,8 +873,10 @@ export function NewRestaurantOrderDrawer({
                                                                 </div>
                                                             )}
                                                             <div
+                                                                // Las tarjetas ya llevan su borde: la caja solo enmarca el vacío.
                                                                 className={
-                                                                    isSmall
+                                                                    isSmall ||
+                                                                    availableProducts.length > 0
                                                                         ? undefined
                                                                         : 'rounded-2xl border border-[#DCE5F3] bg-white px-5 py-5'
                                                                 }
@@ -857,31 +893,54 @@ export function NewRestaurantOrderDrawer({
                                                                         className={
                                                                             isSmall
                                                                                 ? 'grid grid-cols-2 gap-2'
-                                                                                : 'divide-y divide-[#E8EEF6]'
+                                                                                : NEW_ORDER_PRODUCT_GRID
                                                                         }
                                                                     >
                                                                         {availableProducts.map(
                                                                             (product) => {
-                                                                                const Card = isSmall
-                                                                                    ? CompactProductCard
-                                                                                    : ProductCard
-                                                                                return (
-                                                                                    <Card
+                                                                                const select = () =>
+                                                                                    setCustomizing(
+                                                                                        product,
+                                                                                    )
+                                                                                return isSmall ? (
+                                                                                    <CompactProductCard
                                                                                         key={
                                                                                             product.id
                                                                                         }
                                                                                         product={
                                                                                             product
                                                                                         }
-                                                                                        onSelect={() =>
-                                                                                            setCustomizing(
-                                                                                                product,
-                                                                                            )
+                                                                                        onSelect={
+                                                                                            select
                                                                                         }
                                                                                         // La tarjeta abre receta y extras; «Agregar» es un toque.
                                                                                         onAdd={() =>
                                                                                             pickProduct(
                                                                                                 product,
+                                                                                            )
+                                                                                        }
+                                                                                        detailsOnCardClick
+                                                                                    />
+                                                                                ) : (
+                                                                                    // Como el menú público: foto arriba y datos abajo. «Opciones»
+                                                                                    // abre el modal; «Agregar» lo pone tal cual sin abrirlo.
+                                                                                    <ProductCard
+                                                                                        key={
+                                                                                            product.id
+                                                                                        }
+                                                                                        layout="card"
+                                                                                        product={
+                                                                                            product
+                                                                                        }
+                                                                                        onSelect={
+                                                                                            select
+                                                                                        }
+                                                                                        onAdd={() =>
+                                                                                            quickAddProduct(
+                                                                                                product,
+                                                                                                {
+                                                                                                    fly: false,
+                                                                                                },
                                                                                             )
                                                                                         }
                                                                                         detailsOnCardClick
@@ -1019,21 +1078,20 @@ function RestaurantCatalogSkeleton() {
                     </div>
                 ))}
             </div>
-            <section
-                className="hidden rounded-2xl border border-[#DCE5F3] bg-white px-5 py-5 sm:block"
-                aria-hidden="true"
-            >
-                <div className="mb-5 h-7 w-44 animate-pulse rounded-lg bg-[#E8EEF8]" />
-                <div className="divide-y divide-[#E8EEF6]">
-                    {[1, 2, 3].map((item) => (
-                        <div key={item} className="flex gap-4 py-5 first:pt-0 last:pb-0">
-                            <div className="size-24 shrink-0 animate-pulse rounded-xl bg-[#EEF3FF] sm:size-28" />
-                            <div className="min-w-0 flex-1 space-y-3 py-1">
+            <section className="hidden sm:block" aria-hidden="true">
+                <div className="mb-3 h-7 w-44 animate-pulse rounded-lg bg-[#E8EEF8]" />
+                <div className={NEW_ORDER_PRODUCT_GRID}>
+                    {[1, 2, 3, 4, 5].map((item) => (
+                        <div
+                            key={item}
+                            className="rounded-2xl border border-[#E3EAF4] bg-white p-2.5"
+                        >
+                            <div className="aspect-[4/3] animate-pulse rounded-xl bg-[#EEF3FF]" />
+                            <div className="space-y-2 px-1.5 pb-1 pt-3">
                                 <div className="h-5 w-3/5 animate-pulse rounded-md bg-[#E8EEF8]" />
                                 <div className="h-4 w-11/12 animate-pulse rounded-md bg-[#F0F3F8]" />
-                                <div className="h-10 w-32 animate-pulse rounded-lg bg-[#EEF3FF] sm:h-8" />
+                                <div className="!mt-4 h-11 animate-pulse rounded-xl bg-[#EEF3FF]" />
                             </div>
-                            <div className="h-6 w-20 shrink-0 animate-pulse rounded-md bg-[#E8EEF8]" />
                         </div>
                     ))}
                 </div>
@@ -1090,7 +1148,8 @@ function CartSummary({
     onContinue: () => void
 }) {
     return (
-        <aside className="border-t border-[#DCE5F3] bg-white p-5 sm:p-7 lg:border-l lg:border-t-0">
+        // En lg llena su columna: la lista crece y el total con «Continuar» queda abajo.
+        <aside className="border-t border-[#DCE5F3] bg-white p-5 sm:p-7 lg:flex lg:min-h-0 lg:flex-col lg:border-l lg:border-t-0">
             <div className="flex items-center gap-2">
                 <span data-cart-target className="inline-flex">
                     <ShoppingBag className="size-4 text-[#2451C5]" />
@@ -1100,7 +1159,7 @@ function CartSummary({
             <p className="mt-1 text-sm text-[#65738A]">
                 {cart.totalItems} {cart.totalItems === 1 ? 'producto' : 'productos'}
             </p>
-            <div className="mt-5 max-h-[32vh] space-y-3 overflow-y-auto">
+            <div className="mt-5 max-h-[50vh] space-y-3 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
                 {cart.lines.length === 0 ? (
                     <p className="rounded-xl bg-[#F8FAFE] p-4 text-sm text-[#65738A]">
                         Agrega productos para comenzar.
@@ -1192,7 +1251,7 @@ function CartSummary({
                     ))
                 )}
             </div>
-            <div className="mt-6 border-t border-[#E8EEF6] pt-4">
+            <div className="mt-6 shrink-0 border-t border-[#E8EEF6] pt-4">
                 <div className="flex items-center justify-between">
                     <span className="text-sm text-[#65738A]">Total estimado</span>
                     <strong className="font-display text-xl text-[#12234A]">
@@ -1396,7 +1455,11 @@ export function CustomerStep({
                                     autoFocus={autoFocusName}
                                     onBlur={() => setNameFocused(false)}
                                     onKeyDown={(event) => {
-                                        if (event.key === 'Escape') setNameFocused(false)
+                                        // Escape aquí solo cierra las sugerencias, no el panel.
+                                        if (event.key === 'Escape' && (typing || showResults || showError)) {
+                                            event.preventDefault()
+                                            setNameFocused(false)
+                                        }
                                     }}
                                     placeholder="Ej. Jorge Pérez"
                                     maxLength={CUSTOMER_NAME_MAX_LENGTH}

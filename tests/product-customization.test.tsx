@@ -555,6 +555,93 @@ describe('opening the customization from the catalog', () => {
         }
     })
 
+    it('shows options and add as separate buttons in the capture grid card', () => {
+        const product = taco()
+        const onSelect = vi.fn()
+        const onAdd = vi.fn()
+        render(
+            <ProductCard
+                layout="card"
+                product={product}
+                onSelect={onSelect}
+                onAdd={onAdd}
+                detailsOnCardClick
+            />,
+        )
+        fireEvent.click(screen.getByRole('button', { name: `Agregar al carrito: ${product.name}` }))
+        expect(onAdd).toHaveBeenCalledTimes(1)
+        expect(onSelect).not.toHaveBeenCalled()
+        fireEvent.click(
+            screen.getByRole('button', { name: `Seleccionar opciones para ${product.name}` }),
+        )
+        expect(onSelect).toHaveBeenCalledTimes(1)
+        expect(onAdd).toHaveBeenCalledTimes(1)
+    })
+
+    it('only offers the options of a capture grid card with a required choice', () => {
+        const base = taco()
+        const product = taco({
+            optionGroups: base.optionGroups!.map((group) => ({
+                ...group,
+                isRequired: true,
+                minSelections: 1,
+            })),
+        })
+        render(
+            <ProductCard
+                layout="card"
+                product={product}
+                onSelect={vi.fn()}
+                onAdd={vi.fn()}
+                detailsOnCardClick
+            />,
+        )
+        expect(
+            screen.queryByRole('button', { name: `Agregar al carrito: ${product.name}` }),
+        ).toBeNull()
+        expect(
+            screen.getByRole('button', { name: `Seleccionar opciones para ${product.name}` }),
+        ).toHaveTextContent('Seleccionar opciones')
+    })
+
+    it('adds a product without options from the capture grid card in one tap', () => {
+        const onSelect = vi.fn()
+        const onAdd = vi.fn()
+        render(
+            <ProductCard
+                layout="card"
+                product={plain}
+                onSelect={onSelect}
+                onAdd={onAdd}
+                detailsOnCardClick
+            />,
+        )
+        expect(screen.queryByRole('button', { name: /Seleccionar opciones/ })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: `Agregar al carrito: ${plain.name}` }))
+        expect(onAdd).toHaveBeenCalledTimes(1)
+        expect(onSelect).not.toHaveBeenCalled()
+    })
+
+    it('keeps the capture add button still: no «Agregado» state or tap counter', () => {
+        const onAdd = vi.fn()
+        render(
+            <ProductCard
+                layout="card"
+                product={plain}
+                onSelect={vi.fn()}
+                onAdd={onAdd}
+                detailsOnCardClick
+            />,
+        )
+        const button = screen.getByRole('button', { name: `Agregar al carrito: ${plain.name}` })
+        fireEvent.click(button)
+        fireEvent.click(button)
+        expect(onAdd).toHaveBeenCalledTimes(2)
+        expect(button).toHaveTextContent('Agregar al carrito')
+        expect(button).not.toHaveTextContent('Agregado')
+        expect(button).not.toHaveTextContent('×')
+    })
+
     it('keeps the quick add of the public menu', () => {
         const onSelect = vi.fn()
         const onAdd = vi.fn()

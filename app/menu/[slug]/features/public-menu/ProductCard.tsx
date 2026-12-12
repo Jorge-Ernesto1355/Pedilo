@@ -1,8 +1,9 @@
 'use client'
 
-import { Check, Plus, ShoppingCart, SlidersHorizontal, Utensils } from 'lucide-react'
+import { Plus, SlidersHorizontal, Utensils } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ProgressiveImage } from '@/app/(protected)/create-menu/features/business-profile/ProgressiveImage'
+import { AddToCartButton } from './AddToCartButton'
 import type { PublicProduct } from './publicCatalog.types'
 import { canAddProductToCart, hasAvailableOptions } from './optionGroupValidation'
 
@@ -23,7 +24,8 @@ type ProductCardProps = {
     /**
      * `card`: tarjeta vertical con la imagen arriba, para el menú del cliente (en cuadrícula).
      * `row`: fila compacta con la imagen a un lado, para la captura rápida del personal.
-     * Por defecto, `row` en la captura (`detailsOnCardClick`) y `card` en los demás.
+     * Por defecto, `row` en la captura (`detailsOnCardClick`) y `card` en los demás. La captura
+     * también puede usar `card`: entonces lleva botones aparte para opciones y para agregar.
      */
     layout?: 'card' | 'row'
 }
@@ -104,8 +106,14 @@ function useAddToCart(
  * Tocar cualquier parte de la tarjeta abre el detalle (ingredientes, extras, cantidad); el botón
  * agrega directo, salvo que haya algo obligatorio que elegir.
  */
-function ProductShowcaseCard({ product, onSelect, onAdd, readOnly = false }: ProductCardProps) {
-    const { hasOptions, needsChoice, add, added, feedbackKey } = useAddToCart(
+function ProductShowcaseCard({
+    product,
+    onSelect,
+    onAdd,
+    readOnly = false,
+    detailsOnCardClick = false,
+}: ProductCardProps) {
+    const { hasOptions, needsChoice, add } = useAddToCart(
         product,
         onSelect,
         onAdd,
@@ -159,12 +167,14 @@ function ProductShowcaseCard({ product, onSelect, onAdd, readOnly = false }: Pro
             </Opener>
 
             <div className="flex min-w-0 flex-1 flex-col px-1.5 pb-1 pt-3">
-                {/* Nombre y precio en la misma fila: el nombre se recorta, el precio nunca. */}
+                {/* Nombre y precio en la misma fila: el nombre se recorta, el precio nunca. Una palabra
+                    larga que no cabe junto al precio se parte por sílaba con guion (hyphens-auto),
+                    no a media letra. */}
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
                     <h3
                         ref={nameRef}
                         title={product.name}
-                        className={`font-display text-[17px] leading-6 tracking-[-.02em] text-[#12234A] [overflow-wrap:anywhere] ${expanded ? '' : 'line-clamp-2'}`}
+                        className={`font-display text-[17px] leading-6 tracking-[-.02em] text-[#12234A] hyphens-auto [overflow-wrap:anywhere] ${expanded ? '' : 'line-clamp-2'}`}
                     >
                         {product.name}
                     </h3>
@@ -191,7 +201,10 @@ function ProductShowcaseCard({ product, onSelect, onAdd, readOnly = false }: Pro
                         )}
                         {hasOptions && (
                             <span className="inline-flex items-center gap-1 rounded-md bg-[#EEF3FF] px-1.5 py-0.5 text-[11px] font-bold text-[#2451C5]">
-                                <SlidersHorizontal className="size-3" aria-hidden="true" />
+                                {/* En la captura del personal («Nueva orden») va sin icono. */}
+                                {!detailsOnCardClick && (
+                                    <SlidersHorizontal className="size-3" aria-hidden="true" />
+                                )}
                                 Personalizable
                             </span>
                         )}
@@ -230,41 +243,75 @@ function ProductShowcaseCard({ product, onSelect, onAdd, readOnly = false }: Pro
                     </button>
                 )}
 
-                {!readOnly && (
+                {!readOnly && detailsOnCardClick && (
+                    <CaptureCardActions product={product} onSelect={onSelect} onAdd={onAdd} />
+                )}
+                {!readOnly && !detailsOnCardClick && (
                     // mt-auto: en una fila de la cuadrícula los botones quedan alineados abajo.
                     <div className="mt-auto pt-3">
-                        <button
-                            type="button"
-                            onClick={(event) => {
-                                // Sin esto el clic también llegaría a la tarjeta y abriría el detalle.
-                                event.stopPropagation()
-                                add()
-                            }}
-                            aria-label={`${needsChoice ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
-                            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white transition-[background-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2451C5]/25 active:scale-[.98] ${added ? 'bg-[#16803D]' : 'bg-[#1E40AF] hover:bg-[#183991]'}`}
-                        >
-                            <span
-                                key={feedbackKey}
-                                className={added ? 'pedilo-cart-add-feedback' : 'inline-flex'}
-                                aria-hidden="true"
-                            >
-                                {added ? (
-                                    <Check className="size-[18px]" />
-                                ) : needsChoice ? (
-                                    <SlidersHorizontal className="size-[18px]" />
-                                ) : (
-                                    <ShoppingCart className="size-[18px]" />
-                                )}
-                            </span>
-                            {added ? 'Agregado' : needsChoice ? 'Seleccionar opciones' : 'Agregar al carrito'}
-                        </button>
+                        <AddToCartButton
+                            productName={product.name}
+                            label={needsChoice ? 'Seleccionar opciones' : 'Agregar al carrito'}
+                            opensOptions={needsChoice}
+                            onPress={add}
+                        />
                     </div>
                 )}
-                <span className="sr-only" aria-live="polite">
-                    {added ? `${product.name} agregado al carrito` : ''}
-                </span>
             </div>
         </article>
+    )
+}
+
+/**
+ * Botones de la tarjeta en la captura del personal. Sin opciones, solo «Agregar al carrito». Con
+ * opciones que se pueden omitir, dos botones: «Opciones» abre la personalización y «Agregar» lo
+ * pone tal cual, sin pasar por el modal. Si hay algo obligatorio que elegir, solo «Opciones».
+ * `onAdd` agrega como toque rápido: dos toques seguidos suman a la misma línea del carrito.
+ */
+function CaptureCardActions({
+    product,
+    onSelect,
+    onAdd,
+}: Pick<ProductCardProps, 'product' | 'onSelect' | 'onAdd'>) {
+    const hasOptions = hasAvailableOptions(product)
+    const canAddDirectly = !hasOptions || !needsChoiceBeforeAdding(product)
+    const twoButtons = hasOptions && canAddDirectly
+
+    return (
+        // mt-auto: en una fila de la cuadrícula los botones quedan alineados abajo.
+        <div className={`mt-auto pt-3 ${twoButtons ? 'grid grid-cols-2 gap-2' : ''}`}>
+            {hasOptions && (
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        // Sin esto el clic también llegaría a la tarjeta y abriría el detalle dos veces.
+                        event.stopPropagation()
+                        onSelect()
+                    }}
+                    aria-label={`Seleccionar opciones para ${product.name}`}
+                    className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-[background-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2451C5]/25 active:scale-[.98] ${twoButtons ? 'border border-[#C9D7F2] bg-white text-[#2451C5] hover:bg-[#F4F7FF]' : 'bg-[#1E40AF] text-white hover:bg-[#183991]'}`}
+                >
+                    {twoButtons ? 'Opciones' : 'Seleccionar opciones'}
+                </button>
+            )}
+            {canAddDirectly && (
+                // Sin animación ni icono: el producto aparece en «Tu orden» y nada más.
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        // Sin esto el clic también llegaría a la tarjeta y abriría el detalle.
+                        event.stopPropagation()
+                        onAdd()
+                    }}
+                    aria-label={`Agregar al carrito: ${product.name}`}
+                    // Tampoco el encogimiento global de PressFeedback.
+                    data-press="off"
+                    className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#1E40AF] px-3 text-sm font-bold text-white transition-colors duration-200 hover:bg-[#183991] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2451C5]/25"
+                >
+                    {twoButtons ? 'Agregar' : 'Agregar al carrito'}
+                </button>
+            )}
+        </div>
     )
 }
 

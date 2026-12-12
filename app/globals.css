@@ -294,15 +294,45 @@ a {
     transition: color 0.2s ease;
 }
 
+/*
+ * Desplazamiento sin barra visible: se sigue moviendo con rueda, trackpad, teclado o dedo,
+ * pero no se pinta la barra (Firefox con scrollbar-width; Chrome y Safari con el
+ * pseudo-elemento). Aplica al contenedor y a todo lo que tenga scroll dentro.
+ */
+.pedilo-hide-scrollbars,
+.pedilo-hide-scrollbars * {
+    scrollbar-width: none;
+}
+.pedilo-hide-scrollbars::-webkit-scrollbar,
+.pedilo-hide-scrollbars *::-webkit-scrollbar {
+    display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+    /* «Nueva orden» a pantalla completa: sube un poco y aparece, rápido y sin rebote. */
+    @keyframes pediloNewOrderEnter {
+        from {
+            opacity: 0;
+            transform: translateY(24px) scale(0.985);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    .pedilo-new-order-enter {
+        animation: pediloNewOrderEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
     @keyframes pediloCartAddFeedback {
         0% {
             transform: scale(0.82);
             color: var(--pedilo-blue);
         }
         45% {
-            transform: scale(1.16);
-            color: var(--pedilo-success);
+            transform: scale(1.22) rotate(-8deg);
+            color: var(--pedilo-blue-mid);
         }
         100% {
             transform: scale(1);
@@ -332,6 +362,56 @@ a {
 
     .pedilo-cart-count-pop {
         animation: pediloCartCountPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /*
+     * Botón «Agregar al carrito» (AddToCartButton y el «+» de CompactProductCard). El cambio de
+     * texto es una transición; aquí solo van las piezas que se repiten en cada toque.
+     */
+
+    /* El carrito «recibe» el producto: baja un poco y se asienta. */
+    .pedilo-add-nudge {
+        animation: pediloAddNudge 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    @keyframes pediloAddNudge {
+        0% {
+            transform: translateY(-3px) rotate(-8deg);
+        }
+        100% {
+            transform: translateY(0) rotate(0);
+        }
+    }
+
+    /* Contador de toques seguidos: el número nuevo rueda desde abajo, como un odómetro. */
+    .pedilo-add-count {
+        display: inline-block;
+        animation: pediloAddCount 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes pediloAddCount {
+        from {
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    /* Línea que se consume mientras otro toque todavía suma a la misma línea del carrito. */
+    .pedilo-add-window {
+        animation: pediloAddWindow 1s linear both;
+    }
+
+    @keyframes pediloAddWindow {
+        from {
+            transform: scaleX(1);
+        }
+        to {
+            transform: scaleX(0);
+        }
     }
 
     /* Elemento recién creado en una lista: entra desde arriba y deja un halo que se desvanece. */
