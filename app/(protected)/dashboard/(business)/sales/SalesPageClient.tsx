@@ -110,6 +110,7 @@ function SalesSections({
                         historicalIsError={isFailing(historicalSales)}
                         historicalIsRetrying={historicalSales.isFetching}
                         onHistoricalRetry={() => historicalSales.refetch()}
+                        showSalesLink={false}
                     />
                 </div>
                 <TrendKpiCard

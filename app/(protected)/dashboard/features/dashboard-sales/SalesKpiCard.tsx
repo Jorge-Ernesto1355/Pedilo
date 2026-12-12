@@ -27,6 +27,7 @@ export function SalesKpiCard({
     historicalIsError = false,
     historicalIsRetrying = false,
     onHistoricalRetry,
+    showSalesLink = true,
 }: {
     data?: SalesData
     currency?: string
@@ -38,6 +39,8 @@ export function SalesKpiCard({
     historicalIsError?: boolean
     historicalIsRetrying?: boolean
     onHistoricalRetry?: () => unknown
+    /** "Ver ventas" lleva a la página de Ventas: dentro de ella no hace falta. */
+    showSalesLink?: boolean
 }) {
     const [comparisonOpen, setComparisonOpen] = useState(false)
 
@@ -104,13 +107,15 @@ export function SalesKpiCard({
     return (
         <SalesCardShell>
             <SalesCardHeader>
-                <Link
-                    href="/dashboard/sales"
-                    className="group flex items-center gap-1.5 text-xs font-semibold text-[#65738A] hover:text-[#2451C5]"
-                >
-                    Ver ventas{' '}
-                    <ArrowUpRight className="size-4 transition group-hover:text-[#2451C5]" />
-                </Link>
+                {showSalesLink ? (
+                    <Link
+                        href="/dashboard/sales"
+                        className="group flex items-center gap-1.5 text-xs font-semibold text-[#65738A] hover:text-[#2451C5]"
+                    >
+                        Ver ventas{' '}
+                        <ArrowUpRight className="size-4 transition group-hover:text-[#2451C5]" />
+                    </Link>
+                ) : undefined}
             </SalesCardHeader>
             <p className="mt-7 text-sm font-medium text-[#65738A]">Ganancias del periodo</p>
             <p className="mt-1 font-display text-4xl tracking-[-.055em] text-[#12234A] sm:text-5xl">
