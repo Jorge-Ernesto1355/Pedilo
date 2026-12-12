@@ -2,8 +2,9 @@
 
 import { Checkbox } from '@/app/components/ui/Checkbox'
 import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
-import { AlertCircle, Info, X } from 'lucide-react'
+import { AlertCircle, Info, ShoppingCart, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ROLL_OUT_DOWN, ROLL_OUT_UP, ROLL_TRANSITION } from './AddToCartButton'
 import { growFromProduct } from './growFromProduct'
 import type { PublicProduct } from './publicCatalog.types'
 import {
@@ -14,6 +15,12 @@ import {
 } from './optionGroupValidation'
 import { withoutLabel } from './removedIngredients'
 import type { CartRemovedIngredient, CartSelection } from './types'
+
+/**
+ * Cuánto se ve «Agregado» en el botón antes de cerrar: lo que tarda el rodillo más un respiro.
+ * Con «reducir movimiento» se cierra al instante.
+ */
+const CONFIRM_MS = 520
 
 /** Ingrediente de la receta del producto, ya con su cantidad lista para mostrar ("120 g"). */
 export type CustomizeRecipeIngredient = {
@@ -74,7 +81,7 @@ export function ProductCustomizeDialog({
     showPackaging?: boolean
 }) {
     const groups = useMemo(
-        () => product?.optionGroups.slice().sort((a, b) => a.sortOrder - b.sortOrder) ?? [],
+        () => product?.optionGroups?.slice().sort((a, b) => a.sortOrder - b.sortOrder) ?? [],
         [product],
     )
     const [selected, setSelected] = useState<OptionQuantities>(() =>
@@ -96,14 +103,24 @@ export function ProductCustomizeDialog({
         () => new Set(initialRemovedIngredients.map((removed) => removed.ingredientId)),
     )
     const [quantity, setQuantity] = useState(() => Math.max(1, initialQuantity))
+    // Entre el toque y el cierre el botón muestra «Agregado»; cerrar en ese momento agrega igual.
+    const [confirming, setConfirming] = useState(false)
+    const commitRef = useRef<(() => void) | null>(null)
     useEffect(() => {
         if (!withQuantity) return
         function onKeyDown(event: KeyboardEvent) {
-            if (event.key === 'Escape') onClose()
+            if (event.key !== 'Escape') return
+            if (commitRef.current) commitRef.current()
+            else onClose()
         }
         window.addEventListener('keydown', onKeyDown)
         return () => window.removeEventListener('keydown', onKeyDown)
     }, [withQuantity, onClose])
+    useEffect(() => {
+        if (!confirming) return
+        const timer = window.setTimeout(() => commitRef.current?.(), CONFIRM_MS)
+        return () => window.clearTimeout(timer)
+    }, [confirming])
     const backdropRef = useRef<HTMLDivElement>(null)
     const dialogRef = useRef<HTMLElement>(null)
     const productId = product?.id
@@ -188,7 +205,12 @@ export function ProductCustomizeDialog({
         comboGroups.length === 0 &&
         !(product.includedProducts && product.includedProducts.length > 0)
     const canAdd = validation.valid && comboValid
+    function requestClose() {
+        if (commitRef.current) commitRef.current()
+        else onClose()
+    }
     function submit() {
+        if (commitRef.current) return
         const selections: CartSelection[] = [
             ...selectedOptions.map((option) => ({
                 ...option,
@@ -196,11 +218,25 @@ export function ProductCustomizeDialog({
             })),
             ...comboSelections,
         ]
-        // El menú público sigue recibiendo solo las selecciones, como antes.
-        if (withQuantity || recipe !== undefined)
-            onAdd(selections, { quantity: withQuantity ? quantity : 1, removedIngredients })
-        else onAdd(selections)
-        onClose()
+        const details = { quantity: withQuantity ? quantity : 1, removedIngredients }
+        let done = false
+        function commit() {
+            if (done) return
+            done = true
+            // El menú público sigue recibiendo solo las selecciones, como antes.
+            if (withQuantity || recipe !== undefined) onAdd(selections, details)
+            else onAdd(selections)
+            onClose()
+        }
+        const animate =
+            typeof window.matchMedia === 'function' &&
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (!animate) {
+            commit()
+            return
+        }
+        commitRef.current = commit
+        setConfirming(true)
     }
     function changeQuantity(groupId: string, optionId: string, delta: number) {
         setSelected((current) => {
@@ -224,7 +260,7 @@ export function ProductCustomizeDialog({
             className="fixed inset-0 z-50 flex items-end justify-center bg-[#10224A]/25 p-0 pb-[var(--mobile-nav-h)] sm:items-center sm:p-5 sm:pb-[calc(var(--mobile-nav-h)+1.25rem)]"
             role="presentation"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose()
+                if (event.target === event.currentTarget) requestClose()
             }}
         >
             <section
@@ -275,7 +311,7 @@ export function ProductCustomizeDialog({
                     <button
                         data-tooltip="Cierra sin agregar al pedido"
                         type="button"
-                        onClick={onClose}
+                        onClick={requestClose}
                         aria-label="Cerrar personalización"
                         className="grid size-9 place-items-center rounded-lg text-[#8996A9] hover:bg-[#F5F8FC]"
                     >
@@ -506,21 +542,29 @@ export function ProductCustomizeDialog({
                                 autoFocus
                                 disabled={!canAdd}
                                 onClick={submit}
-                                className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl bg-[#1E40AF] px-3.5 text-sm sm:gap-3 sm:px-4 font-bold text-white transition hover:bg-[#2451C5] disabled:cursor-not-allowed disabled:opacity-45"
+                                className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl bg-[#1E40AF] px-3.5 text-sm sm:gap-3 sm:px-4 font-bold text-white transition hover:bg-[#2451C5] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45"
                             >
-                                <span className="truncate">
-                                    {editing ? (
-                                        'Guardar cambios'
-                                    ) : (
-                                        <>
-                                            Agregar
-                                            {/* En pantallas muy angostas queda "Agregar". */}
-                                            <span className="hidden min-[380px]:inline">
-                                                {' '}
-                                                al pedido
-                                            </span>
-                                        </>
-                                    )}
+                                <span className="relative block h-5 min-w-0 flex-1 overflow-hidden text-left">
+                                    <span
+                                        className={`absolute inset-0 truncate ${ROLL_TRANSITION} ${confirming ? ROLL_OUT_UP : ''}`}
+                                    >
+                                        {editing ? (
+                                            'Guardar cambios'
+                                        ) : (
+                                            <>
+                                                Agregar
+                                                {/* En pantallas muy angostas queda "Agregar". */}
+                                                <span className="hidden min-[380px]:inline">
+                                                    {' '}
+                                                    al pedido
+                                                </span>
+                                            </>
+                                        )}
+                                    </span>
+                                    <ConfirmedLabel
+                                        confirming={confirming}
+                                        editing={editing}
+                                    />
                                 </span>
                                 <span
                                     className="shrink-0 font-display text-base tabular-nums"
@@ -540,14 +584,43 @@ export function ProductCustomizeDialog({
                             type="button"
                             disabled={!canAdd}
                             onClick={submit}
-                            className="min-h-11 rounded-xl bg-[#1E40AF] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-45"
+                            className="min-h-11 rounded-xl bg-[#1E40AF] px-4 py-3 text-sm font-bold text-white transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45"
                         >
-                            {editing ? 'Guardar cambios' : 'Agregar al pedido'}
+                            {/* El texto en reposo da el ancho; «Agregado» entra encima. */}
+                            <span className="relative block overflow-hidden">
+                                <span
+                                    className={`block ${ROLL_TRANSITION} ${confirming ? ROLL_OUT_UP : ''}`}
+                                >
+                                    {editing ? 'Guardar cambios' : 'Agregar al pedido'}
+                                </span>
+                                <ConfirmedLabel confirming={confirming} editing={editing} centered />
+                            </span>
                         </button>
                     </div>
                 )}
             </section>
         </div>
+    )
+}
+
+/** «Agregado» / «Guardado» que entra desde abajo en el botón principal antes de cerrar. */
+function ConfirmedLabel({
+    confirming,
+    editing,
+    centered = false,
+}: {
+    confirming: boolean
+    editing: boolean
+    centered?: boolean
+}) {
+    return (
+        <span
+            aria-hidden={!confirming}
+            className={`absolute inset-0 flex items-center gap-1.5 ${centered ? 'justify-center' : ''} ${ROLL_TRANSITION} ${confirming ? '' : ROLL_OUT_DOWN}`}
+        >
+            <ShoppingCart className={`size-4 shrink-0 ${confirming ? 'pedilo-add-nudge' : ''}`} />
+            {editing ? 'Guardado' : 'Agregado'}
+        </span>
     )
 }
 

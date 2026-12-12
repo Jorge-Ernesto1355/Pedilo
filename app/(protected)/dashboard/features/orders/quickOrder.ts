@@ -110,7 +110,7 @@ export function repeatOrderLines(
             continue
         }
 
-        const groups = product.optionGroups.filter((group) => group.isActive !== false)
+        const groups = (product.optionGroups ?? []).filter((group) => group.isActive !== false)
         const counts = new Map<string, number>()
         let missingOption = false
         for (const option of item.options ?? []) {
