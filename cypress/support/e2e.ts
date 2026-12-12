@@ -37,6 +37,16 @@ beforeEach(() => {
     })
 })
 
+// El recorrido de la Comanda se abre sobre el tablero la primera vez y taparía las pruebas de
+// pedidos. En todos los specs (también los de humo) cuenta como ya visto; los specs del
+// recorrido definen su propio intercept, que tiene prioridad por ser posterior.
+beforeEach(() => {
+    cy.intercept('GET', '**/api/v1/account/tours', {
+        statusCode: 200,
+        body: { success: true, data: { tours: { comanda: Number.MAX_SAFE_INTEGER } } },
+    })
+})
+
 // Con `next dev`, el indicador de Next (y su botón "Issue" ante avisos como el de hidratación
 // que provoca el propio Cypress al poner `scroll-behavior` en <html>) flota abajo a la
 // izquierda y tapa botones reales, como la barra del carrito en móvil. No es parte de la app.

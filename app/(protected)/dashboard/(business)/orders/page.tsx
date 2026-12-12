@@ -45,6 +45,7 @@ import {
 } from '../../features/orders/useOrders'
 import { DashboardErrorState } from '../../components/DashboardErrorState'
 import { OrdersSkeleton } from '../../components/DashboardSkeletons'
+import { ComandaTour } from '../../features/orders/comanda-tour/ComandaTour'
 import { EmptyState } from '../../components/EmptyState'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
 import {
@@ -424,6 +425,8 @@ export default function OrdersPage() {
                     timezone={timezone}
                 />
                 {overlays}
+                {/* Primera vez en la Comanda: recorrido con escenas de ejemplo (no toca pedidos). */}
+                <ComandaTour />
             </main>
         )
 
