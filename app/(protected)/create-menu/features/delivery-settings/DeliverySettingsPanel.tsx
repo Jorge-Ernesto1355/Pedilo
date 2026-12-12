@@ -25,8 +25,10 @@ import {
     type DeliveryIssue,
 } from './deliverySettingsForm'
 
+import { loadMap } from '../maps/loadMap'
+
 const DeliveryAreaMap = dynamic(
-    () => import('./DeliveryAreaMap').then((module) => module.DeliveryAreaMap),
+    () => loadMap(() => import('./DeliveryAreaMap').then((module) => module.DeliveryAreaMap)),
     {
         ssr: false,
         loading: () => (
