@@ -3,7 +3,7 @@ import { act, render } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const inventoryApi = vi.hoisted(() => ({ getRecipe: vi.fn() }))
+const inventoryApi = vi.hoisted(() => ({ getProductRecipes: vi.fn() }))
 vi.mock('@/app/(protected)/dashboard/inventory/inventoryApi', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     ...inventoryApi,
@@ -12,8 +12,9 @@ vi.mock('@/app/(protected)/dashboard/inventory/inventoryApi', async (importOrigi
 import { useAuthStore } from '@/store/authStore'
 import { recipeQueryKey } from '@/app/(protected)/dashboard/inventory/useInventory'
 import {
+    RECIPE_PREFETCH_BATCH_SIZE,
+    RECIPE_PREFETCH_BATCH_WINDOW_MS,
     RECIPE_PREFETCH_DWELL_MS,
-    RECIPE_PREFETCH_PARALLEL,
     useVisibleRecipePrefetch,
 } from '@/app/(protected)/dashboard/features/orders/useVisibleRecipePrefetch'
 
@@ -49,7 +50,8 @@ class FakeIntersectionObserver {
 
 const observer = () => FakeIntersectionObserver.instances.at(-1)!
 const card = (id: string) => document.querySelector(`[data-product-id="${id}"]`)!
-const requestedIds = () => inventoryApi.getRecipe.mock.calls.map(([, target]) => target.id)
+const batches = () => inventoryApi.getProductRecipes.mock.calls.map(([, ids]) => ids as string[])
+const requestedIds = () => batches().flat()
 
 let client: QueryClient
 
@@ -78,7 +80,9 @@ beforeEach(() => {
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     useAuthStore.setState({ user: { id: 'user-1', businessId: 'business-1' } as never })
-    inventoryApi.getRecipe.mockResolvedValue([])
+    inventoryApi.getProductRecipes.mockImplementation(async (_business: string, ids: string[]) =>
+        Object.fromEntries(ids.map((id) => [id, { lines: [], templates: [] }])),
+    )
 })
 afterEach(() => {
     vi.useRealTimers()
@@ -86,7 +90,7 @@ afterEach(() => {
     vi.clearAllMocks()
 })
 
-async function settle(ms = RECIPE_PREFETCH_DWELL_MS) {
+async function settle(ms = RECIPE_PREFETCH_DWELL_MS + RECIPE_PREFETCH_BATCH_WINDOW_MS) {
     await act(async () => {
         await vi.advanceTimersByTimeAsync(ms)
     })
@@ -96,19 +100,20 @@ describe('recipe prefetch for products on screen', () => {
     it('loads nothing until the catalog is painted', () => {
         renderCatalog(['a', 'b'], false)
         expect(FakeIntersectionObserver.instances).toHaveLength(0)
-        expect(inventoryApi.getRecipe).not.toHaveBeenCalled()
+        expect(inventoryApi.getProductRecipes).not.toHaveBeenCalled()
     })
 
     it('loads only the products in view, after they stay there a moment', async () => {
         renderCatalog(['a', 'b', 'c', 'd'])
         act(() => observer().emit([card('a'), card('b')]))
-        await settle(RECIPE_PREFETCH_DWELL_MS - 1)
-        expect(inventoryApi.getRecipe).not.toHaveBeenCalled()
+        await settle(RECIPE_PREFETCH_DWELL_MS + RECIPE_PREFETCH_BATCH_WINDOW_MS - 1)
+        expect(inventoryApi.getProductRecipes).not.toHaveBeenCalled()
         await settle(1)
-        expect(requestedIds()).toEqual(['a', 'b'])
+        // Las dos tarjetas salen en una sola consulta.
+        expect(batches()).toEqual([['a', 'b']])
         expect(
             client.getQueryData(recipeQueryKey('business-1', { kind: 'products', id: 'a' })),
-        ).toEqual([])
+        ).toEqual({ lines: [], templates: [] })
     })
 
     it('skips products that only passed by during a fast scroll', async () => {
@@ -117,7 +122,7 @@ describe('recipe prefetch for products on screen', () => {
         await settle(50)
         act(() => observer().emit([], [card('a')]))
         await settle()
-        expect(inventoryApi.getRecipe).not.toHaveBeenCalled()
+        expect(inventoryApi.getProductRecipes).not.toHaveBeenCalled()
     })
 
     it('loads what scrolls into view later, and never the same product twice', async () => {
@@ -131,29 +136,35 @@ describe('recipe prefetch for products on screen', () => {
         expect(requestedIds()).toEqual(['a', 'b'])
     })
 
-    it(`keeps at most ${RECIPE_PREFETCH_PARALLEL} requests running at a time`, async () => {
-        const ids = ['a', 'b', 'c', 'd', 'e', 'f']
-        const pending: Array<() => void> = []
-        inventoryApi.getRecipe.mockImplementation(
-            () => new Promise((resolve) => pending.push(() => resolve([]))),
-        )
+    it(`splits a long list into batches of ${RECIPE_PREFETCH_BATCH_SIZE}`, async () => {
+        const ids = Array.from({ length: RECIPE_PREFETCH_BATCH_SIZE + 5 }, (_, i) => `p${i}`)
         renderCatalog(ids)
         act(() => observer().emit(ids.map(card)))
         await settle()
-        expect(inventoryApi.getRecipe).toHaveBeenCalledTimes(RECIPE_PREFETCH_PARALLEL)
-        await act(async () => {
-            pending.shift()!()
-            await vi.advanceTimersByTimeAsync(0)
-        })
-        expect(inventoryApi.getRecipe).toHaveBeenCalledTimes(RECIPE_PREFETCH_PARALLEL + 1)
+        expect(batches().map((batch) => batch.length)).toEqual([RECIPE_PREFETCH_BATCH_SIZE, 5])
+    })
+
+    it('asks again later for products whose batch failed', async () => {
+        inventoryApi.getProductRecipes.mockRejectedValueOnce(new Error('network'))
+        renderCatalog(['a', 'b'])
+        act(() => observer().emit([card('a')]))
+        await settle()
+        act(() => observer().emit([card('a')], [card('a')]))
+        act(() => observer().emit([], [card('a')]))
+        act(() => observer().emit([card('a')]))
+        await settle()
+        expect(requestedIds()).toEqual(['a', 'a'])
     })
 
     it('does not ask again for a recipe that is already fresh', async () => {
-        client.setQueryData(recipeQueryKey('business-1', { kind: 'products', id: 'a' }), [])
+        client.setQueryData(recipeQueryKey('business-1', { kind: 'products', id: 'a' }), {
+            lines: [],
+            templates: [],
+        })
         renderCatalog(['a'])
         act(() => observer().emit([card('a')]))
         await settle()
-        expect(inventoryApi.getRecipe).not.toHaveBeenCalled()
+        expect(inventoryApi.getProductRecipes).not.toHaveBeenCalled()
     })
 
     it('observes cards painted later (switching category)', async () => {

@@ -110,6 +110,20 @@ export function getRecipe(businessId: string, target: RecipeTarget) {
     ).then(toRecipeData)
 }
 
+/** Recetas de varios productos en una sola consulta. Los que no son del negocio no vienen. */
+export function getProductRecipes(businessId: string, productIds: string[]) {
+    return request(() =>
+        apiClient.get<{ recipes: Record<string, RecipeBody> }>(
+            `${base(businessId)}/recipes/products`,
+            { ...credentials, params: { ids: productIds.join(',') } },
+        ),
+    ).then((body) =>
+        Object.fromEntries(
+            Object.entries(body.recipes).map(([id, recipe]) => [id, toRecipeData(recipe)]),
+        ),
+    )
+}
+
 export function setRecipe(
     businessId: string,
     target: RecipeTarget,

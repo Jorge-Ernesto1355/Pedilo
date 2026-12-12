@@ -3,19 +3,22 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
-import { getRecipe } from '@/app/(protected)/dashboard/inventory/inventoryApi'
+import { getProductRecipes } from '@/app/(protected)/dashboard/inventory/inventoryApi'
 import { recipeQueryKey } from '@/app/(protected)/dashboard/inventory/useInventory'
 
 // Nueva orden: el precio y los extras ya llegan con el catálogo; lo único que faltaba al tocar un
 // producto era su receta. Se precarga solo la de los productos que se están viendo, después de
 // que el catálogo ya se pintó: lo que queda fuera de la pantalla no se pide hasta que aparece.
+// Los que aparecen juntos se piden en una sola consulta.
 
 /** La receta precargada se usa sin volver a pedirla durante este tiempo. */
 export const RECIPE_PREFETCH_STALE_MS = 5 * 60_000
 /** Tiempo mínimo a la vista: un scroll rápido no dispara consultas de lo que solo pasó. */
 export const RECIPE_PREFETCH_DWELL_MS = 150
-/** Consultas simultáneas como máximo (una pantalla llena no satura la red). */
-export const RECIPE_PREFETCH_PARALLEL = 4
+/** Espera para juntar las tarjetas que aparecen casi a la vez en una sola consulta. */
+export const RECIPE_PREFETCH_BATCH_WINDOW_MS = 50
+/** Productos por consulta como máximo (el servidor acepta hasta 100). */
+export const RECIPE_PREFETCH_BATCH_SIZE = 20
 
 const CARD_SELECTOR = '[data-product-id]'
 
@@ -28,7 +31,6 @@ export function useVisibleRecipePrefetch(
     // Persisten entre renders: un producto se pide una sola vez aunque cambie de categoría.
     const requested = useRef(new Set<string>())
     const waiting = useRef<string[]>([])
-    const running = useRef(0)
 
     useEffect(() => {
         const container = containerRef.current
@@ -47,21 +49,21 @@ export function useVisibleRecipePrefetch(
             )
         }
 
-        function pump() {
-            while (running.current < RECIPE_PREFETCH_PARALLEL && queue.length > 0) {
-                const productId = queue.shift()!
-                running.current += 1
-                const target = { kind: 'products', id: productId } as const
-                void client
-                    .prefetchQuery({
-                        queryKey: recipeQueryKey(activeBusinessId, target),
-                        queryFn: () => getRecipe(activeBusinessId, target),
-                        staleTime: RECIPE_PREFETCH_STALE_MS,
+        let flushTimer: number | undefined
+        function flush() {
+            flushTimer = undefined
+            while (queue.length > 0) {
+                const productIds = queue.splice(0, RECIPE_PREFETCH_BATCH_SIZE)
+                void getProductRecipes(activeBusinessId, productIds)
+                    .then((recipes) => {
+                        for (const [id, recipe] of Object.entries(recipes))
+                            client.setQueryData(
+                                recipeQueryKey(activeBusinessId, { kind: 'products', id }),
+                                recipe,
+                            )
                     })
-                    .finally(() => {
-                        running.current -= 1
-                        pump()
-                    })
+                    // Si falla, se vuelve a intentar cuando el producto aparezca otra vez.
+                    .catch(() => productIds.forEach((id) => requestedIds.delete(id)))
             }
         }
 
@@ -69,7 +71,7 @@ export function useVisibleRecipePrefetch(
             if (requestedIds.has(productId) || isFresh(productId)) return
             requestedIds.add(productId)
             queue.push(productId)
-            pump()
+            flushTimer ??= window.setTimeout(flush, RECIPE_PREFETCH_BATCH_WINDOW_MS)
         }
 
         const timers = new Map<Element, number>()
@@ -115,6 +117,7 @@ export function useVisibleRecipePrefetch(
             intersection.disconnect()
             timers.forEach((timer) => window.clearTimeout(timer))
             timers.clear()
+            window.clearTimeout(flushTimer)
             // Lo que no alcanzó a salir se vuelve a pedir si el producto aparece otra vez.
             for (const productId of queue) requestedIds.delete(productId)
             queue.length = 0
