@@ -33,6 +33,28 @@ export const metadata: Metadata = {
     description: 'Recibe pedidos claros, directo en WhatsApp.',
 }
 
+/**
+ * Solo en desarrollo, dentro del HTML (que siempre llega fresco): quita el service worker que
+ * haya dejado un build de producción en este mismo origen. Ese worker sirve el JS de
+ * /_next/static desde su copia, y en desarrollo esos archivos no cambian de nombre: sin esto los
+ * cambios aparecen un instante (HTML nuevo) y desaparecen al hidratar con el JS viejo.
+ */
+const DEV_REMOVE_STALE_WORKER = `(function(){
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.getRegistrations().then(function (registrations) {
+    var ours = registrations.filter(function (r) {
+      return [r.active, r.waiting, r.installing].some(function (w) { return w && /\\/sw\\.js$/.test(w.scriptURL); });
+    });
+    if (!ours.length) return;
+    return Promise.all(ours.map(function (r) { return r.unregister(); }))
+      .then(function () { return window.caches ? caches.keys() : []; })
+      .then(function (names) {
+        return Promise.all(names.filter(function (n) { return n.indexOf('pedilo-') === 0; }).map(function (n) { return caches.delete(n); }));
+      })
+      .then(function () { if (navigator.serviceWorker.controller) location.reload(); });
+  }).catch(function () {});
+})();`
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
     return (
         <html
@@ -40,6 +62,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             className={`${interTight.variable} ${sora.variable} ${ibmPlexMono.variable} h-full antialiased`}
         >
             <body className="flex min-h-full flex-col bg-background text-foreground">
+                {process.env.NODE_ENV !== 'production' && (
+                    <script dangerouslySetInnerHTML={{ __html: DEV_REMOVE_STALE_WORKER }} />
+                )}
                 <a
                     href="#main-content"
                     className="sr-only z-[100] rounded-md bg-white px-4 py-3 text-sm font-bold text-[#12234A] focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1E40AF]/20"

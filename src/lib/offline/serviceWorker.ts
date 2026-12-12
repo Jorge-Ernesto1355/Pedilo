@@ -20,6 +20,10 @@ export function offlineWorkerSupported() {
 }
 
 export async function registerOfflineWorker(): Promise<ServiceWorkerRegistration | null> {
+    if (process.env.NODE_ENV !== 'production') {
+        await removeDevLeftoverWorker()
+        return null
+    }
     if (!offlineWorkerSupported()) return null
     try {
         await navigator.serviceWorker.register('/sw.js', { scope: '/' })
@@ -27,6 +31,35 @@ export async function registerOfflineWorker(): Promise<ServiceWorkerRegistration
     } catch {
         // Sin service worker la comanda funciona igual con internet; solo no abre sin él.
         return null
+    }
+}
+
+/**
+ * En desarrollo: si quedó instalado el service worker de un build de producción en este mismo
+ * origen (p. ej. `next start` en localhost:3000), seguiría sirviendo JS viejo de /_next/static,
+ * que en desarrollo no cambia de nombre, y los cambios no se verían. Se quita junto con lo que
+ * guardó y se recarga una vez para soltar el control de la página.
+ */
+async function removeDevLeftoverWorker() {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
+    try {
+        const registrations = await navigator.serviceWorker.getRegistrations()
+        const ours = registrations.filter((registration) =>
+            [registration.active, registration.waiting, registration.installing].some((worker) =>
+                worker?.scriptURL.endsWith('/sw.js'),
+            ),
+        )
+        if (ours.length === 0) return
+        await Promise.all(ours.map((registration) => registration.unregister()))
+        if (typeof caches !== 'undefined') {
+            const names = await caches.keys()
+            await Promise.all(
+                names.filter((name) => name.startsWith('pedilo-')).map((name) => caches.delete(name)),
+            )
+        }
+        if (navigator.serviceWorker.controller) window.location.reload()
+    } catch {
+        // Si no se puede quitar, recargar sin caché (Cmd+Shift+R) lo evita.
     }
 }
 
