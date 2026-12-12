@@ -73,6 +73,21 @@ export function createRestaurantOrder(
         ),
     ).then((body) => body.order)
 }
+/**
+ * Conteo por estado de la comanda (y el total sin estado en `ALL`) en una sola llamada. Cuenta
+ * lo mismo que `getOrders` con los mismos filtros, incluida la regla de tarjetas de `groupTables`.
+ */
+export function getOrderStatusCounts(
+    businessId: string,
+    params: { search?: string; period?: OrderPeriod; groupTables?: boolean },
+) {
+    return request(() =>
+        apiClient.get<{ counts: Record<OrderStatus | 'ALL', number> }>(
+            `/businesses/${businessId}/orders/status-counts?${query(params)}`,
+            credentials,
+        ),
+    ).then((body) => body.counts)
+}
 export function getOrders(
     businessId: string,
     params: {

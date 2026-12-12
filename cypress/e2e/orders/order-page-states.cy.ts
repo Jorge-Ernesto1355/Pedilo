@@ -28,14 +28,29 @@ function installOrderApi({ empty = true, failMain = false } = {}) {
         },
     })
 
+    // Conteos de las pestañas: una sola llamada para todos los estados.
+    cy.intercept('GET', '**/businesses/*/orders/status-counts*', {
+        statusCode: 200,
+        body: {
+            counts: {
+                PENDING: empty ? 0 : 1,
+                PREPARING: 0,
+                READY: 0,
+                OUT_FOR_DELIVERY: 0,
+                DELIVERED: 0,
+                CANCELLED: 0,
+                PENDING_APPROVAL: 0,
+                REJECTED: 0,
+                ALL: empty ? 0 : 1,
+            },
+        },
+    })
+
     cy.intercept('GET', '**/businesses/*/orders*', (request) => {
         const url = new URL(request.url)
         const hasStatus = url.searchParams.has('status')
         const hasSearch = Boolean(url.searchParams.get('search'))
-        // La petición principal es la lista (limit=10); el conteo de "Todos" (limit=1) tampoco
-        // lleva estado pero no es la lista.
-        const isMainList = url.searchParams.get('limit') !== '1'
-        if (!hasStatus && !hasSearch && isMainList) {
+        if (!hasStatus && !hasSearch) {
             mainCalls += 1
             request.alias = mainCalls === 1 ? 'mainOrders' : mainCalls === 3 ? 'retryOrders' : undefined
             // QueryProvider configura `retry: 1`. Se falla la petición inicial y su único

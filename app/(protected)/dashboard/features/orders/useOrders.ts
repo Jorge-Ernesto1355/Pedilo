@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/authStore'
 import { ApiError } from '@/app/auth/lib/client/api-error'
 import {
     getOrder,
+    getOrderStatusCounts,
     getOrders,
     handOverOrder,
     updateOrder,
@@ -95,18 +96,28 @@ export function useOrderStatusCounts(params: {
     const businessId = useAuthStore((state) => state.user?.businessId)
     return useQueries({
         queries: [...ORDER_STATUSES, undefined].map((status) => ({
+            // Una entrada por pestaña (la caché y las correcciones optimistas siguen igual),
+            // pero todas se alimentan de la misma llamada.
             queryKey: ['orders', businessId, { ...params, status, page: 1, limit: 1 }],
-            queryFn: () =>
-                getOrders(businessId as string, {
-                    page: 1,
-                    limit: 1,
-                    status,
-                    ...params,
-                }),
+            queryFn: async (): Promise<OrdersResponse> => {
+                const counts = await sharedStatusCounts(businessId as string, params)
+                return { orders: [], page: 1, limit: 1, total: counts[status ?? 'ALL'] ?? 0 }
+            },
             enabled: Boolean(businessId) && options.enabled !== false,
             staleTime: 30 * 1000,
         })),
     })
+}
+
+/** Las pestañas piden su conteo a la vez: mientras una llamada sigue en curso, comparten su respuesta. */
+const countsInFlight = new Map<string, ReturnType<typeof getOrderStatusCounts>>()
+function sharedStatusCounts(businessId: string, params: Parameters<typeof getOrderStatusCounts>[1]) {
+    const key = JSON.stringify([businessId, params])
+    const pending = countsInFlight.get(key)
+    if (pending) return pending
+    const request = getOrderStatusCounts(businessId, params).finally(() => countsInFlight.delete(key))
+    countsInFlight.set(key, request)
+    return request
 }
 export function useOrder(orderId: string | null) {
     const user = useAuthStore((state) => state.user)
