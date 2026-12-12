@@ -2,8 +2,18 @@
 
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+
+const subscribeNothing = () => () => undefined
+/** false al renderizar en el servidor y al hidratar; true en el cliente ya hidratado. */
+function useHydrated() {
+    return useSyncExternalStore(
+        subscribeNothing,
+        () => true,
+        () => false,
+    )
+}
 
 type ModalProps = {
     open: boolean
@@ -28,6 +38,7 @@ export function Modal({
     closeDisabled = false,
     testId,
 }: ModalProps) {
+    const hydrated = useHydrated()
     const modalId = useId()
     const titleId = `${modalId}-title`
     const descriptionId = `${modalId}-description`
@@ -147,7 +158,9 @@ export function Modal({
     // renderizado dentro quedaba DEBAJO del botón flotante "Nueva orden", que vive fuera
     // del shell. Se monta en `.has-mobile-nav` para quedar por encima y seguir heredando
     // --mobile-nav-h; fuera del panel (p. ej. el menú público) se monta en <body>.
-    if (typeof document === 'undefined') return dialog
+    // Durante la hidratación se pinta lo mismo que el servidor (sin portal): mover el diálogo a
+    // `.has-mobile-nav` en ese primer render no coincidía con el HTML y rompía la hidratación.
+    if (!hydrated) return dialog
     const panelRoot = document.querySelector('.has-mobile-nav')
     return createPortal(
         panelRoot ? <div className="text-[var(--pedilo-ink)]">{dialog}</div> : dialog,
