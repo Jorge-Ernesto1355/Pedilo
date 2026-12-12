@@ -1,5 +1,5 @@
-import { OrdersSkeleton } from '../../components/DashboardSkeletons'
+import { OrdersRouteSkeleton } from '../../components/OrdersRouteSkeleton'
 
 export default function Loading() {
-    return <OrdersSkeleton />
+    return <OrdersRouteSkeleton />
 }

@@ -36,6 +36,7 @@ import { useKitchenMoves } from './useKitchenMoves'
 import { RequestsTray } from '../requests/RequestsTray'
 import { orderNumberLabel } from '../orderDisplay'
 import { KitchenTicket } from './KitchenTicket'
+import { KitchenBoardSkeleton } from './KitchenSkeleton'
 import { describeAction, KitchenNextActions, useEnterToAdvance } from './KitchenNextActions'
 import {
     connectionState,
@@ -891,7 +892,7 @@ export function KitchenBoard({
             />
 
             {!visibleOrders && connection === 'online' && query.failureCount === 0 ? (
-                <BoardSkeleton />
+                <KitchenBoardSkeleton />
             ) : !visibleOrders ? (
                 <DashboardErrorState
                     screen="orders"
@@ -1363,36 +1364,4 @@ function toDraft(targets: KitchenTargets): Record<KitchenColumn, string> {
         preparing: String(targets.preparing),
         ready: String(targets.ready),
     }
-}
-
-function BoardSkeleton() {
-    return (
-        <div
-            role="status"
-            aria-label="Cargando cocina"
-            className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-3"
-        >
-            <span className="sr-only">Cargando cocina…</span>
-            {KITCHEN_COLUMNS.map((column, index) => (
-                <div
-                    key={column}
-                    aria-hidden="true"
-                    className={`space-y-3 rounded-2xl bg-[#EEF2F7] p-3 ${index > 0 ? 'hidden lg:block' : ''}`}
-                >
-                    <div className="h-5 w-28 animate-pulse rounded bg-[#DCE5F3]" />
-                    {[0, 1].map((item) => (
-                        <div key={item} className="space-y-3 rounded-2xl bg-white p-4">
-                            <div className="flex justify-between">
-                                <div className="h-7 w-20 animate-pulse rounded bg-[#E8EEF8]" />
-                                <div className="h-7 w-16 animate-pulse rounded bg-[#E8EEF8]" />
-                            </div>
-                            <div className="h-4 w-3/4 animate-pulse rounded bg-[#F0F3F8]" />
-                            <div className="h-4 w-1/2 animate-pulse rounded bg-[#F0F3F8]" />
-                            <div className="h-12 animate-pulse rounded-xl bg-[#EEF3FF]" />
-                        </div>
-                    ))}
-                </div>
-            ))}
-        </div>
-    )
 }

@@ -294,6 +294,12 @@ a {
     transition: color 0.2s ease;
 }
 
+/* Carga de Pedidos antes de poder leer la URL: solo el skeleton de la vista que se abre. */
+.pedilo-orders-skeleton[data-view='history'] .pedilo-orders-skeleton-kitchen,
+.pedilo-orders-skeleton:not([data-view='history']) .pedilo-orders-skeleton-history {
+    display: none;
+}
+
 /*
  * Desplazamiento sin barra visible: se sigue moviendo con rueda, trackpad, teclado o dedo,
  * pero no se pinta la barra (Firefox con scrollbar-width; Chrome y Safari con el
