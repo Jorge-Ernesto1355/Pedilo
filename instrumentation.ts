@@ -3,33 +3,22 @@ import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http'
 import type { Instrumentation } from 'next'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs'
+import { serverPostHogConfig } from './src/lib/posthogConfig'
 
-const posthogKey = process.env.POSTHOG_KEY ?? process.env.NEXT_PUBLIC_POSTHOG_KEY
-const posthogHost = process.env.POSTHOG_HOST ?? process.env.NEXT_PUBLIC_POSTHOG_HOST
-
-function missingPostHogConfiguration(variableName: string) {
-    if (process.env.NODE_ENV !== 'production') {
-        throw new Error(
-            `${variableName} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${variableName} is configured`,
-        )
-    }
-}
+// Apagado en local (ver src/lib/posthogConfig.ts).
+const posthogConfig = serverPostHogConfig()
 
 export let posthogLoggerProvider: LoggerProvider | undefined
 
-if (!posthogKey) {
-    missingPostHogConfiguration('POSTHOG_KEY')
-} else if (!posthogHost) {
-    missingPostHogConfiguration('POSTHOG_HOST')
-} else {
+if (posthogConfig) {
     posthogLoggerProvider = new LoggerProvider({
         resource: resourceFromAttributes({ 'service.name': 'pedilo-nextjs' }),
         processors: [
             new BatchLogRecordProcessor({
                 exporter: new OTLPLogExporter({
-                    url: new URL('/i/v1/logs', posthogHost).toString(),
+                    url: new URL('/i/v1/logs', posthogConfig.host).toString(),
                     headers: {
-                        Authorization: `Bearer ${posthogKey}`,
+                        Authorization: `Bearer ${posthogConfig.key}`,
                         'Content-Type': 'application/json',
                     },
                 }),
