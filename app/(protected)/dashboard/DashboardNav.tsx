@@ -17,7 +17,8 @@ import { useOrderEventsStore } from '@/store/orderEventsStore'
 import { useOpenStockAlerts } from './inventory/useInventory'
 import { DashboardNavSkeleton } from '@/components/AppLoadingSkeleton'
 import { IntentLink } from './components/IntentLink'
-import { DashboardMoreMenu, DashboardMoreTab } from './components/DashboardMoreMenu'
+import { DashboardMoreMenu, DashboardMoreTab, moreLinks } from './components/DashboardMoreMenu'
+import { useTrackMoreVisits } from './components/moreLinksUsage'
 import { HelpSearchTrigger } from './features/help/HelpSearchTrigger'
 import { tableAlertsCount, useTableAlerts } from './features/tables/TableAlertsDock'
 import { NavTour } from './features/nav-tour/NavTour'
@@ -52,6 +53,7 @@ function getInitials(name: string) {
 
 export function DashboardNav() {
     const pathname = usePathname()
+    useTrackMoreVisits(pathname, moreLinks)
     const queryClient = useQueryClient()
     const clearUser = useAuthStore((state) => state.clearUser)
     const authUser = useAuthStore((state) => state.user)
