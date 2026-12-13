@@ -16,7 +16,9 @@ export function useBusinessSettings(enabled: boolean) {
     const settings = useQuery({
         queryKey,
         queryFn: getBusinessSettings,
-        enabled,
+        // Mientras React hidrata, el store aún no tiene al usuario: sin esto se pedían los
+        // ajustes con la llave sin negocio y luego otra vez con la buena (dos lecturas).
+        enabled: enabled && Boolean(businessId),
         staleTime: 10 * 60 * 1000,
     })
 
