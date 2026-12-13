@@ -2,12 +2,18 @@
 
 import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getPublicBusinessCatalog, getPublicBusinessDiscounts } from './publicCatalogApi'
+import {
+    getPublicBusinessCatalog,
+    getPublicBusinessDiscounts,
+    type PublicOrdering,
+} from './publicCatalogApi'
 import type { PublicCatalog, PublicDiscountPrice } from './publicCatalog.types'
 
 export type PublicMenuInitialData = {
     catalog: PublicCatalog
     discounts?: PublicDiscountPrice[]
+    /** Si recibe pedidos al momento de cargar (lo usa useOrderingStatus). */
+    ordering?: PublicOrdering
     /** Server fetch time (ms), so staleTime counts from the real fetch, not hydration. */
     fetchedAt: number
 }

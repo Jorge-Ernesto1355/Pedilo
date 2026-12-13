@@ -27,6 +27,12 @@ import { CatalogEmptyState } from './features/public-menu/CatalogEmptyState'
 import { LoadingMenu } from './features/public-menu/LoadingMenu'
 import { useBusinessMenu, type PublicMenuInitialData } from './features/public-menu/useBusinessMenu'
 import { useOrderCart } from './features/public-menu/useOrderCart'
+import { useOrderingStatus } from './features/public-menu/useOrderingStatus'
+import {
+    ClosedMenuBanner,
+    ClosedRestaurantScreen,
+    closedCopy,
+} from './features/public-menu/ClosedRestaurantScreen'
 import { createPublicOrder } from '@/src/lib/api/orderApi'
 import { isTransientError, newIdempotencyKey, retryTransient } from '@/src/lib/retry/retryPolicy'
 import { saveCheckoutCustomer } from './features/public-menu/savedCheckoutCustomer'
@@ -397,6 +403,13 @@ export default function PublicMenuPage({
     initialData?: PublicMenuInitialData
 }) {
     const query = useBusinessMenu(slug, initialData)
+    // Si recibe pedidos lo decide el servidor (cada minuto y al volver a la pestaña).
+    const orderingStatus = useOrderingStatus(query.data?.business.id, initialData)
+    const acceptingOrders = orderingStatus.acceptingOrders
+    // Cerrado: primero la pantalla; con "Ver el menú" se navega sin carrito. Al volver a abrir
+    // se olvida, para que un nuevo cierre muestre la pantalla otra vez.
+    const [browsingClosed, setBrowsingClosed] = useState(false)
+    if (acceptingOrders && browsingClosed) setBrowsingClosed(false)
     // Cada producto agregado va en su propia línea (aunque sea igual a otra): la cantidad solo se
     // cambia con el selector, en el detalle del producto o en el carrito.
     const cart = useOrderCart(undefined, { separateLines: true })
@@ -821,6 +834,14 @@ export default function PublicMenuPage({
             else finishCheckout()
             setOrderConfirmed(true)
         } catch (error) {
+            if (error instanceof ApiError && error.code === 'RESTAURANT_CLOSED') {
+                // Cerró mientras elegía: el carrito se conserva para cuando vuelva a abrir.
+                orderingStatus.markClosed(error.message)
+                setOrderOpen(false)
+                setOrderError(null)
+                setManualWhatsAppUrl(null)
+                return
+            }
             const discountFailed =
                 error instanceof ApiError &&
                 error.code === 'CUSTOMER_DISCOUNT_APPLICATION_FAILED'
@@ -927,10 +948,95 @@ export default function PublicMenuPage({
         }
     }
 
+    const ordering = orderingStatus.ordering
+    const closed = closedCopy(ordering)
+    const trackingBar = !orderConfirmed && savedTracking && cart.totalItems === 0 && (
+        <OrderTrackingBar
+            saved={savedTracking}
+            onOpen={() => openSavedTracking(savedTracking)}
+            onDismiss={() => {
+                forgetTracking(slug)
+                setSavedTracking(null)
+            }}
+        />
+    )
+
+    const confirmation = orderConfirmed && (
+        <OrderConfirmationModal
+            morphFrom={orderMorph}
+            onMorphCovered={finishCheckout}
+            onClose={() => {
+                // Cerrada antes de que la animación tapara el panel: se cierra ahora.
+                finishCheckout()
+                setOrderConfirmed(false)
+                setOrderMorph(null)
+                setManualWhatsAppUrl(null)
+                setTransferCard(null)
+                setConfirmedOrderNumber(undefined)
+                setConfirmedDeliveryFee(null)
+                setTrackingToken(null)
+            }}
+            trackingToken={trackingToken}
+            whatsappUrl={manualWhatsAppUrl}
+            paymentMethod={transferCard ? 'TRANSFER' : 'CASH'}
+            transferCard={transferCard}
+            total={confirmedOrderTotal ?? 0}
+            deliveryFee={confirmedDeliveryFee}
+            businessWhatsAppNumber={catalog.business.whatsappNumber}
+            orderNumber={confirmedOrderNumber}
+            customerName={confirmedCustomerName}
+            loyaltySlot={
+                menuLoyalty.program ? (
+                    <LazyOrderConfirmationLoyalty
+                        program={menuLoyalty.program}
+                        token={menuLoyalty.token}
+                    />
+                ) : null
+            }
+        />
+    )
+
+    if (!acceptingOrders && !browsingClosed) {
+        return (
+            <>
+                <ClosedRestaurantScreen
+                    business={catalog.business}
+                    scene={closed.scene}
+                    eyebrow={closed.eyebrow}
+                    title={closed.title}
+                    message={closed.message}
+                    nextOpenAt={ordering?.nextOpenAt}
+                    note={
+                        cart.totalItems > 0
+                            ? 'Tu pedido no se envió, pero lo guardamos aquí para enviarlo más tarde.'
+                            : null
+                    }
+                    onBrowse={() => {
+                        setBrowsingClosed(true)
+                        window.scrollTo({ top: 0 })
+                    }}
+                />
+                {confirmation}
+                {trackingBar}
+            </>
+        )
+    }
+
     return (
         <main className="min-h-screen bg-[#F5F8FC] text-[#12234A]">
             <div className="mx-auto max-w-5xl px-4 py-5 pb-28 sm:px-6 sm:py-8 sm:pb-32">
-                <MenuHeader business={query.data.business} />
+                <MenuHeader
+                    business={query.data.business}
+                    closedNow={ordering ? !acceptingOrders : undefined}
+                    closedLabel={closed.status}
+                />
+                {!acceptingOrders && (
+                    <ClosedMenuBanner
+                        title={closed.banner}
+                        hint={closed.bannerHint}
+                        nextOpenAt={ordering?.nextOpenAt}
+                    />
+                )}
                 {menuLoyalty.program && (
                     <LazyLoyaltyMenuBand
                         program={menuLoyalty.program}
@@ -1013,6 +1119,7 @@ export default function PublicMenuPage({
                                                     <ProductCard
                                                         key={item.id}
                                                         product={item}
+                                                        readOnly={!acceptingOrders}
                                                         onSelect={() => {
                                                             setEditingLineKey(null)
                                                             setEditingSelections([])
@@ -1052,130 +1159,92 @@ export default function PublicMenuPage({
                     </div>
                 )}
             </div>
-            <OrderDrawer
-                key={drawerGeneration}
-                lines={cart.lines}
-                totalItems={cart.totalItems}
-                total={priceChange?.currentSubtotal ?? cart.total}
-                open={orderOpen}
-                businessName={query.data.business.name}
-                businessId={query.data.business.id}
-                paymentCardAvailable={query.data.business.paymentCardAvailable ?? query.data.business.payment_card_available}
-                onChangeQuantity={cart.changeQuantity}
-                onEditLine={(line) => {
-                    setEditingLineKey(line.key)
-                    setEditingSelections(line.selections)
-                    setEditingQuantity(line.quantity)
-                    setEditingRemoved(line.removedIngredients ?? [])
-                    setProduct(line.product)
-                }}
-                onOpen={() => setOrderOpen(true)}
-                onClose={() => {
-                    setOrderOpen(false)
-                    setOrderError(null)
-                }}
-                onCheckout={(customerName, customerPhone, notes, fulfillmentType, ignoreCustomerDiscount, acceptPriceChange, paymentMethod, delivery) => {
-                    void sendWhatsAppOrder(customerName, customerPhone, notes, fulfillmentType, ignoreCustomerDiscount, acceptPriceChange, paymentMethod, delivery)
-                }}
-                deliveryAvailable={query.data.business.delivery?.enabled ?? false}
-                restaurantLocation={query.data.business.ubicationMaps}
-                deliveryFeeChange={deliveryFeeChange}
-                onCancelDeliveryFeeChange={() => setDeliveryFeeChange(null)}
-                loyalty={{
-                    panel: <CheckoutLoyaltyPanel loyalty={menuLoyalty} />,
-                    discount: menuLoyalty.discount,
-                    label: menuLoyalty.reward?.label ?? null,
-                    freeProduct: menuLoyalty.freeProduct,
-                }}
-                // El círculo de envío se queda hasta que la tarjeta de confirmación cubre el panel.
-                isSubmitting={isSubmittingOrder || (orderMorph !== null && orderOpen)}
-                submitRetrying={orderRetrying}
-                orderError={orderError}
-                couponApplicationError={couponApplicationError}
-                priceChange={priceChange}
-                onCancelPriceChange={() => {
-                    void (async () => {
-                        try {
-                            const refreshedDiscounts = await query.discountsQuery.refetch()
-                            cart.syncDiscounts(refreshedDiscounts.data ?? [])
-                        } finally {
-                            setPriceChange(null)
-                        }
-                    })()
-                }}
-            />
-            <LazyProductCustomizeDialog
-                key={`${product?.id ?? 'empty'}:${editingLineKey ?? 'new'}`}
-                product={product}
-                showPackaging
-                initialSelections={editingSelections}
-                editing={editingLineKey !== null}
-                initialQuantity={editingLineKey ? editingQuantity : 1}
-                withQuantity
-                recipe={publicRecipe(product)}
-                initialRemovedIngredients={editingLineKey ? editingRemoved : undefined}
-                onClose={() => {
-                    setProduct(null)
-                    setEditingLineKey(null)
-                    setEditingSelections([])
-                }}
-                onAdd={(selections, details) => {
-                    if (!product) return
-                    const choice = {
-                        quantity: details?.quantity ?? 1,
-                        removedIngredients: details?.removedIngredients ?? [],
-                    }
-                    if (editingLineKey) cart.edit(editingLineKey, selections, choice)
-                    else {
-                        cart.add(product, selections, choice)
-                        flyToCart({ productId: product.id })
-                    }
-                }}
-            />
-            {orderConfirmed && (
-                <OrderConfirmationModal
-                    morphFrom={orderMorph}
-                    onMorphCovered={finishCheckout}
+            {acceptingOrders && (
+                <OrderDrawer
+                    key={drawerGeneration}
+                    lines={cart.lines}
+                    totalItems={cart.totalItems}
+                    total={priceChange?.currentSubtotal ?? cart.total}
+                    open={orderOpen}
+                    businessName={query.data.business.name}
+                    businessId={query.data.business.id}
+                    paymentCardAvailable={query.data.business.paymentCardAvailable ?? query.data.business.payment_card_available}
+                    onChangeQuantity={cart.changeQuantity}
+                    onEditLine={(line) => {
+                        setEditingLineKey(line.key)
+                        setEditingSelections(line.selections)
+                        setEditingQuantity(line.quantity)
+                        setEditingRemoved(line.removedIngredients ?? [])
+                        setProduct(line.product)
+                    }}
+                    onOpen={() => setOrderOpen(true)}
                     onClose={() => {
-                        // Cerrada antes de que la animación tapara el panel: se cierra ahora.
-                        finishCheckout()
-                        setOrderConfirmed(false)
-                        setOrderMorph(null)
-                        setManualWhatsAppUrl(null)
-                        setTransferCard(null)
-                        setConfirmedOrderNumber(undefined)
-                        setConfirmedDeliveryFee(null)
-                        setTrackingToken(null)
+                        setOrderOpen(false)
+                        setOrderError(null)
                     }}
-                    trackingToken={trackingToken}
-                    whatsappUrl={manualWhatsAppUrl}
-                    paymentMethod={transferCard ? 'TRANSFER' : 'CASH'}
-                    transferCard={transferCard}
-                    total={confirmedOrderTotal ?? 0}
-                    deliveryFee={confirmedDeliveryFee}
-                    businessWhatsAppNumber={catalog.business.whatsappNumber}
-                    orderNumber={confirmedOrderNumber}
-                    customerName={confirmedCustomerName}
-                    loyaltySlot={
-                        menuLoyalty.program ? (
-                            <LazyOrderConfirmationLoyalty
-                                program={menuLoyalty.program}
-                                token={menuLoyalty.token}
-                            />
-                        ) : null
-                    }
-                />
-            )}
-            {!orderConfirmed && savedTracking && cart.totalItems === 0 && (
-                <OrderTrackingBar
-                    saved={savedTracking}
-                    onOpen={() => openSavedTracking(savedTracking)}
-                    onDismiss={() => {
-                        forgetTracking(slug)
-                        setSavedTracking(null)
+                    onCheckout={(customerName, customerPhone, notes, fulfillmentType, ignoreCustomerDiscount, acceptPriceChange, paymentMethod, delivery) => {
+                        void sendWhatsAppOrder(customerName, customerPhone, notes, fulfillmentType, ignoreCustomerDiscount, acceptPriceChange, paymentMethod, delivery)
+                    }}
+                    deliveryAvailable={query.data.business.delivery?.enabled ?? false}
+                    restaurantLocation={query.data.business.ubicationMaps}
+                    deliveryFeeChange={deliveryFeeChange}
+                    onCancelDeliveryFeeChange={() => setDeliveryFeeChange(null)}
+                    loyalty={{
+                        panel: <CheckoutLoyaltyPanel loyalty={menuLoyalty} />,
+                        discount: menuLoyalty.discount,
+                        label: menuLoyalty.reward?.label ?? null,
+                        freeProduct: menuLoyalty.freeProduct,
+                    }}
+                    // El círculo de envío se queda hasta que la tarjeta de confirmación cubre el panel.
+                    isSubmitting={isSubmittingOrder || (orderMorph !== null && orderOpen)}
+                    submitRetrying={orderRetrying}
+                    orderError={orderError}
+                    couponApplicationError={couponApplicationError}
+                    priceChange={priceChange}
+                    onCancelPriceChange={() => {
+                        void (async () => {
+                            try {
+                                const refreshedDiscounts = await query.discountsQuery.refetch()
+                                cart.syncDiscounts(refreshedDiscounts.data ?? [])
+                            } finally {
+                                setPriceChange(null)
+                            }
+                        })()
                     }}
                 />
             )}
+            {acceptingOrders && (
+                <LazyProductCustomizeDialog
+                    key={`${product?.id ?? 'empty'}:${editingLineKey ?? 'new'}`}
+                    product={product}
+                    showPackaging
+                    initialSelections={editingSelections}
+                    editing={editingLineKey !== null}
+                    initialQuantity={editingLineKey ? editingQuantity : 1}
+                    withQuantity
+                    recipe={publicRecipe(product)}
+                    initialRemovedIngredients={editingLineKey ? editingRemoved : undefined}
+                    onClose={() => {
+                        setProduct(null)
+                        setEditingLineKey(null)
+                        setEditingSelections([])
+                    }}
+                    onAdd={(selections, details) => {
+                        if (!product) return
+                        const choice = {
+                            quantity: details?.quantity ?? 1,
+                            removedIngredients: details?.removedIngredients ?? [],
+                        }
+                        if (editingLineKey) cart.edit(editingLineKey, selections, choice)
+                        else {
+                            cart.add(product, selections, choice)
+                            flyToCart({ productId: product.id })
+                        }
+                    }}
+                />
+            )}
+            {confirmation}
+            {trackingBar}
         </main>
     )
 }

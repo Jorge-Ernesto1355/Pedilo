@@ -32,12 +32,12 @@ const DASH = '#AFC2E6'
 
 type Vars = CSSProperties & Record<`--${string}`, string>
 
-function Floor({ rx = 112 }: { rx?: number }) {
+export function Floor({ rx = 112 }: { rx?: number }) {
     return <ellipse cx="180" cy="188" rx={rx} ry="6" fill="#E3EAF5" />
 }
 
 /** Etiqueta ámbar con un punto que late: el estado de la sección en dos palabras. */
-function StatusPill({ x, y, label }: { x: number; y: number; label: string }) {
+export function StatusPill({ x, y, label }: { x: number; y: number; label: string }) {
     const width = 30 + label.length * 6.1
     return (
         <g className="se-fb se-pill">

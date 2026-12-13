@@ -5,8 +5,19 @@ import { ProgressiveImage } from '@/app/(protected)/create-menu/features/busines
 import type { PublicBusiness } from './publicCatalog.types'
 import { ViewOnMapsButton } from '@/app/(protected)/create-menu/features/business-location/ViewOnMapsButton'
 
-export function MenuHeader({ business }: { business: PublicBusiness }) {
+export function MenuHeader({
+    business,
+    closedNow,
+    closedLabel = 'Cerrado',
+}: {
+    business: PublicBusiness
+    /** Texto del estado cuando no recibe pedidos (p. ej. "Pedidos en pausa"). */
+    closedLabel?: string
+    /** Estado actual según el servidor (no recibe pedidos). Sin valor se usa el horario del catálogo. */
+    closedNow?: boolean
+}) {
     const schedule = business.businessSchedule
+    const isClosed = closedNow ?? schedule?.isClosed ?? false
 
     const workingDays = schedule?.days
         .filter((day) => day.enabled !== false)
@@ -64,14 +75,15 @@ export function MenuHeader({ business }: { business: PublicBusiness }) {
                     </p>
                 )}
                 <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-semibold text-[#65738A]">
-                    {schedule ? (
+                    {schedule || isClosed ? (
                         <span
-                            className={`inline-flex items-center gap-1.5 ${schedule.isClosed ? 'text-[#A46B00]' : 'text-[#23814C]'}`}
+                            data-testid="menu-header-status"
+                            className={`inline-flex items-center gap-1.5 ${isClosed ? 'text-[#A46B00]' : 'text-[#23814C]'}`}
                         >
                             <span
-                                className={`size-2 rounded-full ${schedule.isClosed ? 'bg-[#D59A21]' : 'bg-[#39A86B]'}`}
+                                className={`size-2 rounded-full ${isClosed ? 'se-blink-soft bg-[#D59A21]' : 'bg-[#39A86B]'}`}
                             />
-                            {schedule.isClosed ? 'Cerrado' : 'Horario disponible'}
+                            {isClosed ? closedLabel : 'Horario disponible'}
                         </span>
                     ) : (
                         <span>Sin horario disponible</span>
@@ -82,7 +94,7 @@ export function MenuHeader({ business }: { business: PublicBusiness }) {
                             <span>{workingDays}</span>
                         </>
                     )}
-                    {schedule && !schedule.isClosed && schedule.openTime && (
+                    {schedule && !isClosed && schedule.openTime && (
                         <>
                             <span className="text-[#C8D1DE]">·</span>
                             <span className="inline-flex items-center gap-1.5">

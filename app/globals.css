@@ -1941,3 +1941,110 @@ a {
         animation: seMend calc(4.2s * var(--se-speed)) ease-out infinite;
     }
 }
+
+/* Menú público sin pedidos (app/menu/[slug]/features/public-menu/ClosedScenes.tsx y
+   ClosedRestaurantScreen.tsx). En reposo todo se ve completo; el movimiento solo cuenta la
+   historia y se apaga con «reducir movimiento». */
+@media (prefers-reduced-motion: no-preference) {
+    /* El letrero «Cerrado» se mece colgado de su clavo. */
+    @keyframes crSign {
+        0%,
+        100% {
+            transform: rotate(5deg);
+        }
+        50% {
+            transform: rotate(-5deg);
+        }
+    }
+    .cr-sign {
+        animation: crSign 3.2s ease-in-out infinite;
+    }
+
+    /* El minutero da la vuelta: el tiempo corre hacia la apertura. */
+    @keyframes crHand {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    .cr-hand {
+        animation: crHand 9s linear infinite;
+    }
+
+    /* El pedido sale del teléfono, choca con la pausa y regresa a esperar. */
+    @keyframes crTicket {
+        0%,
+        8% {
+            transform: translateX(0);
+            opacity: 0;
+        }
+        16% {
+            opacity: 1;
+        }
+        42% {
+            transform: translateX(14px);
+        }
+        47% {
+            transform: translateX(9px);
+        }
+        52%,
+        70% {
+            transform: translateX(14px);
+            opacity: 1;
+        }
+        88%,
+        100% {
+            transform: translateX(0);
+            opacity: 0;
+        }
+    }
+    .cr-ticket {
+        animation: crTicket 3.6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+
+    /* El aro de la pausa late, como el punto de la etiqueta. */
+    @keyframes crRing {
+        0% {
+            opacity: 0.9;
+            transform: scale(0.92);
+        }
+        70%,
+        100% {
+            opacity: 0;
+            transform: scale(1.35);
+        }
+    }
+    .cr-ring {
+        transform-origin: center;
+        animation: crRing 2.2s ease-out infinite;
+    }
+
+    /* Entrada de la pantalla y del aviso: suben un poco y aparecen. */
+    @keyframes crEnter {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    .cr-enter {
+        animation: crEnter 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: var(--cr-delay, 0ms);
+    }
+
+    /* Punto del aviso pequeño: late mientras no se pueda pedir. */
+    @keyframes crDot {
+        0% {
+            box-shadow: 0 0 0 0 rgb(196 106 17 / 0.45);
+        }
+        70%,
+        100% {
+            box-shadow: 0 0 0 7px rgb(196 106 17 / 0);
+        }
+    }
+    .cr-dot {
+        animation: crDot 2s ease-out infinite;
+    }
+}

@@ -4,6 +4,7 @@ import PublicMenuPage from '@/app/menu/[slug]/PublicMenuPage'
 import {
     getPublicBusinessCatalog,
     getPublicBusinessDiscounts,
+    getPublicOrderingStatus,
 } from '@/app/menu/[slug]/features/public-menu/publicCatalogApi'
 import type { PublicMenuInitialData } from '@/app/menu/[slug]/features/public-menu/useBusinessMenu'
 
@@ -21,8 +22,12 @@ async function loadInitialData(slug: string): Promise<PublicMenuInitialData | un
         const hasEmbeddedDiscounts = catalog.menus.some((menu) =>
             menu.categories.some((category) => category.products.some((product) => product.discount)),
         )
-        const discounts = hasEmbeddedDiscounts ? undefined : await discountsRequest
-        return { catalog, discounts, fetchedAt: Date.now() }
+        // El horario necesita el id del negocio. Si falla, el cliente lo consulta al cargar.
+        const [discounts, ordering] = await Promise.all([
+            hasEmbeddedDiscounts ? undefined : discountsRequest,
+            getPublicOrderingStatus(catalog.business.id).catch(() => undefined),
+        ])
+        return { catalog, discounts, ordering, fetchedAt: Date.now() }
     } catch {
         // Missing business or API error: let the client query surface the error state.
         return undefined
