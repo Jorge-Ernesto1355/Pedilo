@@ -167,7 +167,13 @@ export function SetupGuideScreen({ isNewBusiness }: { isNewBusiness: boolean }) 
                 <section className="min-w-0 rounded-[24px] border border-[#DCE5F3] bg-white p-5 shadow-[0_8px_30px_rgba(30,50,120,0.05)] sm:p-8">
                     {current === 'whatsapp' && (
                         <WhatsappSetupStep
-                            onSaved={() => void refreshSetup()}
+                            onSaved={() => {
+                                // Se queda en este paso hasta que pasa solo (onContinue): si no,
+                                // al refrescar el avance saltaba al siguiente sin mostrar
+                                // "Número guardado correctamente."
+                                setSelected('whatsapp')
+                                void refreshSetup()
+                            }}
                             onContinue={() => setSelected(stepAfter(data, 'whatsapp'))}
                         />
                     )}

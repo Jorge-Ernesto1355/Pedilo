@@ -9,13 +9,14 @@ const state = vi.hoisted(() => ({
     setup: undefined as unknown,
     mutateAsync: vi.fn(),
     push: vi.fn(),
+    refresh: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }))
 vi.mock('next/dynamic', () => ({ default: () => () => <span data-testid="bot-avatar" /> }))
 vi.mock('@/app/(protected)/dashboard/features/setup/useBusinessSetup', () => ({
     useBusinessSetup: () => ({ data: state.setup, isError: false, refetch: vi.fn() }),
-    useRefreshBusinessSetup: () => vi.fn(),
+    useRefreshBusinessSetup: () => state.refresh,
     useUpdateSetupStep: () => ({ mutateAsync: state.mutateAsync, isPending: false }),
 }))
 vi.mock('@/app/(protected)/create-menu/features/business-profile/useCurrentBusiness', () => ({
@@ -27,8 +28,11 @@ vi.mock('@/app/(protected)/create-menu/features/business-profile/useCurrentBusin
 }))
 // Cada paso se prueba por lo que la pantalla decide (cuál mostrar y qué pasa al terminarlo).
 vi.mock('@/app/(protected)/dashboard/features/setup/WhatsappSetupStep', () => ({
-    WhatsappSetupStep: ({ onContinue }: { onContinue: () => void }) => (
-        <button onClick={onContinue}>paso-whatsapp</button>
+    WhatsappSetupStep: ({ onSaved, onContinue }: { onSaved: () => void; onContinue: () => void }) => (
+        <>
+            <button onClick={onSaved}>guardar-whatsapp</button>
+            <button onClick={onContinue}>paso-whatsapp</button>
+        </>
     ),
 }))
 vi.mock('@/app/(protected)/dashboard/features/setup/MenuSetupStep', () => ({
@@ -97,6 +101,19 @@ describe('primeros pasos', () => {
         render(<SetupGuideScreen isNewBusiness={false} />)
         fireEvent.click(screen.getByText('paso-whatsapp'))
         expect(screen.getByText('paso-menu')).toBeInTheDocument()
+    })
+
+    it('al guardar el WhatsApp se queda en el paso hasta que pasa solo al siguiente', () => {
+        state.setup = setupWith(['pending', 'done', 'pending', 'pending'], 3)
+        const { rerender } = render(<SetupGuideScreen isNewBusiness={false} />)
+        fireEvent.click(screen.getByText('guardar-whatsapp'))
+        expect(state.refresh).toHaveBeenCalled()
+        // El avance llega del servidor con WhatsApp listo: no salta sin mostrar la confirmación.
+        state.setup = setupWith(['done', 'done', 'pending', 'pending'], 3)
+        rerender(<SetupGuideScreen isNewBusiness={false} />)
+        expect(screen.getByText('paso-whatsapp')).toBeInTheDocument()
+        fireEvent.click(screen.getByText('paso-whatsapp'))
+        expect(screen.getByText('revisado')).toBeInTheDocument()
     })
 
     it('se puede omitir la revisión (opcional) y se guarda', async () => {
