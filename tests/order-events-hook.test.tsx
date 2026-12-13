@@ -6,6 +6,10 @@ import { useAuthStore } from '@/store/authStore'
 import { useOrderEventsStore } from '@/store/orderEventsStore'
 import { getOrder } from '@/src/lib/api/orderApi'
 import { useOrderEvents } from '@/app/(protected)/dashboard/features/orders/useOrderEvents'
+import {
+    useOrderOutboxStore,
+    type OutboxEntry,
+} from '@/app/(protected)/dashboard/features/orders/outbox/orderOutboxStore'
 
 const stream = vi.hoisted(() => ({
     onOrder: undefined as ((data: string) => void) | undefined,
@@ -133,6 +137,57 @@ describe('useOrderEvents', () => {
         )
         expect(useOrderEventsStore.getState().toastOrderIds).toEqual([])
         expect(useOrderEventsStore.getState().recentOrderIds).toEqual([])
+
+        unmount()
+        queryClient.clear()
+    })
+
+    it('no vuelve a pedir la orden que esta misma pantalla acaba de crear', async () => {
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        const wrapper = ({ children }: { children: React.ReactNode }) => (
+            <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        )
+        // La bandeja de envío de esta pantalla está guardando una orden.
+        const sending = {
+            id: 'key-1',
+            userId: 'user-1',
+            businessId: 'business-1',
+            status: 'sending',
+            attempts: 0,
+        } as OutboxEntry
+        useOrderOutboxStore.setState({ entries: { [sending.id]: sending } })
+        const { unmount } = renderHook(() => useOrderEvents(), { wrapper })
+
+        await waitFor(() => expect(stream.onOrder).toBeTypeOf('function'))
+        // El aviso en vivo llega antes que la respuesta del servidor.
+        await act(async () => {
+            stream.onOrder?.(
+                '{"id":"order-own","restaurantId":"business-1","source":"RESTAURANT"}',
+            )
+        })
+        expect(getOrder).not.toHaveBeenCalled()
+        // La bandeja la confirma: la orden entra a la caché y sale de la bandeja.
+        await act(async () => {
+            queryClient.setQueryData(['order', 'user-1', 'business-1', 'order-own'], {
+                ...order,
+                id: 'order-own',
+                source: 'RESTAURANT',
+            })
+            useOrderOutboxStore.setState({ entries: {} })
+        })
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 20))
+        })
+        expect(getOrder).not.toHaveBeenCalled()
+
+        // La de otra pantalla (no está en la caché) sí se pide.
+        await act(async () => {
+            stream.onOrder?.(
+                '{"id":"order-other","restaurantId":"business-1","source":"RESTAURANT"}',
+            )
+        })
+        await waitFor(() => expect(getOrder).toHaveBeenCalledWith('order-other', expect.anything()))
+        expect(getOrder).toHaveBeenCalledTimes(1)
 
         unmount()
         queryClient.clear()

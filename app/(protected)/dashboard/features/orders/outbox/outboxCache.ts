@@ -51,11 +51,19 @@ export function prependOrders(data: OrdersResponse, params: ListParams, orders: 
     return next
 }
 
-/** Estado visible de una orden sin confirmar: "Guardando…" solo en su primer envío. */
+/**
+ * Estado visible de una orden sin confirmar: "Guardando…" mientras no ha fallado nada (enviándose
+ * o esperando turno detrás de otra orden que se está guardando). Tomada sin internet (con número
+ * temporal), tras un fallo o en pausa, "Sin confirmar".
+ */
 export function outboxDisplayOrder(entry: OutboxEntry): Order {
+    const firstTry =
+        entry.attempts === 0 &&
+        (entry.status === 'sending' || entry.status === 'waiting') &&
+        entry.optimisticOrder.provisionalNumber === undefined
     return {
         ...entry.optimisticOrder,
-        creationState: entry.status === 'sending' && entry.attempts === 0 ? 'pending' : 'uncertain',
+        creationState: firstTry ? 'pending' : 'uncertain',
     }
 }
 
@@ -67,14 +75,42 @@ export function inFlightOutboxOrders(entries: OutboxEntry[]): Order[] {
         .map(outboxDisplayOrder)
 }
 
+/**
+ * Orden confirmada → id de la tarjeta temporal que la representó. Con él la tarjeta conserva su
+ * identidad al confirmarse (misma `key` de React): no sale una y entra otra, así que no se ven
+ * las dos durante la animación de salida ni se pierde un toque hecho justo en ese instante. La
+ * temporal ya confirmada tampoco vuelve a dibujarse aunque algún render la traiga de la bandeja.
+ */
+const optimisticIdByOrderId = new Map<string, string>()
+const confirmedOptimisticIds = new Set<string>()
+const REMEMBERED_CONFIRMATIONS = 500
+
+export function rememberConfirmedOrder(optimisticId: string, orderId: string) {
+    optimisticIdByOrderId.set(orderId, optimisticId)
+    confirmedOptimisticIds.add(optimisticId)
+    if (optimisticIdByOrderId.size <= REMEMBERED_CONFIRMATIONS) return
+    const [oldestOrderId, oldestOptimisticId] = optimisticIdByOrderId.entries().next().value!
+    optimisticIdByOrderId.delete(oldestOrderId)
+    confirmedOptimisticIds.delete(oldestOptimisticId)
+}
+
+/** `key` estable de la tarjeta de una orden: la misma antes y después de confirmarse. */
+export function orderCardKey(orderId: string): string {
+    return optimisticIdByOrderId.get(orderId) ?? orderId
+}
+
 /** Lo que dibuja la lista: lo del servidor más las órdenes que aún no se confirman. */
 export function mergeOutboxIntoList(
     data: OrdersResponse,
     params: ListParams,
     pending: Order[],
 ): OrdersResponse {
-    if (pending.length === 0) return data
-    return prependOrders(data, params, pending)
+    const unconfirmed =
+        confirmedOptimisticIds.size === 0
+            ? pending
+            : pending.filter((order) => !confirmedOptimisticIds.has(order.id))
+    if (unconfirmed.length === 0) return data
+    return prependOrders(data, params, unconfirmed)
 }
 
 /**

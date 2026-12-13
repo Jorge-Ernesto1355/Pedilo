@@ -80,12 +80,17 @@ describe('next moves queue', () => {
         ])
     })
 
-    it('never offers impossible moves: saving orders or delivery orders waiting for the courier', () => {
+    it('never offers impossible moves: failed orders being retried or delivery orders waiting for the courier', () => {
         const orders = [
-            order(30, 'PENDING', [['PENDING', 1]], { creationState: 'pending' }),
+            order(30, 'PENDING', [['PENDING', 1]], { creationState: 'uncertain' }),
             order(31, 'READY', [['READY', 1]], { fulfillmentType: 'DELIVERY' }),
         ]
         expect(queueOf(orders)).toEqual([])
+    })
+
+    it('offers an order that is still saving: its move is sent once the server confirms it', () => {
+        const saving = order(32, 'PENDING', [['PENDING', 1]], { creationState: 'pending' })
+        expect(summary(queueOf([saving]))).toEqual(['#32 incoming→preparing'])
     })
 
     it('does not offer "ready" for an order started less than a minute ago', () => {

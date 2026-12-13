@@ -27,6 +27,19 @@
     }
 }
 
+/*
+ * "Guardando" aparece solo si guardar tarda: en un guardado rápido nunca se ve un indicador de
+ * carga (la orden ya está en pantalla y se puede trabajar con ella).
+ */
+@keyframes saving-reveal {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
 /* Bandeja de solicitudes: una que acaba de llegar se marca con un pulso ámbar suave. */
 @keyframes request-arrive {
     0% {

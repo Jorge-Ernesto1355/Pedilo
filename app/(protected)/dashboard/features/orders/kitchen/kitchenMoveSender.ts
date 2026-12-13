@@ -10,6 +10,7 @@ import { reconcileOrderStatusInCache } from '../orderStatusSync'
 import { withHandedOver } from '../useOrders'
 import { useOrderOutboxStore } from '../outbox/orderOutboxStore'
 import { KITCHEN_STAGE_LABEL, type KitchenColumn } from './kitchenRules'
+import { scheduleOrdersRefresh } from '../ordersRefresh'
 import {
     CHANGE_AGE_THRESHOLD_MS,
     isOptimisticOrderId,
@@ -161,7 +162,7 @@ async function drain(
             await resolveRejected(move, error, deps)
         }
     }
-    if (touched) void deps.client.invalidateQueries({ queryKey: ['orders', scope.businessId] })
+    if (touched) scheduleOrdersRefresh(deps.client, scope.businessId)
     return store().moves.some(
         (move) => move.userId === scope.userId && move.businessId === scope.businessId,
     )

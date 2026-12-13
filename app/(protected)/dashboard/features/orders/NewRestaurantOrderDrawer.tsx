@@ -2,7 +2,7 @@
 
 import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
 import { flyToCart } from '@/app/components/ui/cart/flyToCart'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
     AlertCircle,
     ArrowLeft,
@@ -83,6 +83,11 @@ const CUSTOMER_NAME_MAX_LENGTH = 80
 const CUSTOMER_NOTES_MAX_LENGTH = 200
 /** Revisar descuentos no puede dejar colgado "Crear orden" (p. ej. sin conexión). */
 const DISCOUNT_CHECK_TIMEOUT_MS = 4_000
+/**
+ * La revisión de descuentos empieza al pasar a "Datos del cliente"; al crear la orden se usa esa
+ * misma respuesta si es de hace menos de esto (si no, se vuelve a consultar).
+ */
+const DISCOUNT_CHECK_REUSE_MS = 60_000
 /** El borrador se guarda poco después de cada cambio. */
 const DRAFT_SAVE_DELAY_MS = 300
 
@@ -388,6 +393,29 @@ export function NewRestaurantOrderDrawer({
     // Evita crear dos pedidos si se pulsa dos veces mientras se verifican los descuentos.
     const creatingRef = useRef(false)
 
+    // Los descuentos se vuelven a consultar en cuanto se pasa a "Datos del cliente": mientras se
+    // capturan nombre y teléfono la respuesta llega, y "Crear orden" ya no espera a la red.
+    const discountCheckRef = useRef<{
+        at: number
+        settled: boolean
+        promise: ReturnType<typeof catalog.refetch>
+    } | null>(null)
+    const refetchCatalog = catalog.refetch
+    const startDiscountCheck = useCallback(() => {
+        const check = { at: Date.now(), settled: false, promise: refetchCatalog() }
+        const settle = () => {
+            check.settled = true
+        }
+        void check.promise.then(settle, settle)
+        discountCheckRef.current = check
+        return check
+    }, [refetchCatalog])
+    const cartHasDiscounts = cart.lines.some((line) => line.product.discount)
+    useEffect(() => {
+        if (!open || step !== 2 || !online || !cartHasDiscounts) return
+        startDiscountCheck()
+    }, [open, step, online, cartHasDiscounts, startDiscountCheck])
+
     // Escape cierra el panel (como la ✕; lo capturado queda en el borrador). Antes se respeta lo
     // que ya usa Escape dentro: limpiar la búsqueda, cerrar «Repetir pedido», las sugerencias de
     // nombre (marcan el evento con preventDefault), el carrito del celular (lo detiene) y
@@ -449,12 +477,16 @@ export function NewRestaurantOrderDrawer({
             canCheckDiscounts &&
             cart.lines.some((line) => line.product.discount)
         ) {
-            setCheckingDiscounts(true)
+            const started = discountCheckRef.current
+            discountCheckRef.current = null
+            const check =
+                started && Date.now() - started.at < DISCOUNT_CHECK_REUSE_MS
+                    ? started
+                    : startDiscountCheck()
+            // Si la respuesta ya llegó no se muestra "revisando" ni por un instante.
+            if (!check.settled) setCheckingDiscounts(true)
             try {
-                const refreshedCatalog = await withTimeout(
-                    catalog.refetch(),
-                    DISCOUNT_CHECK_TIMEOUT_MS,
-                )
+                const refreshedCatalog = await withTimeout(check.promise, DISCOUNT_CHECK_TIMEOUT_MS)
                 const refreshedPrices = catalogDiscountPrices(
                     refreshedCatalog?.isSuccess ? refreshedCatalog.data : undefined,
                 )

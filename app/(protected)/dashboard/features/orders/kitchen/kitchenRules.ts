@@ -255,11 +255,13 @@ export function canDragOnBoard(order: Order) {
 }
 
 /**
- * Una orden que aún no entra al servidor solo se mueve si se tomó sin internet (tiene número
- * temporal): sus movimientos esperan y se envían en cuanto entre. Las demás esperan su envío.
+ * Una orden que aún no entra al servidor se puede mover mientras se guarda (o si se tomó sin
+ * internet y tiene número temporal): el movimiento queda en el dispositivo y se envía en cuanto
+ * el servidor la confirma, así la cocina no espera a que termine de guardarse para empezarla.
+ * La que falló y se está reintentando sin número temporal espera su envío.
  */
 function canMoveUnconfirmed(order: Order) {
-    return !order.creationState || order.provisionalNumber !== undefined
+    return order.creationState !== 'uncertain' || order.provisionalNumber !== undefined
 }
 
 // ---------------------------------------------------------------------------------------------

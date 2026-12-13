@@ -563,6 +563,18 @@ describe('tarjetas temporales en la lista', () => {
         expect(retrying.creationState).toBe('uncertain')
     })
 
+    it('la que espera turno detrás de otra se ve "Guardando"; la tomada sin internet, no', () => {
+        const [queued] = inFlightOutboxOrders([entry({ status: 'waiting', attempts: 0 })])
+        const offline = entry({ status: 'waiting', attempts: 0 })
+        const [taken] = inFlightOutboxOrders([
+            { ...offline, optimisticOrder: { ...offline.optimisticOrder, provisionalNumber: 2 } },
+        ])
+        const [paused] = inFlightOutboxOrders([entry({ status: 'paused', attempts: 0 })])
+        expect(queued.creationState).toBe('pending')
+        expect(taken.creationState).toBe('uncertain')
+        expect(paused.creationState).toBe('uncertain')
+    })
+
     it('respeta página, filtro y búsqueda; las rechazadas no se mezclan', () => {
         const pending = inFlightOutboxOrders([entry(), entry({ status: 'failed' })])
         expect(pending).toHaveLength(1)

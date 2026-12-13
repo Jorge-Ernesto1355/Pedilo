@@ -12,6 +12,7 @@ import { getOrder } from '@/src/lib/api/orderApi'
 import { ORDER_STATUSES, type Order } from '@/src/lib/api/order-types'
 import { reconcileOrderStatusInCache } from './orderStatusSync'
 import { scheduleAchievementsRefresh } from '../achievements/useAchievements'
+import { waitForOwnOrders } from './ownOrderEcho'
 import {
     getOrderSoundPreferenceKey,
     getReconnectDelay,
@@ -94,6 +95,22 @@ export function useOrderEvents() {
             if (streamSignal?.aborted) abortOrderFetch()
             else streamSignal?.addEventListener('abort', abortOrderFetch, { once: true })
             try {
+                // Orden creada en el panel: si fue esta pantalla, ya la tiene (la confirmó su
+                // bandeja de envío) y no se vuelve a pedir.
+                if (payload.source === 'RESTAURANT') {
+                    await waitForOwnOrders(activeBusinessId, fetchController.signal)
+                    if (disposed || fetchController.signal.aborted) return
+                    const ownOrder = queryClient.getQueryData([
+                        'order',
+                        userId ?? 'anonymous',
+                        activeBusinessId,
+                        payload.id,
+                    ])
+                    if (ownOrder) {
+                        scheduleAchievementsRefresh(queryClient)
+                        return
+                    }
+                }
                 const order = await getOrder(payload.id, fetchController.signal)
                 if (disposed || fetchController.signal.aborted) return
                 if (!isOrder(order, payload.id, activeBusinessId)) {

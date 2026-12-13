@@ -161,7 +161,18 @@ export function KitchenTicket({
                     >
                         {number}
                     </button>
-                    {unsent ? (
+                    {saving && (action || unsent) ? (
+                        // Con internet y todavía guardándose: se puede empezar ya; el cambio de
+                        // etapa queda en el dispositivo y se envía en cuanto el servidor la confirme.
+                        <span
+                            role="status"
+                            data-cy="kitchen-ticket-saving"
+                            className="ml-2 inline-flex animate-[saving-reveal_160ms_ease-out_600ms_both] items-center gap-1 align-middle text-[11px] font-bold uppercase tracking-[.08em] text-[#65738A]"
+                        >
+                            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                            Guardando
+                        </span>
+                    ) : unsent ? (
                         <span
                             data-cy="kitchen-ticket-unsent"
                             title="Guardado en este dispositivo: se envía solo cuando vuelva el internet"
@@ -270,10 +281,10 @@ export function KitchenTicket({
             {footer}
 
             <div className="border-t border-[#EEF2F7] py-3 pl-5 pr-3">
-                {saving ? (
+                {saving && !action ? (
                     <p
                         role="status"
-                        className="flex min-h-12 items-center justify-center gap-2 text-sm font-semibold text-[#65738A]"
+                        className="flex min-h-12 animate-[saving-reveal_160ms_ease-out_600ms_both] items-center justify-center gap-2 text-sm font-semibold text-[#65738A]"
                     >
                         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                         Guardando orden…

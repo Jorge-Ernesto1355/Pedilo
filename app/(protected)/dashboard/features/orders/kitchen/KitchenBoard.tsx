@@ -31,6 +31,7 @@ import { getOrderSoundPreferenceKey } from '../services/orderEvents'
 import { OrderDeliveryPanel } from '../delivery/OrderDeliveryPanel'
 import { useKitchenOrders, useOrderHandOverMutation } from '../useOrders'
 import { useOutboxPendingOrders } from '../outbox/useOrderOutbox'
+import { orderCardKey } from '../outbox/outboxCache'
 import { applyMoves, isOptimisticOrderId, queueKitchenMove } from './kitchenMoves'
 import { useKitchenMoves } from './useKitchenMoves'
 import { RequestsTray } from '../requests/RequestsTray'
@@ -777,7 +778,7 @@ export function KitchenBoard({
             const flying = activeFlight?.orderId === order.id && activeFlight.column === column
             return (
                 <motion.div
-                    key={order.id}
+                    key={orderCardKey(order.id)}
                     layout="position"
                     transition={layoutTransition}
                     data-kitchen-card={order.id}

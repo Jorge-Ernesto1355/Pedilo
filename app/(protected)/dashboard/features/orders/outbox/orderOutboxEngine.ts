@@ -9,7 +9,8 @@ import { orderNumberLabel } from '../orderDisplay'
 import { getConnectivity, isOnline } from '@/src/lib/offline/connectivity'
 import { nextProvisionalNumber } from './provisionalNumbers'
 import { rekeyKitchenMoves } from '../kitchen/kitchenMoves'
-import { insertConfirmedOrder } from './outboxCache'
+import { insertConfirmedOrder, rememberConfirmedOrder } from './outboxCache'
+import { scheduleOrdersRefresh } from '../ordersRefresh'
 import {
     classifyCreateFailure,
     isStuck,
@@ -295,6 +296,7 @@ function confirm(entry: OutboxEntry, order: Order, client: QueryClient) {
     // Lo que la cocina movió sin internet pasa al pedido real (se envía en cuanto entre).
     rekeyKitchenMoves(entry.optimisticOrder.id, order.id)
     // La tarjeta temporal se cambia por la confirmada en un mismo render (sin hueco ni doble).
+    rememberConfirmedOrder(entry.optimisticOrder.id, order.id)
     notifyManager.batch(() => {
         insertConfirmedOrder(client, businessId, order)
         client.setQueryData(['order', userId, businessId, order.id], order)
@@ -302,7 +304,9 @@ function confirm(entry: OutboxEntry, order: Order, client: QueryClient) {
         addConfirmedOrderToTable(client, businessId, order)
         notifyManager.schedule(() => useOrderOutboxStore.getState().remove(entry.id))
     })
-    void client.invalidateQueries({ queryKey: ['orders', businessId] })
+    // Ya está en las listas: se recargan una sola vez cuando haya calma (no en este instante,
+    // cuando la cocina suele tocar "Empezar a preparar").
+    scheduleOrdersRefresh(client, businessId)
     // Pedido del mesero para una mesa: cambia el estado y el total de la mesa.
     if (order.table) {
         void client.invalidateQueries({ queryKey: ['tables'] })

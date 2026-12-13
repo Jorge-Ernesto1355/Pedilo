@@ -41,6 +41,37 @@ const menu = {
     ],
 }
 
+function sseOrder(): Record<string, unknown> {
+    return {
+        id: orderId,
+        orderNumber: 6382,
+        status: 'PENDING',
+        source: 'RESTAURANT',
+        fulfillmentType: 'DINE_IN',
+        customerId: null,
+        subtotal: 125,
+        discountAmount: 0,
+        total: 125,
+        customerName: 'Cliente SSE Cypress',
+        customerPhone: '6691236382',
+        notes: 'Pedido de prueba del stream',
+        items: [
+            {
+                id: 'order-item-orders-sse-e2e',
+                productId,
+                productName: product.name,
+                quantity: 1,
+                unitPrice: 125,
+                subtotal: 125,
+                options: [],
+            },
+        ],
+        statusHistory: [{ status: 'PENDING', createdAt }],
+        createdAt,
+        updatedAt: createdAt,
+    }
+}
+
 type OrderState = {
     orderPosted: boolean
     eventSent: boolean
@@ -122,34 +153,9 @@ function installOrderAndStreamApi(state: OrderState) {
 
         state.postedId = orderId
         state.orderPosted = true
-        state.order = {
-            id: orderId,
-            orderNumber: 6382,
-            status: 'PENDING',
-            source: 'RESTAURANT',
-            fulfillmentType: 'DINE_IN',
-            customerId: null,
-            subtotal: 125,
-            discountAmount: 0,
-            total: 125,
-            customerName: 'Cliente SSE Cypress',
-            customerPhone: '6691236382',
-            notes: 'Pedido de prueba del stream',
-            items: [
-                {
-                    id: 'order-item-orders-sse-e2e',
-                    productId,
-                    productName: product.name,
-                    quantity: 1,
-                    unitPrice: 125,
-                    subtotal: 125,
-                    options: [],
-                },
-            ],
-            statusHistory: [{ status: 'PENDING', createdAt }],
-            createdAt,
-            updatedAt: createdAt,
-        }
+        state.order = sseOrder()
+        // El servidor ya la tiene: la siguiente lectura de la lista la incluye.
+        state.orderVisibleInList = true
         request.reply({
             statusCode: 201,
             body: { order: state.order },
@@ -157,15 +163,14 @@ function installOrderAndStreamApi(state: OrderState) {
     })
 
     cy.intercept('GET', `**/businesses/orders/${orderId}`, (request) => {
-        request.alias = 'getOrderFromStream'
         expect(state.postedId).to.eq(orderId)
         state.orderVisibleInList = true
         request.reply({ statusCode: 200, body: { order: state.order } })
-    })
+    }).as('getOrderFromStream')
 }
 
 describe('Órdenes en tiempo real por SSE', () => {
-    it('reconecta, recibe la orden recién creada, la obtiene y actualiza la lista sin recargar', () => {
+    it('reconecta y muestra la orden recién creada sin volver a pedirla al llegar su aviso', () => {
         const state: OrderState = {
             orderPosted: false,
             eventSent: false,
@@ -203,9 +208,10 @@ describe('Órdenes en tiempo real por SSE', () => {
         })
         cy.get('[role="dialog"][aria-labelledby="new-restaurant-order-title"]').should('not.exist')
 
-        cy.wait('@getOrderFromStream', { timeout: 15_000 }).then(({ request }) => {
-            expect(request.url).to.contain(`/businesses/orders/${orderId}`)
-        })
+        // Llega su aviso en vivo, pero esta pantalla ya la tiene: no la vuelve a pedir.
+        cy.wrap(state, { timeout: 15_000 }).its('eventSent').should('eq', true)
+        cy.wait(1_500)
+        cy.get('@getOrderFromStream.all').should('have.length', 0)
         cy.get('[role="status"]').should('not.exist')
         cy.get('@orderAudioPlay').should('not.have.been.called')
         cy.wait('@ordersList')
@@ -218,10 +224,40 @@ describe('Órdenes en tiempo real por SSE', () => {
             .and('contain', 'Pendiente')
         cy.then(() => {
             expect(state.eventSent).to.eq(true)
-            expect(state.orderVisibleInList).to.eq(true)
             expect(state.postedId).to.eq(orderId)
             expect(state.streamConnections).to.be.greaterThan(1)
         })
+    })
+
+    it('una orden creada en otro dispositivo se obtiene y entra a la lista sin recargar', () => {
+        // Otra tablet ya la guardó: esta pantalla solo se entera por el aviso en vivo.
+        const state: OrderState = {
+            orderPosted: false,
+            eventSent: false,
+            orderVisibleInList: false,
+            streamConnections: 0,
+            postedId: orderId,
+            order: sseOrder(),
+        }
+        installOrderAndStreamApi(state)
+
+        cy.login()
+        cy.visit('/dashboard/orders?vista=historial')
+        cy.contains('h1', 'Pedidos').should('be.visible')
+        cy.get('article').should('have.length', 0)
+        // La otra tablet la guarda ahora; el aviso llega en la siguiente conexión.
+        cy.then(() => {
+            state.orderPosted = true
+        })
+
+        cy.wait('@getOrderFromStream', { timeout: 15_000 }).then(({ request }) => {
+            expect(request.url).to.contain(`/businesses/orders/${orderId}`)
+        })
+        cy.get('article')
+            .should('have.length', 1)
+            .and('contain', '#6382')
+            .and('contain', 'Cliente Sse Cypress')
+        cy.then(() => expect(state.eventSent).to.eq(true))
     })
 })
 

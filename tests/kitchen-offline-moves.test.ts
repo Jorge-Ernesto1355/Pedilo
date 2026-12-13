@@ -139,15 +139,20 @@ describe('cola de movimientos', () => {
         )
     })
 
-    it('una orden tomada sin internet (T-n) se puede mover; una que solo se está guardando, no', () => {
+    it('se mueve la orden tomada sin internet (T-n) y la que se está guardando; la que se reintenta sin número, no', () => {
         const offlineTaken = order('optimistic-k1', 'PENDING', {
             creationState: 'uncertain',
             provisionalNumber: 3,
         })
         const saving = order('optimistic-k2', 'PENDING', { creationState: 'pending' })
+        const retrying = order('optimistic-k3', 'PENDING', { creationState: 'uncertain' })
         expect(canDragOnBoard(offlineTaken)).toBe(true)
         expect(canAdvanceOnBoard(offlineTaken, 'incoming')).toBe(true)
-        expect(canDragOnBoard(saving)).toBe(false)
+        // Guardándose: «Preparar» no espera a que el servidor confirme.
+        expect(canDragOnBoard(saving)).toBe(true)
+        expect(canAdvanceOnBoard(saving, 'incoming')).toBe(true)
+        expect(canDragOnBoard(retrying)).toBe(false)
+        expect(canAdvanceOnBoard(retrying, 'incoming')).toBe(false)
     })
 })
 

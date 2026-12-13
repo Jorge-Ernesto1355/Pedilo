@@ -1151,7 +1151,7 @@ function OrderCard({
                         ))}
                     {isCreating ? (
                         <span
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#65738A]"
+                            className="inline-flex animate-[saving-reveal_160ms_ease-out_600ms_both] items-center gap-1.5 text-xs font-semibold text-[#65738A]"
                             role="status"
                         >
                             <LoaderCircle className="size-3.5 animate-spin" /> Guardando orden…
