@@ -1429,23 +1429,23 @@ export function CustomerStep({
                             />
                         </fieldset>
                     )}
-                    <h3 className="mt-7 font-display text-2xl text-[#12234A]">Datos del cliente</h3>
-                    <div className="mt-3 rounded-xl border border-[#DCE5F3] bg-[#F8FAFE] px-4 py-3 text-sm leading-6 text-[#65738A]">
-                        <p className="font-semibold text-[#243556]">
-                            ¿Para qué se usarán estos datos?
-                        </p>
-                        <p className="mt-1">
-                            El nombre ayuda a identificar la orden, el teléfono permite contactar al
-                            cliente si hace falta y las notas sirven para comunicar indicaciones al
-                            equipo.{' '}
-                            <strong className="text-[#243556]">Todos son opcionales.</strong>
-                        </p>
+                    <div className="mt-7 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <h3 className="font-display text-2xl text-[#12234A]">Datos del cliente</h3>
+                        <p className="text-xs font-semibold text-[#8996A9]">Todos son opcionales.</p>
                     </div>
-                    <div className="mt-7 space-y-5">
-                        <label className="block text-sm font-bold text-[#243556]">
-                            Nombre <span className="font-normal text-[#8996A9]">(opcional)</span>
+                    <div className="mt-4 space-y-4">
+                        <div>
+                            <FieldLabel
+                                htmlFor="restaurant-order-name"
+                                hintId="restaurant-order-name-hint"
+                                hint="Para identificar la orden"
+                            >
+                                Nombre
+                            </FieldLabel>
                             <div className="relative">
                                 <input
+                                    id="restaurant-order-name"
+                                    aria-describedby="restaurant-order-name-hint"
                                     value={customerName}
                                     onChange={(event) => {
                                         setPickedName(null)
@@ -1532,10 +1532,18 @@ export function CustomerStep({
                                         : 'Usa solo letras, números, espacios, guiones o apóstrofes.'}
                                 </span>
                             )}
-                        </label>
-                        <label className="block text-sm font-bold text-[#243556]">
-                            Teléfono <span className="font-normal text-[#8996A9]">(opcional)</span>
+                        </div>
+                        <div>
+                            <FieldLabel
+                                htmlFor="restaurant-order-phone"
+                                hintId="restaurant-order-phone-hint"
+                                hint="Para contactarlo si hace falta"
+                            >
+                                Teléfono
+                            </FieldLabel>
                             <input
+                                id="restaurant-order-phone"
+                                aria-describedby="restaurant-order-phone-hint"
                                 value={customerPhone}
                                 onChange={(event) =>
                                     onPhoneChange(sanitizePhoneInput(event.target.value))
@@ -1554,10 +1562,16 @@ export function CustomerStep({
                                     {phoneLengthHint(customerPhone)}
                                 </span>
                             )}
-                        </label>
+                        </div>
                         {loyaltySlot}
-                        <label className="block text-sm font-bold text-[#243556]">
-                            Notas <span className="font-normal text-[#8996A9]">(opcional)</span>
+                        <div>
+                            <FieldLabel
+                                htmlFor="restaurant-order-notes"
+                                hintId="restaurant-order-notes-hint"
+                                hint="Indicaciones para el equipo"
+                            >
+                                Notas
+                            </FieldLabel>
                             <textarea
                                 id="restaurant-order-notes"
                                 value={notes}
@@ -1577,8 +1591,8 @@ export function CustomerStep({
                                 placeholder="Ej. Sin cebolla"
                                 maxLength={CUSTOMER_NOTES_MAX_LENGTH}
                                 aria-invalid={!notesValid}
-                                aria-describedby="restaurant-order-notes-counter"
-                                rows={4}
+                                aria-describedby="restaurant-order-notes-hint restaurant-order-notes-counter"
+                                rows={3}
                                 className="mt-2 w-full resize-none rounded-xl border border-[#D7E1EF] bg-white px-3.5 py-3 font-normal text-[#12234A] outline-none focus:border-[#2451C5] focus:ring-4 focus:ring-[#2451C5]/10"
                             />
                             <span
@@ -1596,7 +1610,7 @@ export function CustomerStep({
                                     {notes.length}/{CUSTOMER_NOTES_MAX_LENGTH}
                                 </span>
                             </span>
-                        </label>
+                        </div>
                     </div>
                     {error && (
                         <p
@@ -1676,6 +1690,30 @@ function EnterHint() {
         <kbd className="hidden rounded-md border border-white/30 bg-white/15 px-1.5 py-0.5 font-sans text-[10px] font-extrabold uppercase tracking-[.06em] sm:inline">
             Enter
         </kbd>
+    )
+}
+
+/** Etiqueta de un dato del cliente con, a la derecha, para qué se usa. */
+function FieldLabel({
+    htmlFor,
+    hintId,
+    hint,
+    children,
+}: {
+    htmlFor: string
+    hintId: string
+    hint: string
+    children: ReactNode
+}) {
+    return (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <label htmlFor={htmlFor} className="text-sm font-bold text-[#243556]">
+                {children}
+            </label>
+            <span id={hintId} className="text-xs text-[#8996A9]">
+                {hint}
+            </span>
+        </div>
     )
 }
 
