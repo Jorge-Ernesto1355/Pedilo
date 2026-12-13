@@ -18,6 +18,10 @@ import { useSaveBusinessProfile } from './features/business-profile/useSaveBusin
 import { useBusinessShareLink } from './features/business-sharing/useBusinessShareLink'
 import { ShareLinkButton } from './features/business-sharing/ShareLinkButton'
 import { QrCodeButton } from './features/business-sharing/QrCodeButton'
+import {
+    PublicMenuPausedHint,
+    PublicMenuSwitch,
+} from './features/business-sharing/PublicMenuSwitch'
 import { LocationPickerModal } from './features/business-location/LocationPickerModal'
 import { useBusinessLocation } from './features/business-location/useBusinessLocation'
 import type { LocationCoordinates } from './features/business-location/location.schema'
@@ -498,10 +502,12 @@ export default function BusinessSetupScreen({
                                 </p>
                             ) : (
                                 <>
-                                    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#DCE5F3] bg-[#FBFCFE] p-3">
-                                        <p className="w-full px-1 text-xs font-semibold text-[#8996A9] sm:mr-auto sm:w-auto">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 rounded-2xl border border-[#DCE5F3] bg-[#FBFCFE] p-3">
+                                        <p className="min-w-0 flex-1 px-1 text-xs font-semibold text-[#8996A9] sm:mr-auto sm:flex-none">
                                             Comparte tu menú con tus clientes
                                         </p>
+                                        {/* En móvil va junto al texto; desde sm, junto a "Copiar enlace". */}
+                                        <PublicMenuSwitch className="shrink-0 sm:pr-1.5" />
                                         <div className="flex w-full min-w-0 gap-2 sm:w-auto">
                                             <ShareLinkButton
                                                 shareUrl={sharing.shareUrl}
@@ -514,6 +520,7 @@ export default function BusinessSetupScreen({
                                                 className="flex-1 sm:flex-none"
                                             />
                                         </div>
+                                        <PublicMenuPausedHint />
                                     </div>
                                     <MenuScanCallout
                                         menu={categories.selectedMenu}

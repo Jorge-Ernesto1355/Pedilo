@@ -38,6 +38,11 @@ export type OrderingHours = {
     }
     /** Aviso que ve el comensal cuando no se aceptan pedidos. */
     message: string | null
+    /**
+     * Switch del menú público (junto a "Copiar enlace"). false = el menú se ve pero no acepta
+     * pedidos; las mesas no cambian. Opcional: servidores previos no lo mandan (= activo).
+     */
+    publicMenuEnabled?: boolean
 }
 
 export const orderingHoursQueryKey = ['ordering-hours'] as const
@@ -54,6 +59,14 @@ export async function saveOrderingHours(input: { week: WeeklyShifts; lastOrderMi
 export async function closeOrderingNow() {
     return (await apiClient.post<{ hours: OrderingHours }>('/businesses/ordering-hours/close-now'))
         .data.hours
+}
+
+export async function setPublicMenuEnabled(enabled: boolean) {
+    return (
+        await apiClient.put<{ hours: OrderingHours }>('/businesses/ordering-hours/public-menu', {
+            enabled,
+        })
+    ).data.hours
 }
 
 export async function reopenOrdering() {
