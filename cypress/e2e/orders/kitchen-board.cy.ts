@@ -9,6 +9,8 @@ import {
 // Usa el escenario de personalización (receta con E2E Cebolla) y deja el tablero vacío antes de
 // cada prueba para que el orden y los conteos sean deterministas.
 const ONION = 'E2E Cebolla'
+// Los cambios de etapa reintentan solos un 500 (unos 8-15 s) antes de revertir.
+const AUTO_RETRY_TIMEOUT = 20_000
 
 type ApiOrder = { id: string; orderNumber: number; status: string; handedOverAt?: string | null }
 
@@ -40,8 +42,13 @@ function createOrder(seed: CustomizeSeed, item: Record<string, unknown> = {}) {
         .then((response) => (response.body.order ?? response.body) as ApiOrder)
 }
 
+// Solo la tarjeta en su columna: al moverla, el tablero pinta una copia animada (aria-hidden)
+// que vuela a su destino y no cuenta como ticket.
 function ticket(order: ApiOrder, options?: { timeout: number }) {
-    return cy.get(`[data-cy="kitchen-ticket"][data-order-id="${order.id}"]`, options)
+    return cy.get(
+        `[data-kitchen-list] [data-cy="kitchen-ticket"][data-order-id="${order.id}"]`,
+        options,
+    )
 }
 
 function column(name: 'incoming' | 'preparing' | 'ready') {
@@ -136,7 +143,10 @@ describe('Cocina: tablero por etapas', () => {
                 body: { error: 'boom' },
             })
             ticket(order).contains('button', 'Empezar a preparar').click()
-            column('incoming').find(`[data-order-id="${order.id}"]`).should('exist')
+            // Un 500 se reintenta solo (1 s, 2 s, 4 s, 8 s) antes de revertir y avisar.
+            column('incoming')
+                .find(`[data-order-id="${order.id}"]`, { timeout: AUTO_RETRY_TIMEOUT })
+                .should('exist')
             ticket(order).find('[role="alert"]').should('be.visible')
             column('preparing').find(`[data-order-id="${order.id}"]`).should('not.exist')
         })
@@ -205,7 +215,11 @@ describe('Cocina: tablero por etapas', () => {
             }),
         ).then((response) => {
             const order = (response.body.order ?? response.body) as ApiOrder
-            stream.orderId = order.id
+            // Los pedidos del menú público esperan aceptación antes de entrar a cocina.
+            cy.request('POST', api(seed, `/orders/${order.id}/approve`), {})
+            cy.then(() => {
+                stream.orderId = order.id
+            })
             ticket(order, { timeout: 15_000 }).should('have.length', 1).and('contain', 'Nuevo')
             column('incoming').find('[data-cy="kitchen-ticket"]').should('have.length', 1)
         })
@@ -248,7 +262,13 @@ describe('Cocina: Enter y próximos movimientos', () => {
     }
 
     function pressEnter() {
-        cy.get('body').trigger('keydown', { key: 'Enter' })
+        // Directo sobre <body>: `trigger` lo dispararía en el elemento que esté al centro de la
+        // pantalla (a veces un botón, donde Enter no es atajo de cocina).
+        cy.window().then((win) =>
+            win.document.body.dispatchEvent(
+                new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            ),
+        )
         // Más que el antirrebote: la siguiente pulsación es deliberada.
         cy.wait(350)
     }
@@ -358,7 +378,9 @@ describe('Cocina: Enter y próximos movimientos', () => {
             nextActions().first().should('contain', String(order.orderNumber).padStart(3, '0'))
             pressEnter()
             cy.wait('@failing')
-            column('incoming').find(`[data-order-id="${order.id}"]`).should('exist')
+            column('incoming')
+                .find(`[data-order-id="${order.id}"]`, { timeout: AUTO_RETRY_TIMEOUT })
+                .should('exist')
             ticket(order).find('[role="alert"]').should('be.visible')
             nextActions().first().should('contain', String(order.orderNumber).padStart(3, '0'))
         })
@@ -392,7 +414,7 @@ describe('Cocina: conexión', () => {
         })
     }
 
-    it('sin internet avisa, deja ver los pedidos y pausa botones y Enter', () => {
+    it('sin internet avisa y sigue moviendo pedidos: se guardan y se envían al volver', () => {
         cy.viewport(1440, 900)
         cy.then(() => createOrder(seed)).then((order) => {
             cy.visit('/dashboard/orders')
@@ -402,20 +424,23 @@ describe('Cocina: conexión', () => {
             cy.get('[data-cy="kitchen-connection"]')
                 .should('have.attr', 'data-connection', 'offline')
                 .and('contain', 'Sin conexión a internet')
-            ticket(order).should('be.visible')
-            ticket(order).contains('button', 'Empezar a preparar').should('be.disabled')
-            cy.get('[data-cy="kitchen-next-actions"]').should(
-                'contain',
-                'Movimientos en pausa hasta que vuelva la conexión',
-            )
-            cy.get('body').trigger('keydown', { key: 'Enter' })
+                .and('contain', 'se envía solo cuando vuelva el internet')
+            // La cocina no se detiene: el pedido cambia de etapa en este dispositivo…
+            ticket(order).contains('button', 'Empezar a preparar').should('be.enabled').click()
+            column('preparing').find(`[data-order-id="${order.id}"]`).should('exist')
+            // …pero no se envía nada mientras no haya internet.
             cy.wait(400)
             cy.get('@status.all').should('have.length', 0)
             cy.screenshot('kitchen-offline', { capture: 'viewport' })
 
             setOnline(true)
             cy.get('[data-cy="kitchen-connection"]').should('not.exist')
-            ticket(order).contains('button', 'Empezar a preparar').should('be.enabled')
+            cy.wait('@status', { timeout: 15_000 })
+                .its('response.statusCode')
+                .should('eq', 200)
+            cy.then(() => cy.request(api(seed, `/orders/${order.id}`))).then((response) =>
+                expect(response.body.order.status).to.eq('PREPARING'),
+            )
         })
     })
 

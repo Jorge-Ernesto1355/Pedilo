@@ -46,7 +46,8 @@ export function mostOrderedQueryOptions(businessId: string | null | undefined) {
         queryFn: () => getMostOrdered(businessId as string),
         enabled: Boolean(businessId),
         staleTime: 5 * 60 * 1000,
-        gcTime: 60 * 60 * 1000,
+        // Se conserva para capturar sin internet (ver queryPersistence.ts).
+        gcTime: Number.POSITIVE_INFINITY,
         // Es un atajo: si falla, la orden se captura igual desde el catálogo.
         retry: false,
     })

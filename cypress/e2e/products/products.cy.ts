@@ -555,7 +555,8 @@ describe('Productos · catálogo, métricas y analytics', () => {
             categoryId: foodCategoryId,
             limit: '20',
         })
-        cy.contains('No pudimos cargar los analytics de productos.').should('be.visible')
+        // El 500 se reintenta solo 4 veces (src/lib/retry/retryPolicy.ts) antes de mostrar el error.
+        cy.contains('No pudimos cargar los analytics de productos.', { timeout: 20_000 }).should('be.visible')
     })
 
     it('muestra el estado vacío cuando el catálogo no tiene productos', () => {

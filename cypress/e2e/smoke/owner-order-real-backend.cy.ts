@@ -60,7 +60,7 @@ describe('Humo · pedido del dueño desde el dashboard', () => {
                     cy.contains('button', 'Continuar').click()
                 })
             cy.get('input[role="combobox"][aria-controls="customer-suggestions"]').type(customer)
-            cy.get('input[autocomplete="tel"]').type('6695550144')
+            cy.get('input[autocomplete="tel-national"]').type('6695550144')
             cy.get('textarea').type(notes)
             cy.contains('button', 'Crear orden').click()
 

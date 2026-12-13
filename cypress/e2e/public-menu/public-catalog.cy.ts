@@ -207,6 +207,9 @@ const catalog = {
 }
 
 function installPublicCatalogApi(response = catalog) {
+    // Las imágenes del catálogo de prueba viven en un CDN ficticio: se sirve una imagen real para
+    // que se pinten (si no cargaran, el menú mostraría su ícono de respaldo).
+    cy.intercept('GET', 'https://cdn.example.com/**', { fixture: 'images/catalog-image.png' })
     cy.intercept('GET', `**/api/v1/public/businesses/${slug}/catalog`, {
         statusCode: 200,
         body: response,
@@ -263,7 +266,8 @@ describe('Catálogo público', () => {
             .should('be.visible')
             .within(() => {
                 cy.contains('h2', 'Taco de asada').should('be.visible')
-                cy.contains('Precio base:').should('contain', '$89.00')
+                // Con selector de cantidad el modal muestra el total, no la línea «Precio base».
+                cy.root().should('contain', '$89')
                 cy.contains('legend', 'Extras').should('contain', 'Selecciona al menos una opción')
                 cy.contains('Aguacate').should('be.visible')
                 cy.contains('Tocino').should('be.visible')
@@ -296,7 +300,8 @@ describe('Catálogo público', () => {
         agua.contains('button', 'Agregar al carrito').click()
         cy.contains('button', 'Ver mi pedido').should('contain', '1 producto').and('contain', '$35')
 
-        // The same product is merged into one line instead of duplicated.
+        // Cada agregado va en su propia línea (2 aguas y otras 2 aguas se piden aparte); la
+        // cantidad de una línea sube con su selector.
         agua.contains('button', 'Agregar al carrito').click()
         cy.contains('button', 'Ver mi pedido')
             .should('contain', '2 productos')
@@ -306,28 +311,26 @@ describe('Catálogo público', () => {
         cy.get('[role="dialog"][aria-labelledby="order-title"]')
             .should('be.visible')
             .within(() => {
+                const increment = 'button[aria-label="Agregar una unidad de Agua fresca"]'
+                const decrement = 'button[aria-label="Quitar una unidad de Agua fresca"]'
                 cy.contains('Agua fresca').should('be.visible')
                 cy.contains('$35.00 c/u').should('be.visible')
+                cy.get(increment).should('have.length', 2)
 
-                cy.get('button[aria-label="Agregar una unidad de Agua fresca"]').click()
-                cy.get('button[aria-label="Agregar una unidad de Agua fresca"]')
-                    .prev('span')
-                    .should('contain', '3')
+                cy.get(increment).first().click()
+                cy.get(increment).first().prev('span').should('contain', '2')
                 cy.contains('button', 'Confirmar pedido').should('contain', '$105')
 
-                cy.get('button[aria-label="Quitar una unidad de Agua fresca"]').click()
-                cy.get('button[aria-label="Quitar una unidad de Agua fresca"]')
-                    .next('span')
-                    .should('contain', '2')
+                cy.get(decrement).first().click()
+                cy.get(decrement).first().next('span').should('contain', '1')
                 cy.contains('button', 'Confirmar pedido').should('contain', '$70')
 
-                cy.get('button[aria-label="Quitar una unidad de Agua fresca"]').click()
-                cy.get('button[aria-label="Quitar una unidad de Agua fresca"]')
-                    .next('span')
-                    .should('contain', '1')
+                // En 1, quitar una unidad elimina la línea.
+                cy.get(decrement).first().click()
+                cy.get(decrement).should('have.length', 1)
                 cy.contains('button', 'Confirmar pedido').should('contain', '$35')
 
-                cy.get('button[aria-label="Quitar una unidad de Agua fresca"]').click()
+                cy.get(decrement).click()
                 cy.contains('Tu pedido está vacío').should('be.visible')
             })
 

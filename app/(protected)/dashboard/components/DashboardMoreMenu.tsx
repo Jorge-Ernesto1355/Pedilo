@@ -14,6 +14,7 @@ import {
     type LucideIcon,
 } from 'lucide-react'
 import { IntentLink } from './IntentLink'
+import { loadMoreUsage, rankMoreLinks, useMoreUsageKey } from './moreLinksUsage'
 
 export type MoreLink = {
     href: string
@@ -24,6 +25,8 @@ export type MoreLink = {
 
 // Secciones que se visitan de vez en cuando, no en cada pedido. Las que tienen avisos
 // en vivo (Pedidos, Mesas, Inventario) se quedan siempre a la vista en la barra.
+// Este es el orden por defecto (y el del recorrido guiado); al abrir el menú se reordena
+// según el uso en este dispositivo (ver moreLinksUsage).
 export const moreLinks: MoreLink[] = [
     {
         href: '/dashboard/products',
@@ -144,6 +147,7 @@ export function DashboardMoreMenu({
                 aria-expanded={open}
                 aria-controls={panelId}
                 aria-label="Más secciones"
+                data-tour="mas"
                 title="Más"
                 onClick={() => {
                     updatePosition()
@@ -313,6 +317,7 @@ export function DashboardMoreTab({ pathname }: { pathname: string }) {
                 aria-expanded={open}
                 aria-controls={sheetId}
                 aria-label="Más secciones"
+                data-tour="mas"
                 onClick={() => setOpen((value) => !value)}
                 className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF] focus-visible:ring-offset-2 ${
                     highlighted ? 'text-[#1E40AF]' : 'text-[#8996A9] hover:text-[#1E40AF]'
@@ -349,6 +354,10 @@ function MoreLinkList({
     reduceMotion: boolean
     large?: boolean
 }) {
+    const usageKey = useMoreUsageKey()
+    // La lista solo existe con el menú abierto (nunca en el HTML del servidor): el orden se
+    // calcula al abrir y se queda fijo mientras está abierto, sin brincos bajo el dedo.
+    const [links] = useState(() => rankMoreLinks(moreLinks, loadMoreUsage(usageKey), Date.now()))
     return (
         <motion.ul
             initial="hidden"
@@ -360,7 +369,7 @@ function MoreLinkList({
             }}
             className="grid gap-0.5"
         >
-            {moreLinks.map((link) => {
+            {links.map((link) => {
                 const Icon = link.icon
                 const current = pathname.startsWith(link.href)
                 return (

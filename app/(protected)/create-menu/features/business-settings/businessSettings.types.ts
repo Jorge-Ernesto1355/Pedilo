@@ -6,6 +6,8 @@ export type BusinessSettings = {
     whatsapp: string | null
     address: string | null
     timezone: string
+    /** Cobra desechables en pedidos para llevar y a domicilio. */
+    packagingEnabled?: boolean
     createdAt: string
     updatedAt: string
 }
@@ -16,4 +18,5 @@ export type BusinessSettingsInput = {
     whatsapp?: string | null
     address?: string | null
     timezone?: string
+    packagingEnabled?: boolean
 }

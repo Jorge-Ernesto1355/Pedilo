@@ -10,8 +10,14 @@ import { Modal } from '@/app/components/ui/Modal'
 import { locationCoordinatesSchema, type LocationCoordinates } from './location.schema'
 import { useNominatimSearch, type NominatimResult } from './useNominatimSearch'
 
+import { loadMap } from '../maps/loadMap'
+
 const LeafletLocationMap = dynamic(
-    () => import('./LeafletLocationMap').then((module) => module.LeafletLocationMap),
+    () =>
+        loadMap(
+            () => import('./LeafletLocationMap').then((module) => module.LeafletLocationMap),
+            'h-[360px]',
+        ),
     {
         ssr: false,
         loading: () => (

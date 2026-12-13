@@ -14,6 +14,7 @@ import { OptionGroupsEditor } from '@/app/(protected)/create-menu/features/optio
 import Link from 'next/link'
 import { RecipeEditor } from '../../inventory/components/RecipeEditor'
 import { PRODUCT_DESCRIPTION_MAX_LENGTH } from '@/app/(protected)/create-menu/description-limits'
+import { checkImageFile, IMAGE_ACCEPT, PRODUCT_IMAGE_MAX_MB } from '@/src/lib/uploads/imageFile'
 
 export type ProductCategoryOption = { id: string; name: string; label: string }
 
@@ -53,6 +54,20 @@ export function ProductAdminModal({
     function update<K extends keyof AdminValues>(key: K, value: AdminValues[K]) {
         setValues((current) => ({ ...current, [key]: value }))
         setErrors((current) => ({ ...current, [key]: '' }))
+    }
+
+    async function selectImage(file: File | undefined) {
+        if (!file) return update('image', null)
+        const problem = await checkImageFile(file, { maxMb: PRODUCT_IMAGE_MAX_MB })
+        if (problem) {
+            setValues((current) => ({ ...current, image: null }))
+            setErrors((current) => ({
+                ...current,
+                image: `${problem.title}. ${problem.description}`,
+            }))
+            return
+        }
+        update('image', file)
     }
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -177,12 +192,13 @@ export function ProductAdminModal({
                     </Field>
                     <Field
                         label="Imagen"
-                        hint="Opcional · máximo 5 MB. Usa solo imágenes que tengas autorización para publicar."
+                        hint="Opcional · JPG, PNG o WebP · máximo 5 MB. Usa solo imágenes que tengas autorización para publicar."
+                        error={errors.image ?? fieldErrors?.image}
                     >
                         <input
                             type="file"
-                            accept="image/*"
-                            onChange={(event) => update('image', event.target.files?.[0] ?? null)}
+                            accept={IMAGE_ACCEPT}
+                            onChange={(event) => void selectImage(event.target.files?.[0])}
                             className="block w-full text-sm text-[#65738A] file:mr-3 file:rounded-lg file:border-0 file:bg-[#EEF3FF] file:px-3 file:py-2 file:font-semibold file:text-[#2451C5]"
                         />
                     </Field>

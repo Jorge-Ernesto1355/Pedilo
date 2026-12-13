@@ -22,10 +22,13 @@ import {
     useRetryOutboxEntry,
     useScopedOutboxEntries,
 } from './useOrderOutbox'
+import { useKitchenMoveRunner } from '../kitchen/useKitchenMoves'
 
 /** Monta el motor de la bandeja y su aviso en toda el área protegida. */
 export function OrderOutboxRuntime() {
     const { online } = useOrderOutboxRunner()
+    // Los movimientos de cocina hechos sin internet se envían igual, desde cualquier página.
+    useKitchenMoveRunner()
     const entries = useScopedOutboxEntries()
     const [fixing, setFixing] = useState<OutboxEntry | null>(null)
     const [submittedId, setSubmittedId] = useState<string | null>(null)
@@ -33,11 +36,7 @@ export function OrderOutboxRuntime() {
     const visible = entries.filter((entry) => entry.attempts > 0 || entry.status === 'failed')
     // La que se corregía sí entró (otra pestaña o un envío que ya iba en camino): ya no hay
     // nada que corregir y reenviarla la duplicaría. El aviso "Orden enviada" ya salió.
-    if (
-        fixing &&
-        submittedId !== fixing.id &&
-        !entries.some((entry) => entry.id === fixing.id)
-    ) {
+    if (fixing && submittedId !== fixing.id && !entries.some((entry) => entry.id === fixing.id)) {
         setFixing(null)
     }
 
@@ -222,23 +221,28 @@ function OutboxRow({
               : entry.status === 'paused'
                 ? { tone: 'text-[#2451C5]', text: 'En corrección: no se reintenta mientras tanto.' }
                 : entry.status === 'auth'
-                ? { tone: 'text-[#8A5A00]', text: 'Tu sesión expiró. Inicia sesión y se enviará sola.' }
-                : !online
-                  ? { tone: 'text-[#8A5A00]', text: 'Sin conexión. Se enviará sola al volver.' }
-                  : {
-                        tone: stuck ? 'text-[#B42318]' : 'text-[#8A5A00]',
-                        text: `${
-                            stuck
-                                ? `No ha logrado enviarse tras ${entry.attempts} ${entry.attempts === 1 ? 'intento' : 'intentos'}`
-                                : 'No se pudo confirmar'
-                        }. ${seconds > 0 ? `Reintento automático en ${seconds} s.` : 'Reintentando…'}`,
+                  ? {
+                        tone: 'text-[#8A5A00]',
+                        text: 'Tu sesión expiró. Inicia sesión y se enviará sola.',
                     }
+                  : !online
+                    ? { tone: 'text-[#8A5A00]', text: 'Sin conexión. Se enviará sola al volver.' }
+                    : {
+                          tone: stuck ? 'text-[#B42318]' : 'text-[#8A5A00]',
+                          text: `${
+                              stuck
+                                  ? `No ha logrado enviarse tras ${entry.attempts} ${entry.attempts === 1 ? 'intento' : 'intentos'}`
+                                  : 'No se pudo confirmar'
+                          }. ${seconds > 0 ? `Reintento automático en ${seconds} s.` : 'Reintentando…'}`,
+                      }
 
     return (
         <li className="px-4 py-3" data-cy="order-outbox-entry" data-status={entry.status}>
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[#12234A]">{entryHeading(entry)}</p>
+                    <p className="truncate text-sm font-bold text-[#12234A]">
+                        {entryHeading(entry)}
+                    </p>
                     <p className="mt-0.5 text-xs text-[#65738A]">{entryDetail(entry)}</p>
                 </div>
                 {entry.status === 'sending' && (
@@ -256,8 +260,8 @@ function OutboxRow({
             )}
             {stuck && (
                 <p className="mt-0.5 text-xs leading-5 text-[#65738A]">
-                    Sigue intentando sola. Si no entra, corrígela; antes revisa en Pedidos que no
-                    se haya guardado ya.
+                    Sigue intentando sola. Si no entra, corrígela; antes revisa en Pedidos que no se
+                    haya guardado ya.
                 </p>
             )}
             {confirmingDiscard ? (

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import PublicMenuPage from '@/app/menu/[slug]/PublicMenuPage'
@@ -44,11 +45,21 @@ function catalogWithCategories(categories: PublicCatalog['menus'][number]['categ
     } satisfies PublicCatalog
 }
 
+// La página usa React Query (lealtad, seguimiento del pedido): necesita su proveedor.
+function renderMenu() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+        <QueryClientProvider client={client}>
+            <PublicMenuPage slug="cocina-de-prueba" />
+        </QueryClientProvider>,
+    )
+}
+
 describe('public menu page empty states', () => {
     it('shows the menu empty state when there are no active categories', () => {
         catalogState.catalog = catalogWithCategories([])
 
-        render(<PublicMenuPage slug="cocina-de-prueba" />)
+        renderMenu()
 
         expect(
             screen.getByRole('heading', { name: 'La carta está tomando forma.' }),
@@ -72,7 +83,7 @@ describe('public menu page empty states', () => {
             },
         ])
 
-        render(<PublicMenuPage slug="cocina-de-prueba" />)
+        renderMenu()
 
         expect(
             screen.getByRole('heading', { name: 'Esta sección está entre bastidores.' }),

@@ -72,6 +72,8 @@ export type LoyaltyCardListItem = {
     cyclesCompleted: number
     availableRewards: number
     lastStampAt: string | null
+    /** Opcional: si el servidor lo incluye en la lista, no hace falta pedir el detalle. */
+    cardToken?: string
 }
 
 export type LoyaltyCardFilter = 'all' | 'near' | 'reward'
@@ -184,6 +186,50 @@ export function listLoyaltyCards(params: {
                 limit: params.limit ?? 20,
             },
         }),
+    )
+}
+
+const LOOKUP_WINDOW_MS = 25
+const LOOKUP_CHUNK = 50
+type Lookup = {
+    resolve: (value: { card: LoyaltyCardListItem | null; stampsRequired: number }) => void
+    reject: (error: unknown) => void
+}
+const pendingLookups = new Map<string, Lookup[]>()
+let lookupTimer: ReturnType<typeof setTimeout> | undefined
+
+async function flushLookups() {
+    lookupTimer = undefined
+    const batch = new Map(pendingLookups)
+    pendingLookups.clear()
+    const ids = [...batch.keys()]
+    for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
+        const chunk = ids.slice(i, i + LOOKUP_CHUNK)
+        try {
+            const list = await listLoyaltyCards({ customerIds: chunk, limit: chunk.length })
+            for (const id of chunk) {
+                const card = list.cards.find((item) => item.customer.id === id) ?? null
+                const result = { card, stampsRequired: list.stampsRequired }
+                batch.get(id)?.forEach((waiter) => waiter.resolve(result))
+            }
+        } catch (error) {
+            for (const id of chunk) batch.get(id)?.forEach((waiter) => waiter.reject(error))
+        }
+    }
+}
+
+/**
+ * Busca la tarjeta de un cliente agrupando todas las búsquedas que ocurren en la misma
+ * ventana (p. ej. varias tarjetas de reparto en pantalla) en una sola consulta de lista.
+ */
+export function findLoyaltyCardBatched(customerId: string) {
+    return new Promise<{ card: LoyaltyCardListItem | null; stampsRequired: number }>(
+        (resolve, reject) => {
+            const waiters = pendingLookups.get(customerId) ?? []
+            waiters.push({ resolve, reject })
+            pendingLookups.set(customerId, waiters)
+            lookupTimer ??= setTimeout(() => void flushLookups(), LOOKUP_WINDOW_MS)
+        },
     )
 }
 

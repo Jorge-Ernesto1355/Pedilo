@@ -10,7 +10,6 @@ export function useCustomerOrders(customerId: string | null, page: number) {
         queryFn: () => getCustomerOrders(customerId as string, { page, limit: 10 }),
         enabled: Boolean(customerId),
         staleTime: 30_000,
-        retry: false,
     })
 }
 

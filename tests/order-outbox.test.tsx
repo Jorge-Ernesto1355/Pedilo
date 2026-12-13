@@ -125,7 +125,10 @@ function input(id = newOrderKey()) {
         id,
         userId: USER,
         businessId: BUSINESS,
-        payload: { fulfillmentType: 'DINE_IN' as const, items: [{ productId: 'taco', quantity: 2 }] },
+        payload: {
+            fulfillmentType: 'DINE_IN' as const,
+            items: [{ productId: 'taco', quantity: 2 }],
+        },
         optimisticOrder: optimistic(id),
         draft: draft(),
     }
@@ -270,7 +273,9 @@ describe('bandeja de envío', () => {
 
     it('avisa una sola vez aunque fallen varios reintentos', async () => {
         const client = new QueryClient()
-        const send = vi.fn().mockRejectedValue(new ApiError({ message: 'sin red' }))
+        const send = vi
+            .fn()
+            .mockRejectedValue(new ApiError({ message: 'Servicio no disponible', status: 503 }))
         const data = input()
 
         await enqueueOrder(data, { client, send })
@@ -279,6 +284,24 @@ describe('bandeja de envío', () => {
 
         expect(useOrderOutboxStore.getState().entries[data.id].attempts).toBe(3)
         expect(notifyMock.error).toHaveBeenCalledTimes(1)
+    })
+
+    it('sin respuesta del servidor (sin internet) la guarda con número temporal, sin error', async () => {
+        const client = new QueryClient()
+        const send = vi.fn().mockRejectedValue(new ApiError({ message: 'sin red' }))
+        const data = input()
+
+        await enqueueOrder(data, { client, send })
+        await sendOutboxEntry(data.id, { client, send })
+
+        const saved = useOrderOutboxStore.getState().entries[data.id]
+        expect(saved).toMatchObject({ status: 'waiting', attempts: 2 })
+        expect(saved.optimisticOrder.provisionalNumber).toBe(1)
+        expect(notifyMock.error).not.toHaveBeenCalled()
+        expect(notifyMock.info).toHaveBeenCalledTimes(1)
+        expect(notifyMock.info).toHaveBeenCalledWith(
+            expect.objectContaining({ title: 'Orden T-1 guardada sin conexión' }),
+        )
     })
 
     it('un rechazo por datos la conserva para corregirla (no se pierde lo capturado)', async () => {
@@ -419,6 +442,108 @@ describe('bandeja de envío', () => {
     })
 })
 
+describe('órdenes tomadas sin internet', () => {
+    it('sin conexión no intenta enviarla: le pone número temporal y avisa que se guardó', async () => {
+        const client = new QueryClient()
+        const send = vi.fn()
+        const first = input()
+        const second = input()
+
+        await expect(enqueueOrder(first, { client, send, online: () => false })).resolves.toBe(
+            'skipped',
+        )
+        await enqueueOrder(second, { client, send, online: () => false })
+
+        expect(send).not.toHaveBeenCalled()
+        const entries = useOrderOutboxStore.getState().entries
+        expect(entries[first.id].optimisticOrder.provisionalNumber).toBe(1)
+        expect(entries[second.id].optimisticOrder.provisionalNumber).toBe(2)
+        expect(entries[first.id]).toMatchObject({ status: 'waiting', attempts: 0 })
+        expect(notifyMock.info).toHaveBeenCalledWith(
+            expect.objectContaining({ title: 'Orden T-2 guardada sin conexión' }),
+        )
+    })
+
+    it('el número temporal vuelve a empezar cada día', async () => {
+        const { nextProvisionalNumber } =
+            await import('@/app/(protected)/dashboard/features/orders/outbox/provisionalNumbers')
+        const monday = new Date(2026, 11, 7, 22, 0)
+        const tuesday = new Date(2026, 11, 8, 9, 0)
+        expect(nextProvisionalNumber(BUSINESS, monday)).toBe(1)
+        expect(nextProvisionalNumber(BUSINESS, monday)).toBe(2)
+        expect(nextProvisionalNumber('otro-negocio', monday)).toBe(1)
+        expect(nextProvisionalNumber(BUSINESS, tuesday)).toBe(1)
+    })
+
+    it('al enviarla tarde manda cuánto esperó, para que quede con la hora en que se tomó', async () => {
+        const client = new QueryClient()
+        const send = vi.fn().mockResolvedValue(persisted())
+        const late = entry({ createdAt: T0 })
+        useOrderOutboxStore.getState().put(late)
+
+        await sendOutboxEntry(late.id, { client, send, now: () => T0 + 2 * 60 * 60 * 1000 })
+
+        expect(send).toHaveBeenCalledWith(BUSINESS, late.payload, late.id, {
+            ageMs: 2 * 60 * 60 * 1000,
+        })
+    })
+
+    it('un envío normal no manda antigüedad', async () => {
+        const client = new QueryClient()
+        const send = vi.fn().mockResolvedValue(persisted())
+        const fresh = entry({ createdAt: T0 })
+        useOrderOutboxStore.getState().put(fresh)
+
+        await sendOutboxEntry(fresh.id, { client, send, now: () => T0 + 5_000 })
+
+        expect(send).toHaveBeenCalledWith(BUSINESS, fresh.payload, fresh.id, undefined)
+    })
+
+    it('confirmada, avisa con qué número oficial quedó la temporal', async () => {
+        const client = new QueryClient()
+        const send = vi.fn().mockResolvedValue(persisted())
+        const offline = entry({ optimisticOrder: optimistic('t', { provisionalNumber: 3 }) })
+        useOrderOutboxStore.getState().put(offline)
+
+        await sendOutboxEntry(offline.id, { client, send })
+
+        expect(notifyMock.success).toHaveBeenCalledWith(
+            expect.objectContaining({
+                description: 'La orden T-3 ya quedó guardada como #047.',
+            }),
+        )
+    })
+
+    it('horas sin internet no la marcan como atascada ni la reportan', async () => {
+        const client = new QueryClient()
+        const send = vi.fn().mockRejectedValue(new ApiError({ message: 'sin red' }))
+        const waiting = entry({ attempts: 20, createdAt: T0 })
+        useOrderOutboxStore.getState().put(waiting)
+
+        await sendOutboxEntry(waiting.id, { client, send, now: () => T0 + 3 * 60 * 60 * 1000 })
+
+        expect(useOrderOutboxStore.getState().entries[waiting.id].stuckReported).toBeUndefined()
+        expect(notifyMock.warning).not.toHaveBeenCalled()
+        expect(sentryMock.captureMessage).not.toHaveBeenCalled()
+    })
+
+    it('con órdenes anteriores en camino, la nueva espera su turno (números en orden)', async () => {
+        const client = new QueryClient()
+        const send = vi.fn().mockResolvedValue(persisted())
+        useOrderOutboxStore.getState().put(entry({ attempts: 1 }))
+        const next = input()
+
+        await expect(enqueueOrder(next, { client, send, online: () => true })).resolves.toBe(
+            'skipped',
+        )
+
+        expect(send).not.toHaveBeenCalled()
+        expect(useOrderOutboxStore.getState().entries[next.id]).toMatchObject({
+            status: 'waiting',
+        })
+    })
+})
+
 describe('tarjetas temporales en la lista', () => {
     it('se ven encima de lo del servidor aunque la lista se recargue', () => {
         const pending = inFlightOutboxOrders([entry({ attempts: 2 })])
@@ -463,7 +588,9 @@ describe('tarjetas temporales en la lista', () => {
 
 describe('borrador autoguardado', () => {
     it('separa cuenta, negocio y mesa', () => {
-        expect(orderDraftKey(USER, BUSINESS, undefined)).not.toBe(orderDraftKey(USER, BUSINESS, 't1'))
+        expect(orderDraftKey(USER, BUSINESS, undefined)).not.toBe(
+            orderDraftKey(USER, BUSINESS, 't1'),
+        )
         expect(orderDraftKey(undefined, BUSINESS, undefined)).toBeNull()
     })
 
@@ -488,9 +615,8 @@ describe('borrador autoguardado', () => {
 
 describe('aviso "Órdenes sin enviar"', () => {
     async function renderRuntime() {
-        const { OrderOutboxRuntime } = await import(
-            '@/app/(protected)/dashboard/features/orders/outbox/OrderOutboxRuntime'
-        )
+        const { OrderOutboxRuntime } =
+            await import('@/app/(protected)/dashboard/features/orders/outbox/OrderOutboxRuntime')
         const client = new QueryClient()
         const wrapper = ({ children }: { children: ReactNode }) => (
             <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -521,9 +647,9 @@ describe('aviso "Órdenes sin enviar"', () => {
 
     it('con la sesión de nuevo activa reenvía sola la orden que la esperaba', async () => {
         createRestaurantOrderMock.mockResolvedValue(persisted())
-        useOrderOutboxStore.getState().put(
-            entry({ status: 'auth', attempts: 1, nextAttemptAt: Date.now() + 60_000 }),
-        )
+        useOrderOutboxStore
+            .getState()
+            .put(entry({ status: 'auth', attempts: 1, nextAttemptAt: Date.now() + 60_000 }))
         await renderRuntime()
         await waitFor(() => expect(createRestaurantOrderMock).toHaveBeenCalled())
         expect(createRestaurantOrderMock.mock.calls[0][2]).toMatch(/^[a-f0-9]{32}$/)
@@ -545,7 +671,12 @@ describe('aviso "Órdenes sin enviar"', () => {
         fireEvent.click(screen.getByRole('button', { name: /orden sin enviar/i }))
         expect(createRestaurantOrderMock).not.toHaveBeenCalled()
         fireEvent.click(screen.getByRole('button', { name: /reintentar ahora/i }))
-        expect(createRestaurantOrderMock).toHaveBeenCalledWith(BUSINESS, waiting.payload, waiting.id)
+        expect(createRestaurantOrderMock).toHaveBeenCalledWith(
+            BUSINESS,
+            waiting.payload,
+            waiting.id,
+            undefined,
+        )
         await waitFor(() => expect(screen.getByText('Enviando…')).toBeInTheDocument())
     })
 
@@ -554,9 +685,8 @@ describe('aviso "Órdenes sin enviar"', () => {
             .mockRejectedValueOnce(new ApiError({ message: 'Servicio no disponible', status: 503 }))
             .mockResolvedValueOnce(persisted())
         await renderRuntime()
-        const { enqueueOrder: enqueue } = await import(
-            '@/app/(protected)/dashboard/features/orders/outbox/orderOutboxEngine'
-        )
+        const { enqueueOrder: enqueue } =
+            await import('@/app/(protected)/dashboard/features/orders/outbox/orderOutboxEngine')
         const data = input()
         await act(async () => {
             await enqueue(data, { client: new QueryClient() })
@@ -596,14 +726,23 @@ describe('aviso "Órdenes sin enviar"', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /corregir y enviar/i }))
         expect(useOrderOutboxStore.getState().entries[stuckOne.id].status).toBe('paused')
-        expect(await screen.findByText('En corrección: no se reintenta mientras tanto.')).toBeInTheDocument()
+        expect(
+            await screen.findByText('En corrección: no se reintenta mientras tanto.'),
+        ).toBeInTheDocument()
     })
 
     it('una orden que apenas empieza a fallar no ofrece corregirla', async () => {
         createRestaurantOrderMock.mockReturnValue(new Promise(() => {}))
-        useOrderOutboxStore.getState().put(
-            entry({ status: 'waiting', attempts: 2, createdAt: Date.now(), nextAttemptAt: Date.now() + 60_000 }),
-        )
+        useOrderOutboxStore
+            .getState()
+            .put(
+                entry({
+                    status: 'waiting',
+                    attempts: 2,
+                    createdAt: Date.now(),
+                    nextAttemptAt: Date.now() + 60_000,
+                }),
+            )
         await renderRuntime()
         fireEvent.click(screen.getByRole('button', { name: /orden sin enviar/i }))
         expect(screen.queryByRole('button', { name: /corregir y enviar/i })).not.toBeInTheDocument()

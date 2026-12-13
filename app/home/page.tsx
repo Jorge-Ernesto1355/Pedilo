@@ -3,25 +3,45 @@ import Image from 'next/image'
 import Link from 'next/link'
 import LogoPedilo from '../../public/logoPediloSinfondo.png'
 import FaqList from './components/FaqList'
+import MenuScanShowcase from './components/menu-scan/MenuScanShowcase'
 import HeroThread from './components/HeroThread'
 import KitchenDemo from './components/KitchenDemo'
 import OrderRail from './components/OrderRail'
 import RotatingQuestion from './components/RotatingQuestion'
 import StampDemo from './components/StampDemo'
+import TimeCalculator from './components/TimeCalculator'
 
+// La página cuenta lo que gana el negocio, no la lista de funciones: cada sección es un
+// resultado y el producto real es la prueba.
 const navLinks = [
-    { href: '#como-funciona', label: 'Cómo funciona' },
-    { href: '#delivery', label: 'Delivery' },
-    { href: '#lealtad', label: 'Tarjeta de lealtad' },
+    { href: '#tu-tiempo', label: 'Tu tiempo' },
+    { href: '#como-funciona', label: 'Pedidos completos' },
+    { href: '#lealtad', label: 'Clientes que regresan' },
+    { href: '#menu-con-foto', label: 'Empieza hoy' },
     { href: '#preguntas', label: 'Preguntas' },
 ]
 
 const included = [
-    'Menú en línea con fotos y opciones',
-    'Pedidos completos en tu WhatsApp',
-    'Envíos por distancia con tus repartidores',
-    'Tarjeta de lealtad con tu diseño',
-    'Pedidos desde la mesa con QR',
+    'Pedidos que llegan escritos a tu WhatsApp',
+    'Clientes que vuelven por su sello',
+    'Envíos cobrados por distancia, con tus repartidores',
+    'Tu menú en línea a partir de una foto',
+    'Mesas que piden sin esperar al mesero',
+]
+
+const scanSavings = [
+    {
+        title: 'Capturar producto por producto',
+        body: 'Nombres, precios y descripciones salen de la foto. Ya no los escribes uno a uno.',
+    },
+    {
+        title: 'Armar las categorías',
+        body: 'Se agrupan como vienen en tu menú impreso: tacos, bebidas, postres.',
+    },
+    {
+        title: 'Duplicados y errores de dedo',
+        body: 'Si una categoría o un producto ya existe, no se repite. Si un precio no se lee, te lo marcamos.',
+    },
 ]
 
 const focusRing =
@@ -43,6 +63,28 @@ function Logo({ eager = false }: { eager?: boolean }) {
             />
             <span>pedilo</span>
         </a>
+    )
+}
+
+const sectionTitle =
+    'font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-balance sm:text-6xl'
+
+/**
+ * Título de un resultado: arriba, tachado, lo que el negocio deja de hacer; abajo, lo que
+ * gana. Repite el gesto de la portada, donde se tachan las preguntas del chat.
+ */
+function OutcomeTitle({ id, before, after }: { id: string; before: string; after: string }) {
+    return (
+        <h2 id={id} className={sectionTitle}>
+            <span className="block text-[0.48em] leading-[1.25] tracking-[-0.03em] text-[#6f7c91] line-through decoration-[0.06em]">
+                <span className="sr-only">Antes: </span>
+                {before}
+            </span>
+            <span className="mt-3 block">
+                <span className="sr-only">Ahora: </span>
+                {after}
+            </span>
+        </h2>
     )
 }
 
@@ -110,16 +152,17 @@ export default function Page() {
                             Más pedidos listos.
                         </h1>
                         <p className="mt-7 max-w-[34rem] text-lg leading-8 text-[#4a5878] sm:text-xl sm:leading-8">
-                            Comparte tu menú, recibe cada pedido completo en WhatsApp, mándalo con
-                            tu repartidor y premia a los clientes que vuelven.
+                            Tus clientes arman su pedido en tu menú y a ti te llega completo en
+                            WhatsApp. Menos horas en el chat, menos pedidos equivocados y más
+                            clientes que regresan.
                         </p>
                         <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
                             <PrimaryAction />
                             <a
-                                href="#como-funciona"
+                                href="#tu-tiempo"
                                 className={`inline-flex min-h-13 items-center justify-center gap-2 px-1 text-base font-bold text-[#12234a] hover:text-[#2451c5] ${focusRing}`}
                             >
-                                Ver cómo funciona
+                                Calcula tu tiempo
                             </a>
                         </div>
                         <ul className="mt-10 flex flex-col gap-3 border-t border-[#dce5f3] pt-6 text-[15px] font-semibold text-[#34425f] sm:flex-row sm:flex-wrap sm:gap-x-7">
@@ -145,30 +188,49 @@ export default function Page() {
                 </div>
             </section>
 
-            {/* El recorrido completo del pedido, con delivery */}
-            <section id="como-funciona" aria-labelledby="rail-title" className="scroll-mt-4">
+            {/* Resultado 1: el tiempo que hoy se va en el chat, con los números del dueño */}
+            <section id="tu-tiempo" aria-labelledby="time-title" className="scroll-mt-4">
+                <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
+                    <div className="mb-12 grid gap-6 lg:mb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16">
+                        <h2 id="time-title" className={sectionTitle}>
+                            ¿Cuántas horas se te van en el chat?
+                        </h2>
+                        <p className="text-lg leading-8 text-[#4a5878]">
+                            Pon los números de tu negocio. Es el tiempo que hoy pasas escribiendo
+                            pedidos que tu cliente podría mandarte ya armados.
+                        </p>
+                    </div>
+                    <TimeCalculator />
+                </div>
+            </section>
+
+            {/* Resultado 2: cada pedido llega completo, hasta la puerta */}
+            <section
+                id="como-funciona"
+                aria-labelledby="rail-title"
+                className="scroll-mt-4 border-t border-[#dce5f3]"
+            >
                 <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
                     <div
                         id="delivery"
                         className="mb-12 grid scroll-mt-8 gap-6 lg:mb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16"
                     >
-                        <h2
+                        <OutcomeTitle
                             id="rail-title"
-                            className="font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-balance sm:text-6xl"
-                        >
-                            Del menú a la puerta.
-                            <br />Y de vuelta por más.
-                        </h2>
+                            before="“¿Me repites tu dirección?”"
+                            after="Cada pedido llega completo, hasta con el envío."
+                        />
                         <p className="text-lg leading-8 text-[#4a5878]">
-                            Así viaja el pedido de Ana. Tú decides hasta dónde entregas y cuánto
-                            cobras; tu repartidor lo lleva desde un enlace.
+                            Tu cliente elige, ve cuánto cuesta el envío y te lo manda escrito. Tú
+                            lo preparas y tu repartidor lo lleva desde un enlace. Así viaja el
+                            pedido de Ana.
                         </p>
                     </div>
                     <OrderRail />
                 </div>
             </section>
 
-            {/* Demo: pide y gana el sello */}
+            {/* Resultado 3: clientes que regresan (demo con la tarjeta real) */}
             <section
                 id="lealtad"
                 aria-labelledby="demo-title"
@@ -176,41 +238,80 @@ export default function Page() {
             >
                 <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
                     <div className="mb-12 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-16">
-                        <h2
+                        <OutcomeTitle
                             id="demo-title"
-                            className="font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-balance sm:text-6xl"
-                        >
-                            Pide como tu cliente.
-                            <br />
-                            Mira cómo gana su sello.
-                        </h2>
+                            before="Esperar a que se acuerden de ti."
+                            after="Tus clientes regresan por su sello."
+                        />
                         <p className="text-lg leading-8 text-[#4a5878]">
-                            Es un menú de prueba con la tarjeta de lealtad real de Pedilo. Arma un
-                            pedido, elige cómo lo recibes y envíalo.
+                            Cada pedido le suma un sello y su tarjeta le llega por WhatsApp. Cuando
+                            la llena, vuelve contigo a cobrar su premio. Pruébalo: arma un pedido
+                            en este menú de prueba y mira cómo lo gana.
                         </p>
                     </div>
                     <StampDemo />
                 </div>
             </section>
 
-            {/* También en el local: comanda, mesas con QR y horarios */}
-            <section aria-labelledby="local-title">
+            {/* Resultado 4: empezar hoy, con el escáner de menú reproduciéndose solo */}
+            <section id="menu-con-foto" aria-labelledby="scan-title" className="scroll-mt-4">
+                <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16 lg:px-8 lg:py-28 xl:gap-24">
+                    <div className="lg:pt-2">
+                        <OutcomeTitle
+                            id="scan-title"
+                            before="Capturar el menú producto por producto."
+                            after="Recibe tu primer pedido hoy."
+                        />
+                        <p className="mt-6 max-w-[34rem] text-lg leading-8 text-[#4a5878]">
+                            Tómale foto a tu menú impreso. Pedilo crea tus productos con sus precios
+                            y categorías; los revisas, los guardas y compartes tu enlace.
+                        </p>
+                        <h3 className="mt-10 text-sm font-bold uppercase tracking-[0.14em] text-[#65738a]">
+                            Lo que ya no haces a mano
+                        </h3>
+                        <ul className="mt-4 divide-y divide-[#dce5f3] border-y border-[#dce5f3]">
+                            {scanSavings.map((saving) => (
+                                <li key={saving.title} className="flex gap-3 py-4">
+                                    <Check
+                                        className="mt-1 size-5 shrink-0 text-[#2451c5]"
+                                        aria-hidden="true"
+                                    />
+                                    <div>
+                                        <p className="font-bold">{saving.title}</p>
+                                        <p className="mt-1 leading-7 text-[#4a5878]">
+                                            {saving.body}
+                                        </p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className="mt-6 leading-7 text-[#4a5878]">
+                            Nada se publica sin tu revisión: puedes corregir cualquier nombre o
+                            precio, o quitar lo que no quieras agregar.
+                        </p>
+                    </div>
+                    <MenuScanShowcase />
+                </div>
+            </section>
+
+            {/* Y dentro del local: lo que deja de perderse entre la cocina y las mesas */}
+            <section aria-labelledby="local-title" className="border-t border-[#dce5f3]">
                 <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-24">
                     <h2
                         id="local-title"
                         className="max-w-2xl font-display text-3xl font-semibold leading-[1.05] tracking-[-0.04em] text-balance sm:text-5xl"
                     >
-                        Y para lo que pasa dentro de tu local.
+                        Y dentro de tu local, menos carreras.
                     </h2>
                     <div className="mt-12 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-8">
                         <div className="rounded-3xl bg-[#f5f8fc] p-4 sm:p-8">
                             <div className="px-2 pt-2 sm:px-0 sm:pt-0">
                                 <h3 className="font-display text-2xl font-semibold tracking-[-0.035em]">
-                                    Tu cocina en tres columnas
+                                    Ningún pedido se queda olvidado
                                 </h3>
                                 <p className="mt-3 max-w-md leading-7 text-[#4a5878]">
-                                    Cada pedido entra, se prepara y sale listo. Con Enter pasas el
-                                    siguiente al paso que sigue, sin buscarlo en la pantalla.
+                                    Tu cocina ve cada pedido en tres columnas: entra, se prepara y
+                                    sale listo. Con Enter pasas el siguiente, sin buscarlo.
                                 </p>
                             </div>
                             <div className="mt-6 sm:mt-8">
@@ -222,10 +323,10 @@ export default function Page() {
                             <div className="pb-8">
                                 <h3 className="flex items-center gap-2 font-display text-xl font-semibold tracking-[-0.03em]">
                                     <QrCode className="size-5 text-[#2451c5]" aria-hidden="true" />
-                                    Pedidos desde la mesa
+                                    Tus mesas piden sin esperar al mesero
                                 </h3>
                                 <p className="mt-3 leading-7 text-[#4a5878]">
-                                    Cada mesa tiene su QR. Tus clientes piden y llaman al mesero; tú
+                                    Cada mesa tiene su QR. El cliente pide desde su celular y tú
                                     apruebas el pedido antes de que pase a cocina.
                                 </p>
                                 <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-[#dce5f3] bg-white p-4">
@@ -245,7 +346,7 @@ export default function Page() {
                             </div>
                             <div className="pt-8">
                                 <h3 className="font-display text-xl font-semibold tracking-[-0.03em]">
-                                    Tus horarios, tus reglas
+                                    Cierras a tu hora, sin pedidos tarde
                                 </h3>
                                 <p className="mt-3 leading-7 text-[#4a5878]">
                                     Abre por turnos, cierra a mano cuando se acabe todo y pon una
@@ -299,7 +400,7 @@ export default function Page() {
                             Gratis.
                         </h2>
                         <p className="mt-8 max-w-xl text-xl leading-8 text-[#dbe5ff]">
-                            Todo lo que viste en esta página, sin pagar nada.
+                            Todo lo que ganas en esta página, sin pagar nada.
                         </p>
                         <Link
                             href="/auth/register"
@@ -352,8 +453,9 @@ export default function Page() {
                         className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm font-semibold text-[#65738a] sm:flex sm:max-w-xl sm:flex-wrap sm:justify-end"
                     >
                         {[
-                            ['#como-funciona', 'Cómo funciona'],
-                            ['#lealtad', 'Tarjeta de lealtad'],
+                            ['#tu-tiempo', 'Tu tiempo'],
+                            ['#como-funciona', 'Pedidos completos'],
+                            ['#lealtad', 'Clientes que regresan'],
                             ['#preguntas', 'Preguntas'],
                             ['/auth/login', 'Iniciar sesión'],
                             ['/privacidad', 'Privacidad'],

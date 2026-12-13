@@ -1,6 +1,7 @@
 'use client'
 
 import { QuantityStepper } from '@/app/components/ui/QuantityStepper'
+import { removedIngredientsLabel } from './removedIngredients'
 import { Pencil, ShoppingBag, X } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -15,11 +16,15 @@ import type {
 import { getCheckoutCustomerDiscount } from '@/src/lib/api/customerDiscountApi'
 import { Gift, LoaderCircle } from 'lucide-react'
 import { hasAvailableOptions } from './optionGroupValidation'
-import { isValidPhone, sanitizePhoneInput } from '@/src/lib/validation/phone'
+import {
+    isValidPhone,
+    PHONE_DIGITS,
+    phoneLengthHint,
+    sanitizePhoneInput,
+} from '@/src/lib/validation/phone'
+import { clearCheckoutCustomer, loadCheckoutCustomer } from './savedCheckoutCustomer'
 import { DeliveryCheckoutFields } from './delivery/DeliveryCheckoutFields'
 import {
-    DELIVERY_ADDRESS_MIN_LENGTH,
-    DELIVERY_NEIGHBORHOOD_MIN_LENGTH,
     emptyDeliveryDraft,
     isDeliveryDraftComplete,
     useDeliveryQuote,
@@ -29,6 +34,7 @@ import {
     type DeliveryPin,
 } from './delivery/deliveryQuote'
 import { deliveryTransferNote, formatMoney } from './whatsapp'
+import { packagingAppliesTo, packagingTotal } from '@/src/lib/orders/packaging'
 
 const PUBLIC_ORDER_TEXT_MAX_LENGTH = 200
 const PUBLIC_CUSTOMER_NAME_MAX_LENGTH = 20
@@ -70,6 +76,8 @@ type OrderDrawerProps = {
         delivery?: DeliveryCheckout,
     ) => void
     isSubmitting?: boolean
+    /** El envío falló por la conexión y se está repitiendo solo. */
+    submitRetrying?: boolean
     phoneError?: string | null
     orderError?: string | null
     couponApplicationError?: boolean
@@ -107,6 +115,7 @@ export function OrderDrawer({
     onClose,
     onCheckout,
     isSubmitting = false,
+    submitRetrying = false,
     phoneError,
     orderError,
     couponApplicationError = false,
@@ -120,6 +129,19 @@ export function OrderDrawer({
 }: OrderDrawerProps) {
     const [customerName, setCustomerName] = useState('')
     const [customerPhone, setCustomerPhone] = useState('')
+    // Datos del pedido anterior en este navegador: se cargan la primera vez que se abre el
+    // checkout (no al renderizar en el servidor), sin pisar lo que ya se haya escrito.
+    const [savedCustomerChecked, setSavedCustomerChecked] = useState(false)
+    const [usingSavedCustomer, setUsingSavedCustomer] = useState(false)
+    if (open && !savedCustomerChecked) {
+        setSavedCustomerChecked(true)
+        const saved = loadCheckoutCustomer()
+        if (saved && !customerName && !customerPhone) {
+            setCustomerName(saved.name)
+            setCustomerPhone(saved.phone)
+            setUsingSavedCustomer(true)
+        }
+    }
     const [notes, setNotes] = useState('')
     const [fulfillmentType, setFulfillmentType] = useState<OrderFulfillmentType>('DINE_IN')
     const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>('CASH')
@@ -214,7 +236,23 @@ export function OrderDrawer({
         (isDeliveryDraftComplete(deliveryDraft) &&
             quoteState.status === 'ok' &&
             !deliveryQuote.isFetching)
-    const orderTotal = previewTotal + (deliveryFee ?? 0)
+    // Desechables: solo para llevar / a domicilio (los confirma el servidor al crear el pedido).
+    const packagingFee = packagingAppliesTo(fulfillmentType)
+        ? packagingTotal(
+              lines.map((line) => ({
+                  packagingPrice: line.product.packagingPrice,
+                  quantity: line.quantity,
+              })),
+          )
+        : 0
+    // Lo que costarían los desechables si elige para llevar (aviso en la opción).
+    const takeoutPackagingFee = packagingTotal(
+        lines.map((line) => ({
+            packagingPrice: line.product.packagingPrice,
+            quantity: line.quantity,
+        })),
+    )
+    const orderTotal = previewTotal + packagingFee + (deliveryFee ?? 0)
 
     function deliveryCheckout(expectedFee?: number): DeliveryCheckout | undefined {
         if (!isDelivery || !deliveryDraft.pin || quoteState.status !== 'ok') return undefined
@@ -337,35 +375,20 @@ export function OrderDrawer({
                     <motion.button
                         type="button"
                         onClick={onOpen}
+                        // La barra reacciona cuando el producto le cae (flyToCart), no al tocar.
+                        data-cart-bar
                         initial={reducedMotion ? false : { opacity: 0, y: 16, scale: 0.98 }}
-                        animate={
-                            shouldPulse
-                                ? {
-                                      opacity: 1,
-                                      y: 0,
-                                      scale: [1, 1.04, 0.99, 1],
-                                      boxShadow: [
-                                          '0 16px 36px rgb(30 64 175 / 0.28)',
-                                          '0 19px 42px rgb(49 95 232 / 0.38)',
-                                          '0 16px 36px rgb(30 64 175 / 0.28)',
-                                      ],
-                                  }
-                                : { opacity: 1, y: 0, scale: 1 }
-                        }
-                        transition={
-                            shouldPulse
-                                ? { duration: reducedMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] }
-                                : {
-                                      duration: reducedMotion ? 0 : 0.38,
-                                      ease: [0.22, 1, 0.36, 1],
-                                  }
-                        }
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{
+                            duration: reducedMotion ? 0 : 0.38,
+                            ease: [0.22, 1, 0.36, 1],
+                        }}
                         className="mx-auto flex w-full max-w-2xl items-center justify-between gap-4 rounded-2xl bg-[#1E40AF] px-4 py-3.5 text-left text-white shadow-[0_16px_36px_rgb(30_64_175_/_0.28)] transition-colors duration-200 hover:bg-[#183991] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1E40AF]/25"
                     >
                         <span className="flex items-center gap-3">
                             <span
-                                key={cartPulseKey}
-                                className={`grid size-9 place-items-center rounded-xl bg-white/15 ${shouldPulse ? 'pedilo-cart-icon-pulse' : ''}`}
+                                data-cart-target
+                                className="grid size-9 place-items-center rounded-xl bg-white/15"
                             >
                                 <ShoppingBag className="size-4" />
                             </span>
@@ -522,6 +545,15 @@ export function OrderDrawer({
                                                             </p>
                                                         )
                                                     )}
+                                                    {removedIngredientsLabel(
+                                                        line.removedIngredients,
+                                                    ) && (
+                                                        <p className="mt-0.5 max-w-full break-words text-xs font-semibold text-[#B42318] [overflow-wrap:anywhere]">
+                                                            {removedIngredientsLabel(
+                                                                line.removedIngredients,
+                                                            )}
+                                                        </p>
+                                                    )}
                                                     <p className="mt-1 max-w-full whitespace-normal break-words text-xs font-semibold text-[#2451C5] [overflow-wrap:anywhere]">
                                                         {line.product.discount &&
                                                             originalUnitPrice(line) >
@@ -557,7 +589,9 @@ export function OrderDrawer({
                                                     </p>
                                                 </div>
                                                 <div className="flex shrink-0 items-center gap-2 self-start">
-                                                    {hasAvailableOptions(line.product) && (
+                                                    {(hasAvailableOptions(line.product) ||
+                                                        (line.product.ingredients?.length ?? 0) >
+                                                            0) && (
                                                         <button
                                                             type="button"
                                                             onClick={() => onEditLine(line)}
@@ -618,7 +652,19 @@ export function OrderDrawer({
                                                         onChange={() => setFulfillmentType(value)}
                                                         className="accent-[#2451C5]"
                                                     />
-                                                    {label}
+                                                    <span className="min-w-0">
+                                                        {label}
+                                                        {value !== 'DINE_IN' &&
+                                                            takeoutPackagingFee > 0 && (
+                                                                <span className="block text-xs font-medium text-[#8A4300]">
+                                                                    +$
+                                                                    {formatMoney(
+                                                                        takeoutPackagingFee,
+                                                                    )}{' '}
+                                                                    de desechables
+                                                                </span>
+                                                            )}
+                                                    </span>
                                                 </label>
                                             ))}
                                         </div>
@@ -700,25 +746,55 @@ export function OrderDrawer({
                                     <input
                                         id="customer-phone"
                                         name="customerPhone"
-                                        autoComplete="tel"
+                                        type="tel"
+                                        autoComplete="tel-national"
                                         value={customerPhone}
                                         onChange={(event) => {
                                             resetDiscountValidation()
                                             setCustomerPhone(sanitizePhoneInput(event.target.value))
                                         }}
-                                        placeholder="Ej. 698119319"
-                                        inputMode="tel"
+                                        placeholder="Ej. 6681234567"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
+                                        maxLength={PHONE_DIGITS}
+                                        aria-invalid={customerPhone.length > 0 && !phoneIsValid}
+                                        aria-describedby="customer-phone-hint"
                                         className="w-full rounded-xl border border-[#D7E1EF] px-3.5 py-3 text-sm text-[#12234A] outline-none transition placeholder:text-[#A0ACBD] focus:border-[#2451C5] focus:ring-4 focus:ring-[#2451C5]/10"
                                     />
                                     {customerPhone.length > 0 && !phoneIsValid && (
-                                        <p className="mt-1.5 text-xs text-[#B42318]">
-                                            Usa 9 o 10 números juntos, por ejemplo 698119319. No
-                                            uses +52 ni guiones.
+                                        <p
+                                            id="customer-phone-hint"
+                                            data-testid="customer-phone-hint"
+                                            className="mt-1.5 text-xs text-[#B42318]"
+                                        >
+                                            {phoneLengthHint(customerPhone)}
                                         </p>
                                     )}
                                     {phoneError && (
                                         <p role="alert" className="mt-1.5 text-xs text-[#B42318]">
                                             {phoneError}
+                                        </p>
+                                    )}
+                                    {usingSavedCustomer && (
+                                        <p
+                                            data-testid="saved-customer-note"
+                                            className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#65738A]"
+                                        >
+                                            <span>Usamos tus datos del pedido anterior.</span>
+                                            <button
+                                                type="button"
+                                                data-testid="saved-customer-clear"
+                                                onClick={() => {
+                                                    clearCheckoutCustomer()
+                                                    resetDiscountValidation()
+                                                    setCustomerName('')
+                                                    setCustomerPhone('')
+                                                    setUsingSavedCustomer(false)
+                                                }}
+                                                className="font-bold text-[#2451C5] underline underline-offset-2"
+                                            >
+                                                Borrar mis datos
+                                            </button>
                                         </p>
                                     )}
                                     {open &&
@@ -795,14 +871,6 @@ export function OrderDrawer({
                                                 </p>
                                             )}
                                         </div>
-                                    )}
-                                    {lookupPhone === customerPhone && discountQuery.isError && (
-                                        <p
-                                            className="mt-2 text-xs leading-5 text-[#65738A]"
-                                            role="status"
-                                        >
-                                            Revisaremos el descuento al confirmar tu pedido.
-                                        </p>
                                     )}
                                     <label
                                         htmlFor="order-notes"
@@ -935,6 +1003,39 @@ export function OrderDrawer({
                                                     </span>
                                                 </div>
                                             )}
+                                        <AnimatePresence initial={false}>
+                                            {packagingFee > 0 && (
+                                                <motion.div
+                                                    key="packaging"
+                                                    data-cy="checkout-packaging-fee"
+                                                    initial={
+                                                        reducedMotion
+                                                            ? { opacity: 0 }
+                                                            : { opacity: 0, height: 0, y: -4 }
+                                                    }
+                                                    animate={{ opacity: 1, height: 'auto', y: 0 }}
+                                                    exit={
+                                                        reducedMotion
+                                                            ? { opacity: 0 }
+                                                            : { opacity: 0, height: 0, y: -4 }
+                                                    }
+                                                    transition={{
+                                                        duration: 0.22,
+                                                        ease: [0.22, 1, 0.36, 1],
+                                                    }}
+                                                    className="overflow-hidden"
+                                                >
+                                                    <div className="flex items-center justify-between gap-3 pt-2 text-sm">
+                                                        <span className="text-[#65738A]">
+                                                            Desechables
+                                                        </span>
+                                                        <span className="font-medium text-[#243556]">
+                                                            ${formatMoney(packagingFee)}
+                                                        </span>
+                                                    </div>
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
                                         {isDelivery && (
                                             <div
                                                 data-cy="checkout-delivery-fee"
@@ -971,48 +1072,75 @@ export function OrderDrawer({
                                             </span>
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        disabled={
-                                            !customerName.trim() ||
-                                            !customerPhone.trim() ||
-                                            !phoneIsValid ||
-                                            lines.length === 0 ||
-                                            isSubmitting ||
-                                            discountInvalidated ||
-                                            !deliveryReady ||
-                                            Boolean(deliveryFeeChange)
-                                        }
-                                        onClick={() => {
-                                            void handleCheckout()
-                                        }}
-                                        data-cy="checkout-submit"
-                                        className="sticky bottom-3 z-10 mt-3 flex w-full items-center justify-between rounded-xl bg-[#1E40AF] px-4 py-3.5 text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgb(30_64_175_/_0.6)] transition hover:bg-[#183991] disabled:cursor-not-allowed disabled:opacity-45"
-                                    >
-                                        {isSubmitting ? 'Enviando pedido…' : 'Confirmar pedido'}{' '}
-                                        <span>
-                                            $
-                                            {orderTotal.toLocaleString('es-MX', {
-                                                minimumFractionDigits: 2,
-                                            })}
-                                        </span>
-                                    </button>
+                                    {/* Al enviar, el botón se cierra hacia el centro hasta quedar en un círculo con
+                                        el loader dentro; si el envío falla vuelve a abrirse. */}
+                                    <div className="sticky bottom-3 z-10 mt-3 flex flex-col items-center">
+                                        {/* Dentro de la barra fija: se ve aunque el formulario sea largo. */}
+                                        <p
+                                            aria-live="polite"
+                                            data-cy="checkout-retrying"
+                                            className="mb-2 rounded-lg border border-[#DCE5F3] bg-white px-3 py-1.5 text-center text-xs font-semibold text-[#243556] shadow-[0_6px_16px_-10px_rgb(20_48_105_/_0.35)] empty:hidden"
+                                        >
+                                            {isSubmitting && submitRetrying
+                                                ? 'La conexión está lenta. Seguimos enviando tu pedido…'
+                                                : ''}
+                                        </p>
+                                        <button
+                                            type="button"
+                                            disabled={
+                                                !customerName.trim() ||
+                                                !customerPhone.trim() ||
+                                                !phoneIsValid ||
+                                                lines.length === 0 ||
+                                                isSubmitting ||
+                                                discountInvalidated ||
+                                                !deliveryReady ||
+                                                Boolean(deliveryFeeChange)
+                                            }
+                                            aria-busy={isSubmitting}
+                                            onClick={() => {
+                                                void handleCheckout()
+                                            }}
+                                            data-cy="checkout-submit"
+                                            className={`relative flex h-12 items-center overflow-hidden bg-[#1E40AF] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgb(30_64_175_/_0.6)] transition-[width,border-radius,background-color] duration-300 ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${
+                                                isSubmitting
+                                                    ? 'w-12 cursor-wait rounded-full'
+                                                    : 'w-full rounded-xl hover:bg-[#183991] disabled:cursor-not-allowed disabled:opacity-45'
+                                            }`}
+                                        >
+                                            <span
+                                                aria-hidden={isSubmitting}
+                                                className={`flex w-full min-w-max items-center justify-between gap-3 whitespace-nowrap px-4 transition-opacity duration-150 motion-reduce:transition-none ${isSubmitting ? 'opacity-0' : 'opacity-100'}`}
+                                            >
+                                                <span>Confirmar pedido</span>
+                                                <span>
+                                                    $
+                                                    {orderTotal.toLocaleString('es-MX', {
+                                                        minimumFractionDigits: 2,
+                                                    })}
+                                                </span>
+                                            </span>
+                                            {isSubmitting && (
+                                                <span className="absolute inset-0 grid place-items-center">
+                                                    <LoaderCircle
+                                                        className="size-5 animate-spin motion-reduce:animate-none"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="sr-only">Enviando pedido…</span>
+                                                </span>
+                                            )}
+                                        </button>
+                                    </div>
                                     {isDelivery && !deliveryReady && !isSubmitting && (
                                         <p
                                             data-cy="delivery-submit-hint"
                                             className="mt-2 text-center text-xs text-[#65738A]"
                                         >
-                                            {deliveryDraft.address.trim().length <
-                                            DELIVERY_ADDRESS_MIN_LENGTH
-                                                ? 'Escribe tu dirección de entrega.'
-                                                : deliveryDraft.neighborhood.trim().length <
-                                                    DELIVERY_NEIGHBORHOOD_MIN_LENGTH
-                                                  ? 'Escribe tu colonia.'
-                                                  : !deliveryDraft.pin
-                                                    ? 'Marca tu ubicación en el mapa para continuar.'
-                                                    : quoteState.status === 'out_of_range'
-                                                      ? 'Tu ubicación está fuera del área de entrega.'
-                                                      : 'Esperando el cálculo del envío…'}
+                                            {!deliveryDraft.pin
+                                                ? 'Usa tu ubicación o marca en el mapa dónde entregamos.'
+                                                : quoteState.status === 'out_of_range'
+                                                  ? 'Tu ubicación está fuera del área de entrega.'
+                                                  : 'Esperando el cálculo del envío…'}
                                         </p>
                                     )}
                                     {deliveryFeeChange && (

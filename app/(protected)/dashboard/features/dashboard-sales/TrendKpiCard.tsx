@@ -22,7 +22,7 @@ export function TrendKpiCard({
     currency?: string
     isLoading?: boolean
     isError?: boolean
-    onRetry?: () => void
+    onRetry?: () => unknown
     isRetrying?: boolean
 }) {
     const [infoOpen, setInfoOpen] = useState(false)
@@ -32,6 +32,7 @@ export function TrendKpiCard({
             <TrendCardShell>
                 <DashboardCardError
                     title="Tendencia no disponible"
+                    scene="overview"
                     description="No pudimos comparar tus ventas. Las demás métricas siguen disponibles."
                     onRetry={onRetry}
                     isRetrying={isRetrying}

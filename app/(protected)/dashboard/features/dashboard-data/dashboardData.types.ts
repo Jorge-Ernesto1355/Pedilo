@@ -65,6 +65,8 @@ export type SalesDashboardResponse = {
     previousTotal?: number
     historicalSales?: number
     historicalOrderCount?: number
+    /** Desechables cobrados en el periodo (ya incluidos en total). */
+    packagingFees?: number
     ordersCount: number
     trend: number
     averageTicket: number

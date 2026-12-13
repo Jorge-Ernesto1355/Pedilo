@@ -100,34 +100,35 @@ describe('Crear menú · acciones de negocio', () => {
         }).should('be.visible')
     })
 
-    it('guía al WhatsApp, enfoca el campo y conserva el mensaje descartado solo en la sesión', () => {
-        const welcomeMessage =
-            '¡Hola! 👋 Antes de recibir pedidos, necesitas registrar tu número de WhatsApp para que podamos enviártelos.'
-
-        cy.contains('button', 'Configurar WhatsApp').click()
-        cy.wait('@businessSettings')
-        cy.get('aside[aria-label="Asistente de configuración"] [role="status"]', {
-            timeout: 5_000,
-        })
-            .should('be.visible')
-            .and('contain', welcomeMessage)
-        cy.contains('button', 'Registrar mi número').click()
-        cy.get('#business-whatsapp').should('have.focus')
-        cy.get('#whatsapp-card').should('have.class', 'ring-4').and('have.class', 'ring-indigo-200')
-        cy.get('aside[aria-label="Asistente de configuración"] [role="status"]').should('not.exist')
-
-        cy.get('button[aria-label="Abrir ayuda del asistente"]').click()
-        cy.contains('button', 'Registrar mi número').should('be.visible')
-        cy.get('button[aria-label="Cerrar mensaje"]').click()
-        cy.window().then((window) => {
-            expect(
-                window.sessionStorage.getItem(
-                    `pedilo:onboarding-whatsapp-dismissed:${business.id}`,
-                ),
-            ).to.equal('true')
-        })
-        cy.get('button[aria-label="Abrir ayuda del asistente"]').click()
-        cy.contains('button', 'Registrar mi número').should('be.visible')
+    it('el asistente recuerda lo que falta y lleva a los primeros pasos', () => {
+        cy.intercept('GET', '**/api/v1/businesses/mine/setup', {
+            statusCode: 200,
+            body: {
+                setup: {
+                    steps: [
+                        { id: 'whatsapp', status: 'pending', optional: false },
+                        { id: 'menu', status: 'pending', optional: false },
+                        { id: 'review', status: 'pending', optional: true },
+                        { id: 'share', status: 'pending', optional: true },
+                    ],
+                    nextStep: 'whatsapp',
+                    completed: false,
+                    productCount: 0,
+                },
+            },
+        }).as('businessSetup')
+        cy.visit('/create-menu')
+        cy.wait('@businessSetup')
+        cy.get('aside[aria-label="Primeros pasos de tu negocio"]', { timeout: 5_000 }).should(
+            'be.visible',
+        )
+        cy.get(
+            'aside[aria-label="Primeros pasos de tu negocio"] button[aria-label="Abrir asistente"]',
+        ).click()
+        cy.get('aside[aria-label="Primeros pasos de tu negocio"]')
+            .should('contain', 'agrega el whatsapp donde recibirás los pedidos')
+            .find('a[href="/dashboard/primeros-pasos"]')
+            .should('contain', 'Continuar configuración')
     })
 
     it('valida antes del PATCH y persiste los 10 dígitos que espera el backend', () => {
@@ -135,7 +136,7 @@ describe('Crear menú · acciones de negocio', () => {
         cy.contains('button', 'Configurar WhatsApp').click()
         cy.wait('@businessSettings')
         cy.get('#business-whatsapp', { timeout: 15_000 }).should('be.visible')
-        // Freeze the onboarding/success timers only after settings have rendered.
+        // Freeze the success timers only after settings have rendered.
         cy.clock().as('businessActionsClock')
         cy.contains('button', 'Guardar número').click()
         cy.get('[role="alert"]').should('contain', 'Ingresa tu número de WhatsApp.')
@@ -167,16 +168,7 @@ describe('Crear menú · acciones de negocio', () => {
             expect(response?.body.whatsapp).to.equal('6981119319')
         })
         cy.contains('Número guardado correctamente.').should('be.visible')
-        cy.get('aside[aria-label="Asistente de configuración"] [role="status"]')
-            .should('be.visible')
-            .and('contain', '¡Listo! Ya puedes recibir pedidos por WhatsApp. 🎉')
         cy.get('#business-whatsapp').should('have.value', '+52 698 111 9319')
-
-        cy.tick(3999)
-        cy.get('aside[aria-label="Asistente de configuración"]').should('be.visible')
-        cy.tick(1)
-        cy.tick(260)
-        cy.get('aside[aria-label="Asistente de configuración"]').should('not.exist')
 
         cy.get<Cypress.Clock>('@businessActionsClock').then((clock) => clock.restore())
         // Model the persisted backend state on the next read after the PATCH.

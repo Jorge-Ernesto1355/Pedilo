@@ -1,20 +1,20 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
-import { isInteractiveTarget, isPlainEnter } from '../keyboard'
+import { isInteractiveTarget, isPlainEnter, isPlainSpace } from '../keyboard'
 import { KITCHEN_STAGE_LABEL, type KitchenAction } from './kitchenRules'
 
-// Enter ejecuta el primer movimiento de la cola; la barra inferior muestra qué hará cada
-// pulsación antes de hacerla. Los botones de cada tarjeta siguen siendo la alternativa.
+// Enter (o la barra espaciadora) ejecuta el primer movimiento de la cola; la barra inferior
+// muestra qué hará cada pulsación antes de hacerla. Los botones de cada tarjeta siguen siendo la alternativa.
 
 /** Dos Enter más juntos que esto se toman como una pulsación accidental doble. */
 export const ENTER_COOLDOWN_MS = 300
 /** Un pedido movido con Enter no vuelve a tomarse mientras su cambio se confirma. */
 const RECENTLY_MOVED_MS = 1_500
 
-export function shouldHandleEnter(event: KeyboardEvent) {
+export function shouldHandleAdvanceKey(event: KeyboardEvent) {
     // Mantener presionada la tecla no avanza varios pedidos.
-    if (!isPlainEnter(event)) return false
+    if (!isPlainEnter(event) && !isPlainSpace(event)) return false
     if (isInteractiveTarget(event.target)) return false
     // Con un modal abierto (detalle, edición, nueva orden) el teclado es de ese modal.
     if (document.querySelector('[aria-modal="true"]')) return false
@@ -56,7 +56,8 @@ export function useEnterToAdvance(
     useEffect(() => {
         if (!enabled) return
         const onKeyDown = (event: KeyboardEvent) => {
-            if (!shouldHandleEnter(event)) return
+            if (!shouldHandleAdvanceKey(event)) return
+            // Sin esto la barra espaciadora además desplazaría la página.
             event.preventDefault()
             runNext()
         }
@@ -117,24 +118,27 @@ export function KitchenNextActions({
         <div
             ref={barRef}
             data-cy="kitchen-next-actions"
-            className="sticky bottom-[var(--mobile-nav-h)] z-20 -mx-3 shrink-0 border-t border-[#DCE5F3] bg-white/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5 lg:static lg:mx-0 lg:rounded-2xl lg:border lg:px-3"
+            className="sticky bottom-[var(--mobile-nav-h)] z-20 -mx-3 shrink-0 border-t border-[#DCE5F3] bg-white px-3 py-1 sm:-mx-5 sm:px-5 lg:static lg:mx-0 lg:rounded-xl lg:border lg:px-2"
         >
-            <div className="flex min-h-11 items-center gap-3">
-                <p className="hidden shrink-0 text-xs font-extrabold uppercase tracking-[.14em] text-[#65738A] md:block">
+            <div className="flex min-h-9 items-center gap-2 lg:min-h-8">
+                <p className="hidden shrink-0 pl-1 text-[10px] font-extrabold uppercase tracking-[.14em] text-[#8996A9] md:block">
                     Próximos
+                    <span className="ml-1.5 font-semibold normal-case tracking-normal">
+                        · Enter o Espacio
+                    </span>
                 </p>
                 {paused ? (
-                    <p className="text-sm font-semibold text-[#65738A]">
+                    <p className="text-xs font-semibold text-[#65738A]">
                         Movimientos en pausa hasta que vuelva la conexión
                     </p>
                 ) : queue.length === 0 ? (
-                    <p className="text-sm font-semibold text-[#65738A]">
+                    <p className="text-xs font-semibold text-[#8996A9]">
                         Sin movimientos pendientes
                     </p>
                 ) : (
                     <ol
-                        aria-label="Próximos movimientos con Enter"
-                        className="flex min-w-0 flex-1 items-center gap-2"
+                        aria-label="Próximos movimientos con Enter o Espacio"
+                        className="flex min-w-0 flex-1 items-center gap-1"
                     >
                         {visible.map((action, index) => (
                             <li
@@ -147,13 +151,13 @@ export function KitchenNextActions({
                                         type="button"
                                         onClick={onRunNext}
                                         aria-label={`Siguiente movimiento: ${describeAction(action)}`}
-                                        className="flex min-h-11 items-center gap-2.5 rounded-xl bg-[#12234A] py-1.5 pl-1.5 pr-3.5 text-sm font-bold text-white transition hover:bg-[#0B1733] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#12234A]/25"
+                                        className="flex min-h-9 items-center gap-2 rounded-lg bg-[#12234A] py-1 pl-1 pr-2.5 text-xs font-bold text-white transition hover:bg-[#0B1733] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#12234A]/25 lg:min-h-7"
                                     >
                                         <Key label="Enter" strong />
                                         <ActionText action={action} />
                                     </button>
                                 ) : (
-                                    <span className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#53647D]">
+                                    <span className="flex min-h-9 min-w-0 items-center gap-1.5 px-1.5 text-xs font-semibold text-[#65738A] lg:min-h-7">
                                         <Key label={`Enter ×${index + 1}`} />
                                         <ActionText action={action} />
                                     </span>
@@ -161,7 +165,9 @@ export function KitchenNextActions({
                             </li>
                         ))}
                         {hidden > 0 && (
-                            <li className="shrink-0 text-xs font-bold text-[#65738A]">+{hidden}</li>
+                            <li className="shrink-0 px-1 text-xs font-bold text-[#8996A9]">
+                                +{hidden}
+                            </li>
                         )}
                     </ol>
                 )}
@@ -176,7 +182,7 @@ export function KitchenNextActions({
 function Key({ label, strong = false }: { label: string; strong?: boolean }) {
     return (
         <kbd
-            className={`shrink-0 rounded-md border px-1.5 py-0.5 font-sans text-[11px] font-extrabold uppercase tracking-[.06em] ${strong ? 'border-white/30 bg-white text-[#12234A]' : 'border-[#D7E1EF] bg-[#F5F8FC] text-[#53647D]'}`}
+            className={`shrink-0 rounded border px-1 py-px font-sans text-[10px] font-extrabold uppercase leading-4 tracking-[.04em] ${strong ? 'border-white/30 bg-white text-[#12234A]' : 'border-[#D7E1EF] bg-[#F5F8FC] text-[#53647D]'}`}
         >
             {label}
         </kbd>
@@ -185,7 +191,7 @@ function Key({ label, strong = false }: { label: string; strong?: boolean }) {
 
 function ActionText({ action }: { action: KitchenAction }) {
     return (
-        <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="flex min-w-0 items-center gap-1 whitespace-nowrap">
             <span className="tabular-nums">{orderLabel(action)}</span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{KITCHEN_STAGE_LABEL[action.from]}</span>

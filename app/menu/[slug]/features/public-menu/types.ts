@@ -21,4 +21,6 @@ export type CartLine = {
     unitPrice: number
     /** Solo de este renglón: la receta del producto no cambia. */
     removedIngredients?: CartRemovedIngredient[]
+    /** Comentario de cocina del renglón ("semi dorado"); solo en la captura del restaurante. */
+    note?: string
 }

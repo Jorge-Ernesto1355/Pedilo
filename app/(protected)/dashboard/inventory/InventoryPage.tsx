@@ -12,6 +12,7 @@ import {
     LazyMovementHistoryModal,
     LazyMovementModal,
 } from './components/LazyInventoryModals'
+import { RecipeTemplatesSection } from './components/RecipeTemplatesSection'
 import { levelBarColor, StockLevelBadge } from './components/StockLevelBadge'
 import type {
     Ingredient,
@@ -27,6 +28,7 @@ import {
     useOpenStockAlerts,
 } from './useInventory'
 import { inputClass } from './components/fields'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 const filters: { value: IngredientStatusFilter; label: string }[] = [
     { value: 'ALL', label: 'Todos' },
@@ -76,13 +78,12 @@ export default function InventoryPage() {
 
     // Until the first response (or error) arrives there is nothing real to show.
     // Rendering the empty state here would flash "no ingredients" to every owner.
-    if (!list.data && !list.isError) return <InventorySkeleton />
-    if (list.isError && !list.data)
+    if (!list.data && !isFailing(list)) return <InventorySkeleton />
+    if (isFailing(list) && !list.data)
         return (
             <main className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
                 <DashboardErrorState
-                    title="No pudimos cargar tu inventario"
-                    description="Revisa tu conexión e inténtalo nuevamente."
+                    screen="inventory"
                     onRetry={async () => {
                         await list.refetch()
                     }}
@@ -310,6 +311,8 @@ export default function InventoryPage() {
                     )}
                 </section>
             )}
+
+            {total > 0 && <RecipeTemplatesSection />}
 
             <LazyIngredientFormModal
                 open={editor !== null}

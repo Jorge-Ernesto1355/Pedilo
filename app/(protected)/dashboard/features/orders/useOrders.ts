@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/authStore'
 import { ApiError } from '@/app/auth/lib/client/api-error'
 import {
     getOrder,
+    getOrderStatusCounts,
     getOrders,
     handOverOrder,
     updateOrder,
@@ -18,6 +19,7 @@ import {
 import {
     ORDER_STATUSES,
     type OrderPeriod,
+    type OrderRequestsView,
     type OrderStatus,
     type UpdateOrderPayload,
 } from '@/src/lib/api/order-types'
@@ -35,6 +37,7 @@ import {
 } from './orderStatusSync'
 import { mergeOutboxIntoList } from './outbox/outboxCache'
 import { useOutboxPendingOrders } from './outbox/useOrderOutbox'
+import { isTransientError, queryRetryDelay, shouldRetryQuery } from '@/src/lib/retry/retryPolicy'
 export function useOrders(params: {
     page: number
     limit: number
@@ -48,6 +51,8 @@ export function useOrders(params: {
     groupTables?: boolean
     /** Tablero de cocina: solo pedidos activos, del más antiguo al más reciente. */
     kitchen?: boolean
+    /** Solicitudes de clientes: por aceptar o ya respondidas. */
+    requests?: OrderRequestsView
 }, options: {
     enabled?: boolean
     refetchInterval?: number | ((query: { state: { status: string } }) => number)
@@ -91,18 +96,28 @@ export function useOrderStatusCounts(params: {
     const businessId = useAuthStore((state) => state.user?.businessId)
     return useQueries({
         queries: [...ORDER_STATUSES, undefined].map((status) => ({
+            // Una entrada por pestaña (la caché y las correcciones optimistas siguen igual),
+            // pero todas se alimentan de la misma llamada.
             queryKey: ['orders', businessId, { ...params, status, page: 1, limit: 1 }],
-            queryFn: () =>
-                getOrders(businessId as string, {
-                    page: 1,
-                    limit: 1,
-                    status,
-                    ...params,
-                }),
+            queryFn: async (): Promise<OrdersResponse> => {
+                const counts = await sharedStatusCounts(businessId as string, params)
+                return { orders: [], page: 1, limit: 1, total: counts[status ?? 'ALL'] ?? 0 }
+            },
             enabled: Boolean(businessId) && options.enabled !== false,
             staleTime: 30 * 1000,
         })),
     })
+}
+
+/** Las pestañas piden su conteo a la vez: mientras una llamada sigue en curso, comparten su respuesta. */
+const countsInFlight = new Map<string, ReturnType<typeof getOrderStatusCounts>>()
+function sharedStatusCounts(businessId: string, params: Parameters<typeof getOrderStatusCounts>[1]) {
+    const key = JSON.stringify([businessId, params])
+    const pending = countsInFlight.get(key)
+    if (pending) return pending
+    const request = getOrderStatusCounts(businessId, params).finally(() => countsInFlight.delete(key))
+    countsInFlight.set(key, request)
+    return request
 }
 export function useOrder(orderId: string | null) {
     const user = useAuthStore((state) => state.user)
@@ -144,6 +159,12 @@ export function useOrderStatusMutation(
     const mutation = useMutation({
         mutationFn: ({ orderId, status }: { orderId: string; status: OrderStatus }) =>
             updateOrderStatus(orderId, status),
+        // Sin red o con el servidor caído se repite solo (1 s, 2 s, 4 s, 8 s); la tarjeta se
+        // queda en su nueva columna mientras tanto. Repetir es seguro: si un intento sí se
+        // guardó, el siguiente choca con «transición inválida» y onError confirma leyendo la
+        // orden. Solo si todos fallan, la tarjeta regresa y se avisa.
+        retry: shouldRetryQuery,
+        retryDelay: queryRetryDelay,
         onMutate: async ({ orderId, status }) => {
             const businessId = user?.businessId
             const userId = user?.id ?? 'anonymous'
@@ -297,7 +318,9 @@ export function useOrderStatusMutation(
                 )
             notify.error({
                 title: 'No se pudo actualizar la orden',
-                description: friendlyNotificationError(error, 'Inténtalo nuevamente.'),
+                description: isTransientError(error)
+                    ? 'Lo intentamos varias veces y el servidor no respondió. La orden volvió a su estado anterior; inténtalo de nuevo.'
+                    : friendlyNotificationError(error, 'Inténtalo nuevamente.'),
             })
             void client.invalidateQueries({ queryKey: ['orders', businessId] })
         },
@@ -425,7 +448,7 @@ export function useKitchenOrders(options: { enabled?: boolean } = {}) {
     })
 }
 
-function withHandedOver(
+export function withHandedOver(
     client: ReturnType<typeof useQueryClient>,
     businessId: string,
     userId: string,
@@ -458,6 +481,9 @@ export function useOrderHandOverMutation() {
     const [pendingOrderIds, setPendingOrderIds] = useState<Set<string>>(() => new Set())
     const mutation = useMutation({
         mutationFn: (orderId: string) => handOverOrder(orderId),
+        // Entregar es idempotente en el servidor: repetirlo devuelve el mismo pedido.
+        retry: shouldRetryQuery,
+        retryDelay: queryRetryDelay,
         onMutate: async (orderId) => {
             const businessId = user?.businessId
             if (!businessId) return undefined
@@ -490,7 +516,9 @@ export function useOrderHandOverMutation() {
                 description:
                     error instanceof ApiError && error.code === 'ORDER_NOT_HANDOVERABLE'
                         ? 'El pedido cambió en otra pantalla. El tablero ya se actualizó.'
-                        : friendlyNotificationError(error, 'Inténtalo nuevamente.'),
+                        : isTransientError(error)
+                          ? 'Lo intentamos varias veces y el servidor no respondió. El pedido sigue en el tablero; inténtalo de nuevo.'
+                          : friendlyNotificationError(error, 'Inténtalo nuevamente.'),
             })
         },
         onSettled: (_data, _error, orderId, context) => {

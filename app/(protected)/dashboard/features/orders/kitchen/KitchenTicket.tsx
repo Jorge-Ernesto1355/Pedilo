@@ -2,18 +2,23 @@
 
 import type { ReactNode } from 'react'
 import {
+    CloudOff,
     Armchair,
     Bike,
     CircleAlert,
     Clock3,
     LoaderCircle,
+    MessageSquare,
+    Package,
     ShoppingBag,
     StickyNote,
     TriangleAlert,
     Utensils,
 } from 'lucide-react'
 import type { Order } from '@/src/lib/api/order-types'
-import { groupOrderOptions } from '../orderDisplay'
+import { formatMoney } from '../../dashboard-data/formatters'
+import { groupOrderOptions, orderNumberLabel } from '../orderDisplay'
+import { packagingCount } from '@/src/lib/orders/packaging'
 import { withoutLabel } from '@/app/menu/[slug]/features/public-menu/removedIngredients'
 import {
     clockStart,
@@ -26,13 +31,19 @@ import {
 } from './kitchenRules'
 
 // Ticket de cocina: número y reloj arriba, contexto mínimo, productos con sus cambios siempre
-// visibles y una sola acción grande. Sin precios ni datos administrativos.
+// visibles y una sola acción grande. Sin precios ni datos administrativos, salvo el total del
+// pedido en Listos (para cobrarlo al entregar).
 
-const fulfillment: Record<Order['fulfillmentType'], { label: string; icon: typeof Utensils }> = {
-    DINE_IN: { label: 'Comer aquí', icon: Utensils },
-    PICKUP: { label: 'Para llevar', icon: ShoppingBag },
-    DELIVERY: { label: 'A domicilio', icon: Bike },
+// Cada tipo con su color: se distingue desde lejos sin leer (mesa, para llevar, domicilio).
+const fulfillment: Record<
+    Order['fulfillmentType'],
+    { label: string; icon: typeof Utensils; tag: string }
+> = {
+    DINE_IN: { label: 'Comer aquí', icon: Utensils, tag: 'bg-[#EEF1F6] text-[#243556]' },
+    PICKUP: { label: 'Para llevar', icon: ShoppingBag, tag: 'bg-[#FFE9CC] text-[#8A4300]' },
+    DELIVERY: { label: 'A domicilio', icon: Bike, tag: 'bg-[#DDF3E6] text-[#14532D]' },
 }
+const TABLE_TAG = 'bg-[#1E40AF] text-white'
 
 const urgencyStyle: Record<
     Urgency,
@@ -82,6 +93,7 @@ function customerLabel(order: Order) {
 export function KitchenTicket({
     order,
     column,
+    currency = 'MXN',
     now,
     targetMinutes,
     isNew,
@@ -95,6 +107,8 @@ export function KitchenTicket({
 }: {
     order: Order
     column: KitchenColumn
+    /** Solo en Listos se ve el total del pedido, para cobrarlo al entregar. */
+    currency?: string
     now: number
     targetMinutes: number
     isNew: boolean
@@ -119,9 +133,14 @@ export function KitchenTicket({
     const customer = customerLabel(order)
     const saving = order.creationState === 'pending'
     const uncertain = order.creationState === 'uncertain'
-    const number = order.orderNumber > 0 ? `#${String(order.orderNumber).padStart(3, '0')}` : '#…'
+    // Tomado o movido sin internet: todavía no llega al servidor.
+    const unsent =
+        order.syncPending === true || (uncertain && order.provisionalNumber !== undefined)
+    const number = orderNumberLabel(order)
     const preparingFrom = column === 'preparing' ? preparingSince(order) : null
     const note = order.notes?.trim()
+    // Para llevar / domicilio: cuántos desechables sacar (aunque el cobro se haya quitado).
+    const toPack = order.table ? 0 : packagingCount(order.items)
 
     return (
         <article
@@ -142,17 +161,39 @@ export function KitchenTicket({
                     >
                         {number}
                     </button>
-                    {isNew && (
-                        <span className="ml-2 align-middle text-[11px] font-bold uppercase tracking-[.08em] text-[#2451C5]">
-                            Nuevo
+                    {unsent ? (
+                        <span
+                            data-cy="kitchen-ticket-unsent"
+                            title="Guardado en este dispositivo: se envía solo cuando vuelva el internet"
+                            className="ml-2 inline-flex items-center gap-1 align-middle text-[11px] font-bold uppercase tracking-[.08em] text-[#9A6500]"
+                        >
+                            <CloudOff className="size-3.5" aria-hidden="true" />
+                            Sin enviar
                         </span>
+                    ) : (
+                        isNew && (
+                            <span className="ml-2 align-middle text-[11px] font-bold uppercase tracking-[.08em] text-[#2451C5]">
+                                Nuevo
+                            </span>
+                        )
                     )}
-                    <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-sm font-semibold text-[#53647D]">
-                        <ModeIcon className="size-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
+                    <p
+                        data-cy="kitchen-ticket-mode"
+                        className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+                    >
+                        <span
+                            data-cy="kitchen-ticket-mode-tag"
+                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-base font-bold leading-6 ${order.table ? TABLE_TAG : mode.tag}`}
+                        >
+                            <ModeIcon className="size-5 shrink-0" aria-hidden="true" />
                             {order.table ? `Mesa ${order.table.number}` : mode.label}
-                            {customer && <span className="text-[#65738A]"> · {customer}</span>}
                         </span>
+                        {customer && (
+                            <span className="min-w-0 truncate text-sm font-semibold text-[#53647D]">
+                                <span className="sr-only"> · </span>
+                                {customer}
+                            </span>
+                        )}
                     </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -196,10 +237,33 @@ export function KitchenTicket({
                 ))}
             </ul>
 
+            {toPack > 0 && (
+                <p
+                    data-cy="kitchen-ticket-packaging"
+                    className="mx-3 mb-3 ml-5 flex items-center gap-2 rounded-lg bg-[#FFF1DC] px-3 py-2 text-sm font-bold leading-5 text-[#8A4300]"
+                >
+                    <Package className="size-4 shrink-0" aria-hidden="true" />
+                    Empacar {toPack} {toPack === 1 ? 'desechable' : 'desechables'}
+                </p>
+            )}
+
             {note && column !== 'ready' && (
                 <p className="mx-3 mb-3 ml-5 flex items-start gap-2 rounded-lg bg-[#FFF6DF] px-3 py-2 text-sm font-semibold leading-5 text-[#6E4B00]">
                     <StickyNote className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 break-words">{note}</span>
+                </p>
+            )}
+
+            {/* La copia guardada en el dispositivo no lleva montos: ahí no se muestra un $0. */}
+            {column === 'ready' && !order.deviceCopy && (
+                <p
+                    data-cy="kitchen-ticket-total"
+                    className="mx-3 mb-3 ml-5 flex items-baseline justify-between gap-3 rounded-lg bg-[#F3F6FB] px-3 py-2"
+                >
+                    <span className="text-sm font-semibold text-[#53647D]">Total del pedido</span>
+                    <span className="font-display text-xl font-bold tabular-nums tracking-[-.02em] text-[#12234A]">
+                        {formatMoney(order.total, currency)}
+                    </span>
                 </p>
             )}
 
@@ -214,12 +278,14 @@ export function KitchenTicket({
                         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                         Guardando orden…
                     </p>
-                ) : uncertain ? (
+                ) : uncertain && order.provisionalNumber === undefined ? (
                     <p
                         role="status"
                         className="flex min-h-12 items-center justify-center text-center text-sm font-semibold text-[#9A6500]"
                     >
-                        Sin confirmar · se reintenta sola
+                        {disabled
+                            ? 'Sin conexión · se envía sola al volver'
+                            : 'Sin confirmar · se reintenta sola'}
                     </p>
                 ) : action ? (
                     <button
@@ -246,7 +312,8 @@ export function KitchenTicket({
     )
 }
 
-function KitchenItem({ item, compact }: { item: Order['items'][number]; compact: boolean }) {
+/** Un renglón del pedido como lo lee cocina (también lo usa el detalle de solicitudes). */
+export function KitchenItem({ item, compact }: { item: Order['items'][number]; compact: boolean }) {
     const groups = groupOrderOptions(item.options)
     const extras = groups.filter((group) => !INFO_GROUPS.has(group.name))
     const info = groups.filter((group) => INFO_GROUPS.has(group.name))
@@ -261,6 +328,18 @@ function KitchenItem({ item, compact }: { item: Order['items'][number]; compact:
                     {item.productName ?? item.name ?? item.productId}
                 </span>
             </p>
+            {item.notes && (
+                <p className="mt-1 pl-7">
+                    <span
+                        data-cy="kitchen-item-note"
+                        className="inline-flex max-w-full items-start gap-1.5 rounded-md border border-[#F2B77E] bg-[#FFF1E3] px-2 py-0.5 text-sm font-extrabold uppercase tracking-[.02em] text-[#9A4A05]"
+                    >
+                        <MessageSquare className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                        <span className="sr-only">Comentario: </span>
+                        <span className="min-w-0 break-words">{item.notes}</span>
+                    </span>
+                </p>
+            )}
             {(removed.length > 0 || extras.length > 0) && (
                 <ul className="mt-1 space-y-0.5 pl-7">
                     {removed.map((ingredient) => (

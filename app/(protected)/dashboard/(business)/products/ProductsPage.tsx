@@ -28,6 +28,7 @@ import { DashboardErrorState } from '../../components/DashboardErrorState'
 import { ProductsSkeleton } from '../../components/DashboardSkeletons'
 import { EmptyState as DashboardEmptyState } from '../../components/EmptyState'
 import { useBusinessSettings } from '../../../create-menu/features/business-settings/useBusinessSettings'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 type StatusFilter = '' | 'true' | 'false'
 type Filters = {
@@ -121,7 +122,7 @@ export default function ProductsPage() {
         Math.ceil((catalog.data?.total ?? 0) / (catalog.data?.limit ?? 10)),
     )
     const initialLoading =
-        catalog.isLoading ||
+        (catalog.isLoading && !isFailing(catalog)) ||
         stats.isLoading ||
         analytics.bestSelling.isLoading ||
         analytics.mostRequested.isLoading ||
@@ -274,10 +275,9 @@ export default function ProductsPage() {
                     </button>
                 </div>
                 <ProductFilters value={filters} categories={categories} onChange={patchFilters} />
-                {catalog.isError ? (
+                {isFailing(catalog) ? (
                     <DashboardErrorState
-                        title="No pudimos cargar tus productos"
-                        description="No logramos consultar el catálogo de tu negocio. Inténtalo nuevamente para continuar administrándolo."
+                        screen="products"
                         onRetry={() => void catalog.refetch()}
                     />
                 ) : catalog.isLoading ? (

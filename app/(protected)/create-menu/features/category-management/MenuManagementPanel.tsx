@@ -14,6 +14,7 @@ import { useInventoryMutations } from '@/app/(protected)/dashboard/inventory/use
 import type { Menu, MenuCategory } from './menu.types'
 import type { useCategoryManagement } from './useCategoryManagement'
 import { AddProductModalSkeleton } from '../product-management/AddProductModalSkeleton'
+import type { ProductRecipeDraft } from '../product-management/AddProductModal'
 import { ComboManagerModalSkeleton } from '../product-management/ComboManagerModalSkeleton'
 import {
     useProductManagement,
@@ -34,6 +35,19 @@ import {
     MENU_DESCRIPTION_MAX_LENGTH,
     MENU_NAME_MAX_LENGTH,
 } from '../../description-limits'
+import {
+    PackagingPriceInput,
+    PackagingSetting,
+    parsePackagingInput,
+    usePackagingEnabled,
+} from '../packaging/PackagingSetting'
+import { imageUploadProblem, PRODUCT_IMAGE_MAX_MB } from '@/src/lib/uploads/imageFile'
+
+/** 8 → "8" · 7.5 → "7.50" */
+function formatPackaging(value: number | null | undefined) {
+    const amount = Number(value ?? 0)
+    return Number.isInteger(amount) ? String(amount) : amount.toFixed(2)
+}
 
 type MenuManagement = ReturnType<typeof useCategoryManagement>
 type ProductManagement = ReturnType<typeof useProductManagement>
@@ -132,11 +146,20 @@ function CategoryProducts({
     function saveProduct(
         values: ProductFormValues,
         setError: UseFormSetError<ProductFormValues>,
-        recipe: { ingredientId: string; quantity: number }[],
+        recipe: ProductRecipeDraft,
     ) {
         if (productManagement.createProduct.isPending || productManagement.updateProduct.isPending)
             return
         const onError = (error: unknown) => {
+            const imageProblem = imageUploadProblem(error, { maxMb: PRODUCT_IMAGE_MAX_MB })
+            if (imageProblem) {
+                setError('image', {
+                    type: 'server',
+                    message: `${imageProblem.title}. ${imageProblem.description}`,
+                })
+                notify.error(imageProblem)
+                return
+            }
             if (error instanceof ApiError) {
                 const priceError = productFieldError(error)
                 const description = errorMessage(error, 'Revisa los datos e inténtalo nuevamente.')
@@ -184,9 +207,13 @@ function CategoryProducts({
                 {
                     onSuccess: (product) => {
                         setEditingProduct(product)
-                        if (recipe.length === 0) return
+                        if (recipe.lines.length === 0 && recipe.templateIds.length === 0) return
                         inventory.recipe.mutate(
-                            { target: { kind: 'products', id: product.id }, lines: recipe },
+                            {
+                                target: { kind: 'products', id: product.id },
+                                lines: recipe.lines,
+                                templateIds: recipe.templateIds,
+                            },
                             {
                                 onError: () =>
                                     notify.error({
@@ -421,6 +448,7 @@ function CategoryProducts({
             <LazyAddProductModal
                 open={productModalOpen && !isComboProduct(editingProduct)}
                 categoryName={category.name}
+                categoryPackagingPrice={category.packagingPrice}
                 product={isComboProduct(editingProduct) ? null : editingProduct}
                 isSaving={
                     productManagement.createProduct.isPending ||
@@ -520,7 +548,10 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
     const [categoryFormOpen, setCategoryFormOpen] = useState(false)
     const [categoryName, setCategoryName] = useState('')
     const [categoryDescription, setCategoryDescription] = useState('')
+    const [categoryPackaging, setCategoryPackaging] = useState('')
     const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null)
+    const [editingPackaging, setEditingPackaging] = useState('')
+    const packagingEnabled = usePackagingEnabled()
     const [movingCategory, setMovingCategory] = useState<MenuCategory | null>(null)
     const [targetCategoryId, setTargetCategoryId] = useState('')
     const [draggedCategoryId, setDraggedCategoryId] = useState<string | null>(null)
@@ -579,16 +610,29 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
             })
             return
         }
+        const packagingPrice = parsePackagingInput(categoryPackaging)
+        if (packagingEnabled && packagingPrice === undefined) {
+            notify.warning({
+                title: 'Revisa el costo del desechable',
+                description: 'Escribe un monto como 5 o 7.50, o déjalo vacío si no cobra.',
+            })
+            return
+        }
         management.createCategory.mutate(
             {
                 menuId: selectedMenu.id,
-                input: { name: categoryName.trim(), description: categoryDescription.trim() },
+                input: {
+                    name: categoryName.trim(),
+                    description: categoryDescription.trim(),
+                    ...(packagingEnabled ? { packagingPrice } : {}),
+                },
             },
             {
                 onSuccess: () => {
                     setCategoryFormOpen(false)
                     setCategoryName('')
                     setCategoryDescription('')
+                    setCategoryPackaging('')
                 },
             },
         )
@@ -604,12 +648,21 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
             })
             return
         }
+        const packagingPrice = parsePackagingInput(editingPackaging)
+        if (packagingEnabled && packagingPrice === undefined) {
+            notify.warning({
+                title: 'Revisa el costo del desechable',
+                description: 'Escribe un monto como 5 o 7.50, o déjalo vacío si no cobra.',
+            })
+            return
+        }
         management.updateCategory.mutate(
             {
                 categoryId: editingCategory.id,
                 input: {
                     name: editingCategory.name.trim(),
                     description: editingCategory.description ?? '',
+                    ...(packagingEnabled ? { packagingPrice } : {}),
                 },
             },
             { onSuccess: () => setEditingCategory(null) },
@@ -737,6 +790,7 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                     <RefreshCw className="size-4" />
                 </button>
             </div>
+            {menus.length > 0 && <PackagingSetting />}
             {menusQuery.isError && (
                 <CreateMenuErrorState
                     title="No pudimos cargar tus menús"
@@ -909,6 +963,24 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                             {categoryDescription.length}/
                                             {CATEGORY_DESCRIPTION_MAX_LENGTH}
                                         </p>
+                                        {packagingEnabled && (
+                                            <div className="pb-1">
+                                                <label
+                                                    htmlFor="new-category-packaging"
+                                                    className="mb-1 block text-xs font-semibold text-[#243556]"
+                                                >
+                                                    Desechable por pieza{' '}
+                                                    <span className="font-normal text-[#8996A9]">
+                                                        (vacío = no cobra)
+                                                    </span>
+                                                </label>
+                                                <PackagingPriceInput
+                                                    id="new-category-packaging"
+                                                    value={categoryPackaging}
+                                                    onChange={setCategoryPackaging}
+                                                />
+                                            </div>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={saveCategory}
@@ -985,6 +1057,23 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                                     </p>
                                                                 )}
                                                                 <p className="mt-1 text-[11px] text-[#8996A9]">
+                                                                    {packagingEnabled &&
+                                                                        Number(
+                                                                            category.packagingPrice ??
+                                                                                0,
+                                                                        ) > 0 && (
+                                                                            <>
+                                                                                <span className="font-semibold text-[#8A4300]">
+                                                                                    Desechable $
+                                                                                    {formatPackaging(
+                                                                                        category.packagingPrice,
+                                                                                    )}
+                                                                                </span>
+                                                                                <span className="mx-1 text-[#C2CCDA]">
+                                                                                    ·
+                                                                                </span>
+                                                                            </>
+                                                                        )}
                                                                     {category.isActive
                                                                         ? 'Activa'
                                                                         : 'Inactiva'}{' '}
@@ -1025,11 +1114,18 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                                             <button data-tooltip="Edita esta categoría"
                                                                 type="button"
                                                                 aria-label={`Editar ${category.name}`}
-                                                                onClick={() =>
+                                                                onClick={() => {
                                                                     setEditingCategory({
                                                                         ...category,
                                                                     })
-                                                                }
+                                                                    setEditingPackaging(
+                                                                        category.packagingPrice
+                                                                            ? formatPackaging(
+                                                                                  category.packagingPrice,
+                                                                              )
+                                                                            : '',
+                                                                    )
+                                                                }}
                                                                 disabled={
                                                                     management.reorderCategories
                                                                         .isPending
@@ -1246,6 +1342,25 @@ export function MenuManagementPanel({ management }: { management: MenuManagement
                                 {(editingCategory.description ?? '').length}/
                                 {CATEGORY_DESCRIPTION_MAX_LENGTH}
                             </p>
+                            {packagingEnabled && (
+                                <div className="border-t border-[#E8EEF6] pt-4">
+                                    <label
+                                        htmlFor="edit-category-packaging"
+                                        className="mb-1 block text-sm font-semibold text-[#243556]"
+                                    >
+                                        Desechable por pieza para llevar
+                                    </label>
+                                    <p className="mb-2 text-xs leading-5 text-[#8996A9]">
+                                        Lo heredan todos sus productos. Déjalo vacío si esta
+                                        categoría no cobra desechable.
+                                    </p>
+                                    <PackagingPriceInput
+                                        id="edit-category-packaging"
+                                        value={editingPackaging}
+                                        onChange={setEditingPackaging}
+                                    />
+                                </div>
+                            )}
                         </>
                     )}
                 </div>

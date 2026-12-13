@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation'
 import { LoadingMenu } from './menu/[slug]/features/public-menu/LoadingMenu'
 import { ProtectedRouteLoading } from './(protected)/ProtectedRouteLoading'
+import { LoginSkeleton } from './auth/login/LoginSkeleton'
 
 function AuthRouteLoading() {
     return (
@@ -66,6 +67,7 @@ export default function AppRouteLoading() {
     if (pathname.startsWith('/dashboard') || pathname.startsWith('/create-menu')) {
         return <ProtectedRouteLoading />
     }
+    if (pathname === '/auth/login' || pathname.startsWith('/auth/login/')) return <LoginSkeleton />
     if (pathname.startsWith('/auth/')) return <AuthRouteLoading />
     if (
         pathname.startsWith('/menu/') ||

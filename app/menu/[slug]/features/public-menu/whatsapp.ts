@@ -90,8 +90,8 @@ export function createWhatsAppOrderMessage({
         `Modalidad: ${fulfillmentLabels[fulfillmentType]}`,
         ...(delivery
             ? [
-                  `Dirección: ${delivery.address}`,
-                  `Colonia: ${delivery.neighborhood}`,
+                  ...(delivery.address ? [`Dirección: ${delivery.address}`] : []),
+                  ...(delivery.neighborhood ? [`Colonia: ${delivery.neighborhood}`] : []),
                   ...(delivery.reference ? [`Referencia: ${delivery.reference}`] : []),
                   `Ubicación: https://www.google.com/maps?q=${delivery.latitude},${delivery.longitude}`,
                   `Pago: ${delivery.paymentNote}`,

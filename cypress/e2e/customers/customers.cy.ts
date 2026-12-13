@@ -210,11 +210,11 @@ describe('Clientes · gestión completa', () => {
         cy.get('button[type="submit"]').click()
         cy.contains('El nombre es obligatorio').should('be.visible')
         cy.get('input[placeholder="Nombre"]').type('Cliente inválido')
-        cy.get('input[placeholder="Teléfono"]').type('123')
+        cy.get('input[placeholder="Teléfono (10 dígitos)"]').type('123')
         cy.get('button[type="submit"]').click()
         cy.contains('El teléfono debe contener exactamente 10 números').should('be.visible')
 
-        cy.get('input[placeholder="Teléfono"]').clear().type('6629876543')
+        cy.get('input[placeholder="Teléfono (10 dígitos)"]').clear().type('6629876543')
         cy.get('button[type="submit"]').click()
         cy.wait('@createCustomer').then(({ request }) => {
             expect(request.body).to.deep.equal({ name: 'Cliente inválido', phone: '6629876543' })
@@ -234,7 +234,7 @@ describe('Clientes · gestión completa', () => {
         cy.get('input[placeholder="Nombre"]')
             .and('have.attr', 'maxlength', '20')
         cy.get('#customer-name-counter').should('contain', '20/20')
-        cy.get('input[placeholder="Teléfono"]').type('6629876543')
+        cy.get('input[placeholder="Teléfono (10 dígitos)"]').type('6629876543')
         cy.get('button[type="submit"]').click()
         cy.wait('@createCustomer').its('request.body.name').should('have.length', 20)
     })
@@ -247,7 +247,7 @@ describe('Clientes · gestión completa', () => {
 
         cy.contains('button', 'Nuevo cliente').click()
         cy.get('input[placeholder="Nombre"]').type('Cliente duplicado')
-        cy.get('input[placeholder="Teléfono"]').type('6681234567')
+        cy.get('input[placeholder="Teléfono (10 dígitos)"]').type('6681234567')
         cy.get('button[type="submit"]').click()
         cy.wait('@duplicateCustomer')
         cy.contains('Este teléfono ya pertenece a otro cliente de este negocio.')
@@ -273,7 +273,7 @@ describe('Clientes · gestión completa', () => {
         cy.get('button[aria-label="Acciones de Ana García"]').click()
         cy.contains('[role="menuitem"]', 'Editar cliente').click()
         cy.get('input[placeholder="Nombre"]').clear().type('Ana García Actualizada')
-        cy.get('input[placeholder="Teléfono"]').clear().type('6689998877')
+        cy.get('input[placeholder="Teléfono (10 dígitos)"]').clear().type('6689998877')
         cy.get('button[type="submit"]').click()
         cy.wait('@updateCustomer').then(({ request }) => {
             expect(request.body).to.deep.equal({

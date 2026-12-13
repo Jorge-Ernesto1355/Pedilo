@@ -166,9 +166,24 @@ export const KITCHEN_STAGE_LABEL: Record<KitchenColumn | KitchenActionTarget, st
  */
 export const MIN_PREPARING_BEFORE_QUEUE_MS = 60_000
 
+/**
+ * Listos que nadie marcó como entregados: pasado este tiempo se dan por entregados solos y
+ * salen del tablero (siguen en el historial).
+ */
+export const READY_AUTO_HAND_OVER_MS = 5 * 60_000
+
+/** ¿Ya pasó el tiempo para darlo por entregado solo? Los de domicilio siguen su propio flujo. */
+export function shouldAutoHandOver(order: Order, now: number) {
+    return (
+        columnOf(order) === 'ready' &&
+        canAdvanceOnBoard(order, 'ready') &&
+        now - readySince(order) >= READY_AUTO_HAND_OVER_MS
+    )
+}
+
 /** ¿Este pedido puede avanzar desde el tablero? (botón o cola) */
 export function canAdvanceOnBoard(order: Order, column: KitchenColumn) {
-    if (order.creationState) return false
+    if (!canMoveUnconfirmed(order)) return false
     // A domicilio sale de Listos con el flujo del repartidor, no con "Entregar".
     if (column === 'ready' && order.fulfillmentType === 'DELIVERY') return false
     return true
@@ -191,4 +206,144 @@ export function buildActionQueue(
         }
     }
     return queue
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arrastrar y soltar. Solo se avanza o regresa una etapa a la vez (el backend aplica las mismas
+// reglas). Entregar sigue siendo con su botón: soltar no saca pedidos del tablero.
+
+/** Estado que guarda cada columna al recibir un pedido arrastrado. */
+export const KITCHEN_COLUMN_STATUS: Record<KitchenColumn, Order['status']> = {
+    incoming: 'PENDING',
+    preparing: 'PREPARING',
+    ready: 'READY',
+}
+
+/** Entregas a domicilio ya pedidas o en curso: el repartidor ya cuenta con el pedido. */
+const ACTIVE_DISPATCH = new Set(['PENDING', 'ACCEPTED', 'PICKED_UP'])
+
+export type KitchenDropRule =
+    | { allowed: true; kind: 'reorder' }
+    | { allowed: true; kind: 'move'; status: Order['status']; back: boolean }
+    | { allowed: false; reason: string }
+
+/** ¿Se puede soltar este pedido en `to`? Misma columna: reordenar prioridades. */
+export function kitchenDropRule(
+    order: Order,
+    from: KitchenColumn,
+    to: KitchenColumn,
+): KitchenDropRule {
+    if (from === to) return { allowed: true, kind: 'reorder' }
+    const step = KITCHEN_COLUMNS.indexOf(to) - KITCHEN_COLUMNS.indexOf(from)
+    if (Math.abs(step) !== 1)
+        return {
+            allowed: false,
+            reason:
+                step > 0
+                    ? `Primero pasa por ${KITCHEN_STAGE_LABEL.preparing}`
+                    : `Regrésalo primero a ${KITCHEN_STAGE_LABEL.preparing}`,
+        }
+    const back = step < 0
+    if (back && order.dispatch && ACTIVE_DISPATCH.has(order.dispatch.status))
+        return { allowed: false, reason: 'Ya tiene una entrega a domicilio en curso' }
+    return { allowed: true, kind: 'move', status: KITCHEN_COLUMN_STATUS[to], back }
+}
+
+/** ¿Se puede tomar esta tarjeta para arrastrarla? */
+export function canDragOnBoard(order: Order) {
+    return canMoveUnconfirmed(order)
+}
+
+/**
+ * Una orden que aún no entra al servidor solo se mueve si se tomó sin internet (tiene número
+ * temporal): sus movimientos esperan y se envían en cuanto entre. Las demás esperan su envío.
+ */
+function canMoveUnconfirmed(order: Order) {
+    return !order.creationState || order.provisionalNumber !== undefined
+}
+
+// ---------------------------------------------------------------------------------------------
+// Orden manual dentro de cada columna (prioridades de cocina). Se guarda en el dispositivo, como
+// los tiempos objetivo. Lo que no tiene lugar guardado (pedidos nuevos, movidos con botón o desde
+// otra pantalla) va al final, en orden de llegada: así un pedido nuevo nunca se cuela delante.
+
+export type KitchenManualOrder = Record<KitchenColumn, string[]>
+
+export const EMPTY_MANUAL_ORDER: KitchenManualOrder = { incoming: [], preparing: [], ready: [] }
+
+export function kitchenOrderKey(businessId: string) {
+    return `pedilo:kitchen-order:${businessId}`
+}
+
+export function sanitizeManualOrder(value: unknown): KitchenManualOrder {
+    const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+    const result: KitchenManualOrder = { incoming: [], preparing: [], ready: [] }
+    for (const column of KITCHEN_COLUMNS) {
+        const list = source[column]
+        if (Array.isArray(list))
+            result[column] = [...new Set(list.filter((id): id is string => typeof id === 'string'))]
+    }
+    return result
+}
+
+/** Aplica el orden manual sobre columnas ya en FIFO (el FIFO desempata lo que no tiene lugar). */
+export function applyManualOrder(
+    columns: KitchenBoardColumns,
+    manual: KitchenManualOrder,
+): KitchenBoardColumns {
+    const result = { ...columns }
+    for (const column of KITCHEN_COLUMNS) {
+        const list = manual[column]
+        if (list.length === 0) continue
+        const rank = new Map(list.map((id, index) => [id, index]))
+        result[column] = columns[column]
+            .map((order, fifo) => ({ order, fifo, rank: rank.get(order.id) ?? Infinity }))
+            .sort((left, right) => left.rank - right.rank || left.fifo - right.fifo)
+            .map((entry) => entry.order)
+    }
+    return result
+}
+
+/** Coloca `orderId` en `index` de la columna, tomando como base lo que se ve ahora. */
+export function placeInColumn(
+    manual: KitchenManualOrder,
+    visible: Order[],
+    column: KitchenColumn,
+    orderId: string,
+    index: number,
+): KitchenManualOrder {
+    const ids = visible.map((order) => order.id).filter((id) => id !== orderId)
+    ids.splice(Math.max(0, Math.min(index, ids.length)), 0, orderId)
+    return { ...manual, [column]: ids }
+}
+
+/**
+ * Quita el lugar guardado de un pedido en una columna: al llegar a ella (con botón, Enter u otra
+ * pantalla) va al final. Su lugar en la columna de origen se conserva: si el cambio falla o se
+ * deshace, vuelve exactamente a donde estaba.
+ */
+export function forgetPlace(
+    manual: KitchenManualOrder,
+    column: KitchenColumn,
+    orderId: string,
+): KitchenManualOrder {
+    if (!manual[column].includes(orderId)) return manual
+    return { ...manual, [column]: manual[column].filter((id) => id !== orderId) }
+}
+
+/** Olvida los pedidos que ya salieron del tablero. */
+export function pruneManualOrder(
+    manual: KitchenManualOrder,
+    onBoard: ReadonlySet<string>,
+): KitchenManualOrder {
+    let changed = false
+    const result = { ...manual }
+    for (const column of KITCHEN_COLUMNS) {
+        const kept = manual[column].filter((id) => onBoard.has(id))
+        if (kept.length !== manual[column].length) {
+            result[column] = kept
+            changed = true
+        }
+    }
+    return changed ? result : manual
 }

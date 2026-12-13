@@ -315,7 +315,7 @@ describe('E2E completo: crear catálogo y ordenar desde Pedidos', () => {
 
         cy.contains('Todos son opcionales.').should('be.visible')
         cy.get('input[role="combobox"][aria-controls="customer-suggestions"]').type('Juan E2E')
-        cy.get('input[autocomplete="tel"]').type('6681234567')
+        cy.get('input[autocomplete="tel-national"]').type('6681234567')
         cy.get('textarea').type('Sin cebolla')
         cy.contains('button', 'Crear orden').click()
         cy.get('[role="dialog"][aria-labelledby="new-restaurant-order-title"]').should('not.exist')

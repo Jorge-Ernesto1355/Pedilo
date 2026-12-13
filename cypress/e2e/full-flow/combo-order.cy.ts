@@ -1,3 +1,4 @@
+import { acceptCustomerRequest, assertOrderAwaitingReview } from '../../support/orderRequests'
 import {
     configureWhatsapp,
     createBusiness,
@@ -72,17 +73,16 @@ describe('Flujo local · combo con opciones, pedido público y dashboard', () =>
                 cy.contains('button', 'Agregar al pedido').click()
             })
             cy.contains('button', 'Ver mi pedido').click()
-            cy.get('#customer-name').type(customer)
-            cy.get('#customer-phone').type('669-555-0143')
+            cy.get('#customer-name').clear().type(customer)
+            cy.get('#customer-phone').clear().type('669-555-0143')
             cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
             cy.wait('@createOrder').then(({ request, response }) => {
                 expect(response?.statusCode).to.be.oneOf([200, 201])
                 expect(request.body.items).to.have.length(1)
                 expect(request.body.items[0].comboChoiceIds).to.have.length(1)
             })
-            cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
-                .should('be.visible')
-                .and('contain', '¡Tu pedido está listo!')
+            assertOrderAwaitingReview()
+            acceptCustomerRequest(customer)
 
             // Dueño: la orden aparece en el dashboard con el combo y la opción elegida.
             cy.visit('/dashboard/orders?vista=historial')

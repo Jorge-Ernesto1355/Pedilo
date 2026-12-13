@@ -257,7 +257,7 @@ describe('Lealtad · comanda', () => {
                     .contains('button', 'Agregar al carrito')
                     .click()
                 cy.contains('button', /^\s*Continuar\s*(Enter)?\s*$/).click()
-                cy.get('input[autocomplete="tel"]').type(customer.phone)
+                cy.get('input[autocomplete="tel-national"]').type(customer.phone)
                 cy.get('[data-cy="new-order-loyalty-reward"]').should('contain', '20% de descuento')
                 cy.get('[data-cy="new-order-apply-reward"]').check()
                 cy.intercept('POST', '**/orders/restaurant').as('create')

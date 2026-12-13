@@ -82,8 +82,8 @@ function openOrder() {
     cy.get('[role="dialog"][aria-labelledby="order-title"]')
         .should('be.visible')
         .within(() => {
-            cy.get('#customer-name').type('Cliente E2E')
-            cy.get('#customer-phone').type('669-123-4567')
+            cy.get('#customer-name').clear().type('Cliente E2E')
+            cy.get('#customer-phone').clear().type('669-123-4567')
         })
 }
 
@@ -169,7 +169,7 @@ describe('Catálogo público · cambios de disponibilidad y precio', () => {
         serverPrice = 35
         cy.contains('button', 'Confirmar pedido').click()
         cy.wait('@createOrder')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]')
             .should('be.visible')
             .and('contain', '¡Tu pedido está listo!')
     })

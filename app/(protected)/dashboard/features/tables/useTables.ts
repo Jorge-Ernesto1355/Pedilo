@@ -6,8 +6,10 @@ import {
     useMutation,
     useQuery,
     useQueryClient,
+    type QueryClient,
 } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
+import type { Order, OrdersResponse } from '@/src/lib/api/order-types'
 import {
     attendTableCall,
     closeTableSession,
@@ -27,6 +29,7 @@ import {
     verifyTableSession,
     type DiningTable,
     type TableInput,
+    type TableSession,
     type TablesBatchInput,
 } from './tablesApi'
 
@@ -40,7 +43,6 @@ export function useTables() {
     return useQuery({
         queryKey: tablesQueryKey(businessId),
         queryFn: listTables,
-        retry: 1,
         refetchInterval: TABLES_REFRESH_MS,
     })
 }
@@ -56,7 +58,6 @@ export function useTable(tableId: string) {
     return useQuery({
         queryKey: tableQueryKey(businessId, tableId),
         queryFn: () => getTable(tableId),
-        retry: 1,
         refetchInterval: TABLES_REFRESH_MS,
     })
 }
@@ -70,7 +71,6 @@ export function useTableDaySummary(tableId: string, date: string | undefined) {
     return useQuery({
         queryKey: ['table', 'day', businessId ?? 'none', tableId, date ?? 'today'],
         queryFn: () => getTableDaySummary(tableId, date),
-        retry: 1,
         placeholderData: keepPreviousData,
         // Hoy cambia solo (la cuenta se cierra, entran pedidos); un día pasado ya no.
         refetchInterval: (current) => (current.state.data?.isToday === false ? false : 30_000),
@@ -78,8 +78,82 @@ export function useTableDaySummary(tableId: string, date: string | undefined) {
 }
 
 /** Abrir y cerrar (cobrar) la cuenta de una mesa. */
+/** Pedidos de una cuenta de mesa, como los pide el detalle de la mesa. */
+export function tableSessionOrdersParams(sessionId: string) {
+    return { page: 1, limit: 100, tableSessionId: sessionId }
+}
+
+/**
+ * Cambia la cuenta de una mesa en la caché (detalle y cuadrícula) sin esperar a recargar: así
+ * la mesa se ve ocupada en cuanto el servidor responde, sin un instante de "libre" en medio.
+ */
+export function patchTableSession(
+    client: QueryClient,
+    businessId: string | null | undefined,
+    tableId: string,
+    update: (session: TableSession | null) => TableSession | null,
+) {
+    client.setQueryData<DiningTable>(tableQueryKey(businessId, tableId), (table) =>
+        table ? { ...table, session: update(table.session) } : table,
+    )
+    client.setQueryData<DiningTable[]>(tablesQueryKey(businessId), (tables) =>
+        tables?.map((table) =>
+            table.id === tableId ? { ...table, session: update(table.session) } : table,
+        ),
+    )
+}
+
+/** Deja lista la lista de pedidos de una cuenta recién abierta (sin esqueleto de carga). */
+export function seedTableSessionOrders(
+    client: QueryClient,
+    businessId: string | null | undefined,
+    sessionId: string,
+    orders: Order[],
+) {
+    const params = tableSessionOrdersParams(sessionId)
+    const key = ['orders', businessId, params]
+    if (client.getQueryData(key)) return
+    client.setQueryData<OrdersResponse>(key, {
+        orders,
+        page: params.page,
+        limit: params.limit,
+        total: orders.length,
+    })
+}
+
+/** Un pedido del mesero ya confirmado: abre la cuenta si estaba libre y suma a su total. */
+export function addConfirmedOrderToTable(
+    client: QueryClient,
+    businessId: string | null | undefined,
+    order: Order,
+) {
+    const tableId = order.table?.id
+    const sessionId = order.tableSessionId
+    if (!tableId || !sessionId) return
+    patchTableSession(client, businessId, tableId, (session) => {
+        if (!session)
+            return {
+                id: sessionId,
+                openedAt: order.createdAt ?? new Date().toISOString(),
+                pendingApprovalCount: 0,
+                inKitchenCount: 1,
+                acceptedCount: 1,
+                acceptedTotal: order.total,
+            }
+        if (session.id !== sessionId) return session
+        return {
+            ...session,
+            inKitchenCount: session.inKitchenCount + 1,
+            acceptedCount: session.acceptedCount + 1,
+            acceptedTotal: session.acceptedTotal + order.total,
+        }
+    })
+    seedTableSessionOrders(client, businessId, sessionId, [order])
+}
+
 export function useTableSessionMutations(tableId: string) {
     const client = useQueryClient()
+    const businessId = useAuthStore((state) => state.user?.businessId)
     const refresh = () => {
         void client.invalidateQueries({ queryKey: ['tables'] })
         void client.invalidateQueries({ queryKey: ['table-alerts'] })
@@ -88,7 +162,16 @@ export function useTableSessionMutations(tableId: string) {
         void client.invalidateQueries({ queryKey: ['orders'] })
     }
     return {
-        open: useMutation({ mutationFn: () => openTableSession(tableId), onSuccess: refresh }),
+        // Optimista: mientras se abre, el detalle ya la muestra ocupada (`open.isPending`); al
+        // responder, la cuenta real entra a la caché antes de recargar.
+        open: useMutation({
+            mutationFn: () => openTableSession(tableId),
+            onSuccess: (session) => {
+                patchTableSession(client, businessId, tableId, (current) => current ?? session)
+                seedTableSessionOrders(client, businessId, session.id, [])
+                refresh()
+            },
+        }),
         close: useMutation({ mutationFn: () => closeTableSession(tableId), onSuccess: refresh }),
         verify: useMutation({ mutationFn: () => verifyTableSession(tableId), onSuccess: refresh }),
     }
@@ -106,7 +189,6 @@ export function usePastTableSessions(tableId: string, enabled: boolean) {
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (page) => page.nextCursor ?? undefined,
         enabled,
-        retry: 1,
         staleTime: 60_000,
     })
 }

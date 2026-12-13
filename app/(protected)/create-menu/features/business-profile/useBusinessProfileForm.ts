@@ -4,11 +4,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { businessProfileSchema, type BusinessProfileValues } from './businessProfile.schema'
 
+// Vacío: los ejemplos van como placeholder. Antes eran valores reales y quien no tocaba la URL
+// creaba su negocio en "la-esquina" (y un negocio sin descripción se llenaba con la del ejemplo).
 export const defaultBusinessProfileValues: BusinessProfileValues = {
-    businessName: 'La Esquina',
-    slug: "la-esquina",
-    location: 'Culiacán, Sinaloa',
-    description: 'Hamburguesas, wings y papas hechas para compartir.',
+    businessName: '',
+    slug: '',
+    location: '',
+    description: '',
     businessHours: {
         days: [
             { key: 'mon', label: 'Lun', enabled: true },

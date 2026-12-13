@@ -36,3 +36,21 @@ afterEach(() => {
 });
 
 window.scrollTo = () => undefined;
+
+// jsdom no trae IntersectionObserver: nada "entra en pantalla" salvo que la prueba instale el
+// suyo (vi.stubGlobal), como hace recipe-prefetch.
+if (typeof window.IntersectionObserver === "undefined") {
+  class NeverIntersectingObserver {
+    readonly root = null;
+    readonly rootMargin = "0px";
+    readonly thresholds = [0];
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+  window.IntersectionObserver = NeverIntersectingObserver as unknown as typeof IntersectionObserver;
+  globalThis.IntersectionObserver = window.IntersectionObserver;
+}

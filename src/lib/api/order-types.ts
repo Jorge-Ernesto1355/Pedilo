@@ -12,13 +12,16 @@ export const ORDER_STATUSES = [
 ] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export type OrderSource = 'PUBLIC' | 'RESTAURANT'
+/** Bandeja de solicitudes de clientes en cocina: por aceptar o ya respondidas. */
+export type OrderRequestsView = 'pending' | 'approved' | 'rejected'
 export type OrderFulfillmentType = 'DINE_IN' | 'PICKUP' | 'DELIVERY'
 /** El pedido manual del restaurante y la edición no manejan domicilio. */
 export type RestaurantFulfillmentType = Exclude<OrderFulfillmentType, 'DELIVERY'>
 /** Snapshot de entrega de un pedido a domicilio (distancia y envío calculados por el servidor). */
 export type OrderDeliverySnapshot = {
-    address: string
-    /** Null solo en pedidos creados antes de existir el campo. */
+    /** Null si el cliente solo marcó el pin en el mapa. */
+    address: string | null
+    /** Null si el cliente no la escribió (o en pedidos anteriores al campo). */
     neighborhood: string | null
     reference: string | null
     latitude: number
@@ -93,6 +96,10 @@ export type OrderItem = {
     }>
     /** "Sin cebolla": ingredientes de la receta que se quitaron en este renglón. */
     removedIngredients?: OrderItemRemovedIngredient[]
+    /** Comentario de cocina del renglón ("semi dorado"). */
+    notes?: string | null
+    /** Desechable por pieza que aplicaba al pedirse (0 en mesa o sin cobro). */
+    packagingUnitPrice?: number
 }
 export type OrderItemRemovedIngredient = { ingredientId: string; name: string }
 export type OrderStatusHistory = { id?: string; status: OrderStatus; createdAt: string }
@@ -112,8 +119,12 @@ export type Order = {
     fulfillmentType: OrderFulfillmentType
     paymentMethod?: OrderPaymentMethod
     transferCard?: TransferCardSnapshot
-    /** Envío (solo a domicilio). `total` es solo la comida. */
+    /** Envío (solo a domicilio). `total` es la comida más desechables, sin envío. */
     deliveryFee?: number
+    /** Desechables cobrados (para llevar / domicilio). Ya van incluidos en `total`. */
+    packagingFee?: number
+    /** El personal quitó el cobro de desechables; la cocina igual los empaca. */
+    packagingWaived?: boolean
     delivery?: OrderDeliverySnapshot | null
     /** Solo transferencias: cuándo el restaurante marcó el pago como recibido. */
     transferConfirmedAt?: string | null
@@ -127,6 +138,15 @@ export type Order = {
     statusOptimistic?: boolean
     /** Client-only state for a restaurant order while the create request is unresolved. */
     creationState?: 'pending' | 'uncertain'
+    /**
+     * Client-only: número temporal ("T-3") de una orden que espera conexión para enviarse. El
+     * número oficial lo pone el servidor al recibirla.
+     */
+    provisionalNumber?: number
+    /** Client-only: la cocina lo movió sin internet y el cambio aún no se envía. */
+    syncPending?: boolean
+    /** Client-only: viene de la copia del tablero guardada en el dispositivo (sin montos). */
+    deviceCopy?: boolean
     createdAt?: string
     updatedAt?: string
     version?: number
@@ -138,6 +158,11 @@ export type Order = {
     loyaltyStamp?: OrderLoyaltyStamp | null
     /** Solo al crear un pedido público que creó un cliente NUEVO: llave de su tarjeta. */
     loyaltyCardToken?: string
+    /**
+     * Solo al crear un pedido del menú público (link): llave con la que el cliente sigue su
+     * solicitud (en revisión, aceptada o rechazada). El personal nunca la recibe.
+     */
+    trackingToken?: string
     /** Servicio en mesa: mesa donde se sirve (null en pedidos normales). */
     table?: { id: string; number: number } | null
     tableSessionId?: string | null
@@ -145,7 +170,7 @@ export type Order = {
     dinerSessionId?: string | null
     approvedAt?: string | null
     rejectedAt?: string | null
-    /** Motivo opcional que dio el mesero al rechazar (lo ve el comensal). */
+    /** Motivo que dio el restaurante al rechazar (lo ve el cliente). */
     rejectedReason?: string | null
     cancelledAt?: string | null
     /** Motivo opcional que dio el personal al cancelar (p. ej. al quitarlo de la cuenta). */
@@ -223,8 +248,9 @@ export type CreateOrderPayload = {
     acceptPriceChange?: boolean
     /** Solo pedidos a domicilio. Distancia y envío los calcula el servidor. */
     delivery?: {
-        address: string
-        neighborhood: string
+        /** Opcionales: el pin (latitude/longitude) es lo único obligatorio. */
+        address?: string
+        neighborhood?: string
         reference?: string
         latitude: number
         longitude: number
@@ -241,6 +267,8 @@ export type RestaurantOrderItemPayload = {
     comboChoiceIds?: string[]
     /** Ingredientes de la receta del producto que se quitan en este renglón. */
     removedIngredientIds?: string[]
+    /** Comentario de cocina del renglón ("semi dorado"), máximo 50 caracteres. */
+    notes?: string
 }
 export type CreateRestaurantOrderPayload = {
     customerName?: string
@@ -252,12 +280,15 @@ export type CreateRestaurantOrderPayload = {
     loyaltyRewardId?: string
     /** Pedido del mesero para una mesa: entra aceptado a su cuenta. */
     tableId?: string
+    /** Para llevar: el personal quita el cobro de desechables. */
+    packagingWaived?: boolean
 }
 export type UpdateOrderPayload = {
     expectedVersion: number
     customerId?: string | null
     fulfillmentType?: RestaurantFulfillmentType
     paymentMethod?: OrderPaymentMethod
+    packagingWaived?: boolean
     items: Array<{
         id?: string
         productId: string

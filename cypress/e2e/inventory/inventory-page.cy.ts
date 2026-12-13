@@ -106,7 +106,7 @@ describe('Inventario · lista y estados', () => {
         cy.then(() => installInventoryApi(state))
         cy.visit('/dashboard/inventory')
 
-        cy.contains('No pudimos cargar tu inventario', { timeout: 15_000 }).should('be.visible')
+        cy.contains('No pudimos contar tu inventario', { timeout: 15_000 }).should('be.visible')
         cy.then(() => {
             state.failList = false
         })

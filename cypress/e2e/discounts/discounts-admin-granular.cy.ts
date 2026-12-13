@@ -63,14 +63,15 @@ describe('Descuentos · administración granular', () => {
 
     it('ADM-02: muestra error amigable y permite reintentar la consulta', () => {
         cy.intercept('GET', '**/api/v1/businesses/mine/menus', { statusCode: 200, body: { menus: [menu] } })
-        // Cypress evalúa los intercepts en orden inverso: el de éxito va primero y el 500 (una sola vez) al final.
+        // Cypress evalúa los intercepts en orden inverso: el de éxito va primero y el 500 al final.
+        // El panel reintenta solo 4 veces un 500 (src/lib/retry/retryPolicy.ts) antes de mostrar el error. Falla la petición inicial y sus 4 reintentos.
         cy.intercept({ method: 'GET', url: /\/businesses\/[^/]+\/discounts\/?(?:\?.*)?$/ }, { statusCode: 200, body: { discounts: [activeDiscount('discount-retry-e2e', 'Descuento recuperado', 'PERCENT', 10)] } }).as('discountsRetry')
-        cy.intercept({ method: 'GET', url: /\/businesses\/[^/]+\/discounts\/?(?:\?.*)?$/, times: 1 }, { statusCode: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } } }).as('discountsFail')
+        cy.intercept({ method: 'GET', url: /\/businesses\/[^/]+\/discounts\/?(?:\?.*)?$/, times: 5 }, { statusCode: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } } }).as('discountsFail')
         cy.visit('/dashboard/discounts')
         cy.location('pathname').should('eq', '/dashboard/discounts')
         cy.wait('@discountsFail')
-        cy.get('[role="alert"]').should('contain', 'No pudimos cargar tus descuentos')
-        cy.contains('Reintentar').click()
+        cy.get('[data-error-screen="discounts"]', { timeout: 20_000 }).should('contain', 'Tus descuentos no cargaron')
+        cy.contains('button', 'Intentar de nuevo').click()
         cy.wait('@discountsRetry')
         cy.contains('Descuento recuperado').should('be.visible')
     })

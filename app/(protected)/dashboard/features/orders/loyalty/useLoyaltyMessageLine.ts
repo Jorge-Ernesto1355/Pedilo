@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { loyaltyCardLink, loyaltyProgressLine } from '@/app/components/loyalty/loyaltyMessages'
-import { getLoyaltyCard, listLoyaltyCards } from '@/app/components/loyalty/loyaltyOwnerApi'
+import { findLoyaltyCardBatched, getLoyaltyCard } from '@/app/components/loyalty/loyaltyOwnerApi'
 import { displayedStamps } from '@/app/components/loyalty/loyaltyStorage'
 import { useLoyaltyProgram } from '../../customers/loyalty/useCustomerLoyalty'
 
@@ -16,8 +16,21 @@ export function useLoyaltyMessageLine(customerId: string | null | undefined) {
     const query = useQuery({
         queryKey: ['loyalty', 'message-line', customerId],
         queryFn: async () => {
-            const list = await listLoyaltyCards({ customerIds: [customerId!], limit: 1 })
-            if (list.cards.length === 0) return null
+            // Las búsquedas de todas las tarjetas a la vista salen en una sola consulta.
+            const { card: found, stampsRequired } = await findLoyaltyCardBatched(customerId!)
+            if (!found) return null
+            // Si la lista ya trae el token, el progreso sale de ella sin pedir el detalle.
+            if (found.cardToken)
+                return loyaltyProgressLine(
+                    displayedStamps({
+                        stampsCount: found.stampsCount,
+                        cyclesCompleted: found.cyclesCompleted,
+                        stampsRequired,
+                        rewardAvailable: found.availableRewards > 0,
+                    }),
+                    stampsRequired,
+                    loyaltyCardLink(found.cardToken),
+                )
             const detail = await getLoyaltyCard(customerId!)
             const rewardAvailable = detail.rewards.some((reward) => reward.status === 'AVAILABLE')
             return loyaltyProgressLine(

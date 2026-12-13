@@ -178,8 +178,8 @@ describe('Pedido público visible en el dashboard', () => {
 
         cy.contains('button', 'Agregar al carrito').click()
         cy.contains('button', 'Ver mi pedido').click()
-        cy.get('#customer-name').type('María López')
-        cy.get('#customer-phone').type('669-555-1234')
+        cy.get('#customer-name').clear().type('María López')
+        cy.get('#customer-phone').clear().type('669-555-1234')
         cy.get('#order-notes').type('Entregar en recepción')
         cy.contains('button', 'Confirmar pedido').click()
         cy.wait('@createPublicOrder')

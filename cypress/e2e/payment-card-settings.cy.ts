@@ -40,7 +40,8 @@ describe('Tarjeta para transferencias · ajustes', () => {
         revealPaymentCard()
         cy.get('[data-cy="payment-card-skeleton"]').should('be.visible')
         cy.wait('@paymentCardFailure')
-        cy.get('[data-cy="payment-card-load-error"]').should('contain', 'no se cargó correctamente')
+        // El 500 se reintenta solo 4 veces (src/lib/retry/retryPolicy.ts) antes de mostrar el error.
+        cy.get('[data-cy="payment-card-load-error"]', { timeout: 20_000 }).should('contain', 'no se cargó correctamente')
         cy.get('[data-cy="payment-card-retry"]').should('be.visible')
     })
 

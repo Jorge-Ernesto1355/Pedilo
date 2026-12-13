@@ -10,12 +10,15 @@ import { SalesKpiCard } from '../dashboard-sales/SalesKpiCard'
 import { AverageTicketKpiCard } from '../dashboard-sales/AverageTicketKpiCard'
 import { useAverageTicketData } from '../dashboard-sales/useAverageTicketData'
 import { useSeedServerKpis } from './useSeedServerKpis'
-import { GoogleReviewsStatsCard } from './GoogleReviewsStatsCard'
+import { CustomerFeedbackCard } from '../customer-feedback/CustomerFeedbackCard'
 import { MenuVisitsCard } from './MenuVisitsCard'
 import { NextAchievementStrip } from '../achievements/NextAchievementStrip'
 import { DeferredDashboardModule, DeferredDashboardCardFallback } from './DeferredDashboardModule'
 import type { DateRange, SalesPeriod } from '../dashboard-data/dashboardData.types'
 import type { OverviewInitialData } from './getOverviewInitialData'
+import { SetupProgressCard } from '../setup/SetupProgressCard'
+import { DashboardErrorState } from '../../components/DashboardErrorState'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 const LazyTrendModule = lazy(() => import('./OverviewTrendModule'))
 const LazyBestSellersModule = lazy(() => import('./OverviewBestSellersModule'))
@@ -58,6 +61,9 @@ export function DashboardOverviewProgressive({
                 <DateRangeFilter value={range} onChange={setRange} label="Periodo del dashboard" />
             </header>
 
+            {/* Mientras falten pasos para vender, lo primero es seguir configurando. */}
+            <SetupProgressCard />
+
             {/* El encabezado y el filtro se pintan de inmediato; las tarjetas llegan por
                 streaming en cuanto el servidor obtiene los datos, sin esperar al JS. */}
             <Suspense fallback={<KpiSectionFallback />}>
@@ -68,9 +74,9 @@ export function DashboardOverviewProgressive({
 
             <section
                 className="grid min-w-0 gap-4 lg:grid-cols-2"
-                aria-label="Actividad del menú y reseñas"
+                aria-label="Opiniones de clientes y visitas"
             >
-                <GoogleReviewsStatsCard period={range} enabled={secondaryPriorityEnabled} />
+                <CustomerFeedbackCard period={range} enabled={secondaryPriorityEnabled} />
                 <MenuVisitsCard period={range} enabled={secondaryPriorityEnabled} />
             </section>
 
@@ -105,7 +111,20 @@ function OverviewKpiSection({
     const historicalSales = useHistoricalSalesData()
     const averageTicket = useAverageTicketData(range)
     // Datos del periodo anterior mientras llega el nuevo (ver keepPreviousInScope).
-    const showingPreviousPeriod = sales.isPlaceholderData || averageTicket.isPlaceholderData
+    // Una tarjeta en error se muestra como error, no como periodo anterior atenuado.
+    const showingPreviousPeriod = [sales, averageTicket].some(
+        (query) => query.isPlaceholderData && !isFailing(query),
+    )
+
+    // Sin ventas ni ticket no hay resumen que mostrar: una escena en lugar de dos errores.
+    if (isFailing(sales) && isFailing(averageTicket)) {
+        return (
+            <DashboardErrorState
+                screen="overview"
+                onRetry={() => Promise.all([sales.refetch(), averageTicket.refetch()])}
+            />
+        )
+    }
 
     return (
         <section
@@ -117,20 +136,20 @@ function OverviewKpiSection({
                 data={sales.data}
                 currency={currency}
                 isLoading={sales.isLoading}
-                isError={sales.isError}
-                onRetry={() => void sales.refetch()}
+                isError={isFailing(sales)}
+                onRetry={() => sales.refetch()}
                 historicalData={historicalSales.data}
                 historicalIsLoading={historicalSales.isLoading}
-                historicalIsError={historicalSales.isError}
+                historicalIsError={isFailing(historicalSales)}
                 historicalIsRetrying={historicalSales.isFetching}
-                onHistoricalRetry={() => void historicalSales.refetch()}
+                onHistoricalRetry={() => historicalSales.refetch()}
             />
             <AverageTicketKpiCard
                 data={averageTicket.data?.data}
                 currency={averageTicket.data?.data.currency || currency}
                 isLoading={averageTicket.isLoading}
-                isError={averageTicket.isError}
-                onRetry={() => void averageTicket.refetch()}
+                isError={isFailing(averageTicket)}
+                onRetry={() => averageTicket.refetch()}
             />
         </section>
     )

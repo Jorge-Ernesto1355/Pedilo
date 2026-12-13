@@ -1,3 +1,4 @@
+import { acceptCustomerRequest, assertOrderAwaitingReview } from '../../support/orderRequests'
 import {
     createBusiness,
     createMenuAndCategory,
@@ -10,15 +11,15 @@ import {
 } from '../../support/realBackendFlow'
 
 // Humo con backend real: un negocio sin número de WhatsApp no puede recibir pedidos. El cliente
-// ve el aviso y no se crea ninguna orden; el dueño recibe el asistente "Registrar mi número",
+// ve el aviso y no se crea ninguna orden; en sus primeros pasos el dueño empieza por el WhatsApp,
 // lo guarda y a partir de ahí los pedidos entran. Se salta sin CYPRESS_TEST_REGISTER_PASSWORD.
 
 function orderAsCustomer(customer: string) {
     stubWhatsappWindow()
     cy.contains('button', 'Agregar al carrito').click()
     cy.contains('button', 'Ver mi pedido').click()
-    cy.get('#customer-name').type(customer)
-    cy.get('#customer-phone').type('669-555-0145')
+    cy.get('#customer-name').clear().type(customer)
+    cy.get('#customer-phone').clear().type('669-555-0145')
     cy.contains('[role="dialog"] button', 'Confirmar pedido').click()
 }
 
@@ -54,21 +55,15 @@ describe('Humo · el negocio necesita WhatsApp para recibir pedidos', () => {
             )
             cy.get('@createOrder.all').should('have.length', 0)
 
-            // El dueño ve el asistente, lo sigue hasta el campo y guarda el número.
-            cy.visit('/create-menu')
-            cy.get('aside[aria-label="Asistente de configuración"] [role="status"]', {
-                timeout: 15_000,
-            })
-                .should('be.visible')
-                .and('contain', 'necesitas registrar tu número de WhatsApp')
-            // Sin abrir antes "Configurar WhatsApp": "Registrar mi número" despliega el formulario
-            // y deja el cursor en el campo.
+            // El dueño entra a sus primeros pasos: ya tiene productos, así que empieza por el
+            // WhatsApp (lo que falta) y guarda el número ahí.
+            cy.visit('/dashboard/primeros-pasos')
+            cy.contains('h2', '¿A qué WhatsApp te llegan los pedidos?', { timeout: 15_000 }).should(
+                'be.visible',
+            )
             cy.intercept('PATCH', '**/api/v1/businesses/settings').as('saveBusinessSettings')
-            cy.get('#business-whatsapp').should('not.exist')
-            cy.contains('button', 'Registrar mi número').click()
             cy.get('#business-whatsapp', { timeout: 15_000 })
                 .should('be.visible')
-                .and('have.focus')
                 .type('6981119319')
             cy.contains('button', 'Guardar número').click()
             cy.wait('@saveBusinessSettings').its('response.statusCode').should('eq', 200)
@@ -79,9 +74,8 @@ describe('Humo · el negocio necesita WhatsApp para recibir pedidos', () => {
             cy.contains('Taco WhatsApp', { timeout: 15_000 }).should('be.visible')
             orderAsCustomer(customer)
             cy.wait('@createOrder').its('response.statusCode').should('be.oneOf', [200, 201])
-            cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
-                .should('be.visible')
-                .and('contain', '¡Tu pedido está listo!')
+            assertOrderAwaitingReview()
+            acceptCustomerRequest(customer)
 
             cy.visit('/dashboard/orders?vista=historial')
             cy.contains('article', customer, { timeout: 15_000 }).should('contain', 'Pendiente')

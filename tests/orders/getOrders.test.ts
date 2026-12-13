@@ -5,6 +5,7 @@ vi.mock('@/src/lib/api/client', () => ({ apiClient: { get }, isAxiosError: () =>
 vi.mock('@/src/lib/api/publicClient', () => ({ publicApiClient: {} }))
 
 import { getOrders } from '@/src/lib/api/orderApi'
+import { ORDER_STATUSES } from '@/src/lib/api/order-types'
 
 describe('getOrders', () => {
     beforeEach(() => get.mockReset())
@@ -17,8 +18,8 @@ describe('getOrders', () => {
                 total: 3,
                 orders: [
                     { id: 'a', status: 'PENDING' },
-                    { id: 'b', status: 'REJECTED' },
-                    { id: 'c', status: 'PENDING_APPROVAL' },
+                    { id: 'b', status: 'ARCHIVED' },
+                    { id: 'c', status: 'ON_HOLD' },
                 ],
             },
         })
@@ -27,11 +28,15 @@ describe('getOrders', () => {
     })
 
     it('conserva todos los estados conocidos', async () => {
-        const statuses = ['PENDING', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']
         get.mockResolvedValue({
-            data: { page: 1, limit: 10, total: 6, orders: statuses.map((status) => ({ id: status, status })) },
+            data: {
+                page: 1,
+                limit: 10,
+                total: ORDER_STATUSES.length,
+                orders: ORDER_STATUSES.map((status) => ({ id: status, status })),
+            },
         })
         const result = await getOrders('biz', { page: 1, limit: 10 })
-        expect(result.orders).toHaveLength(6)
+        expect(result.orders).toHaveLength(ORDER_STATUSES.length)
     })
 })

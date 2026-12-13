@@ -1,3 +1,4 @@
+import { setBusinessTime } from '../../support/businessHours'
 const uniqueSuffix = () => `${Date.now()}${Cypress._.random(100, 999)}`
 
 function diagnosticCredentials() {
@@ -71,8 +72,8 @@ describe('Diagnóstico real · creación de negocio', () => {
         cy.get('#slug').clear().type(slug)
         cy.get('#location').clear().type('Mazatlán, Sinaloa')
         cy.get('#description').clear().type('Negocio creado para diagnóstico E2E.')
-        cy.get('#open-time').clear().type('09:00')
-        cy.get('#close-time').clear().type('21:00')
+        setBusinessTime('open', '09:00')
+        setBusinessTime('close', '21:00')
         cy.get('form button[type="submit"]').click()
         cy.get('form button[type="submit"]')
             .should('be.disabled')

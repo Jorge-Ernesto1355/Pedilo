@@ -14,7 +14,7 @@ const AssignOrderCustomerModal = lazy(() =>
 
 /** Precarga el chunk cuando hay intención de abrirlo (hover, foco o toque). */
 export function preloadAssignOrderCustomerModal() {
-    void loadAssignOrderCustomerModal()
+    return loadAssignOrderCustomerModal().catch(() => undefined)
 }
 
 function AssignOrderCustomerModalSkeleton() {

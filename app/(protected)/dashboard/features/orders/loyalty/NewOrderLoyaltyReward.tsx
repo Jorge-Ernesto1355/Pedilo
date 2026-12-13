@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Gift, LoaderCircle } from 'lucide-react'
 import { getLoyaltyCard, listLoyaltyCards } from '@/app/components/loyalty/loyaltyOwnerApi'
 import { useLoyaltyProgram } from '../../customers/loyalty/useCustomerLoyalty'
+import { useConnectivity } from '@/src/lib/offline/useConnectivity'
 
 /** Premio disponible del cliente con ese teléfono (o null). */
 async function availableRewardForPhone(phone: string) {
@@ -35,7 +36,21 @@ export function NewOrderLoyaltyReward({
         enabled: program.active && Boolean(lookupPhone),
         staleTime: 15_000,
     })
+    const { online } = useConnectivity()
     const available = lookupPhone ? reward.data : null
+    // Sin internet no hay cómo revisar si tiene premio (ni canjearlo): se dice, en vez de
+    // quedarse "buscando".
+    if (!online && lookupPhone && !available && !(program.data && !program.active)) {
+        return (
+            <p
+                role="status"
+                data-cy="new-order-loyalty-offline"
+                className="flex min-h-11 items-center rounded-xl border border-[#D7E1EF] bg-[#F7F9FC] px-3 py-2.5 text-sm text-[#53647D]"
+            >
+                Sin conexión: los premios de lealtad se revisan cuando vuelva el internet.
+            </p>
+        )
+    }
     // La búsqueda son dos peticiones seguidas: mientras tarda se avisa para que el
     // dueño no confunda "cargando" con "este cliente no tiene premio".
     const searching = Boolean(lookupPhone) && (program.isPending || reward.isLoading)

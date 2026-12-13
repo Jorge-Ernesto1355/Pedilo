@@ -12,6 +12,19 @@ const HelpCenterDialog = dynamic(loadHelpDialog, { ssr: false })
 
 const COLLAPSED = 36
 const EXPANDED = 236
+// Por debajo de este ancho el campo no sirve: la lupa se queda cerrada y abre la ayuda al tocarla.
+const MIN_EXPANDED = 150
+// Aire entre el campo abierto y la marca de la barra.
+const BRAND_GAP = 16
+
+/** Ancho que puede tomar el campo sin pisar la marca (`data-nav-brand`) a su izquierda. */
+function availableWidth(anchor: HTMLElement | null) {
+    if (!anchor) return EXPANDED
+    const brand = anchor.closest('header')?.querySelector<HTMLElement>('[data-nav-brand]')
+    if (!brand) return EXPANDED
+    const space = anchor.getBoundingClientRect().right - brand.getBoundingClientRect().right - BRAND_GAP
+    return Math.min(EXPANDED, Math.floor(space))
+}
 
 function isEditable(target: EventTarget | null) {
     return (
@@ -28,11 +41,13 @@ function isEditable(target: EventTarget | null) {
 export function HelpSearchTrigger() {
     const reduceMotion = useReducedMotion()
     const [expanded, setExpanded] = useState(false)
+    const [expandedWidth, setExpandedWidth] = useState(EXPANDED)
     const [draft, setDraft] = useState('')
     const [open, setOpen] = useState(false)
     // Cada apertura monta el modal de nuevo con la búsqueda que traía el campo.
     const [session, setSession] = useState(0)
     const [initialQuery, setInitialQuery] = useState('')
+    const anchorRef = useRef<HTMLDivElement>(null)
     const buttonRef = useRef<HTMLButtonElement>(null)
     const inputRef = useRef<HTMLInputElement>(null)
     const collapseTimer = useRef<number | undefined>(undefined)
@@ -78,6 +93,9 @@ export function HelpSearchTrigger() {
     function expand() {
         window.clearTimeout(collapseTimer.current)
         void loadHelpDialog()
+        const width = availableWidth(anchorRef.current)
+        if (width < MIN_EXPANDED) return
+        setExpandedWidth(width)
         setExpanded(true)
     }
 
@@ -90,7 +108,7 @@ export function HelpSearchTrigger() {
     }
 
     return (
-        <div className="relative size-9 shrink-0">
+        <div ref={anchorRef} className="relative size-9 shrink-0">
             <motion.div
                 onPointerEnter={(event) => {
                     if (event.pointerType === 'mouse') expand()
@@ -100,7 +118,7 @@ export function HelpSearchTrigger() {
                 }}
                 initial={false}
                 animate={{
-                    width: expanded ? EXPANDED : COLLAPSED,
+                    width: expanded ? expandedWidth : COLLAPSED,
                     borderColor: expanded ? '#C9D7EA' : 'rgba(201, 215, 234, 0)',
                     boxShadow: expanded
                         ? '0 8px 22px rgb(20 48 105 / 0.08)'

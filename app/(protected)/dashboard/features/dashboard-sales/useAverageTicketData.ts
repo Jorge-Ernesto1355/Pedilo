@@ -36,6 +36,5 @@ export function useAverageTicketData(period: SalesPeriod) {
         // for the same period during hydration or a component remount.
         staleTime: 5 * 60 * 1000,
         refetchOnMount: false,
-        retry: 0,
     })
 }

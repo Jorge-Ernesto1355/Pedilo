@@ -1,32 +1,34 @@
 'use client'
 
 import { MobilePortal } from './MobilePortal'
+import { useEffect } from 'react'
 import { useIsSmallScreen } from './useIsSmallScreen'
+import {
+    NEW_ORDER_COLUMNS,
+    NEW_ORDER_ENTER,
+    NEW_ORDER_OVERLAY,
+    NEW_ORDER_PANEL,
+    NEW_ORDER_PRODUCT_GRID,
+    noteNewOrderSkeletonShown,
+} from './newOrderLayout'
 
 export function NewRestaurantOrderDrawerSkeleton() {
     const isSmall = useIsSmallScreen()
+    useEffect(() => noteNewOrderSkeletonShown(), [])
     return (
-        <MobilePortal>
+        <MobilePortal always>
             <div
-                className={
-                    isSmall
-                        ? 'fixed inset-0 z-[110] flex bg-[#F8FAFE]'
-                        : 'fixed inset-0 z-[60] flex items-end justify-center bg-[#10224A]/35 p-0 pb-[var(--mobile-nav-h)] backdrop-blur-[2px] sm:items-center sm:p-5 sm:pb-[calc(var(--mobile-nav-h)+1.25rem)]'
-                }
+                className={NEW_ORDER_OVERLAY}
                 role="presentation"
             >
                 <section
                     role="dialog"
                     aria-modal="true"
                     aria-label="Cargando nueva orden"
-                    className={
-                        isSmall
-                            ? 'flex h-dvh w-full animate-pulse flex-col overflow-hidden bg-[#F8FAFE]'
-                            : 'flex max-h-[calc(94svh-var(--mobile-nav-h))] w-full animate-pulse flex-col overflow-hidden rounded-t-[24px] border border-[#DCE5F3] bg-[#F8FAFE] shadow-[0_24px_80px_-32px_rgba(19,49,117,.45)] sm:max-w-6xl sm:rounded-[24px]'
-                    }
+                    className={`${NEW_ORDER_PANEL} ${NEW_ORDER_ENTER}`}
                 >
                     <header
-                        className={`flex shrink-0 items-center justify-between gap-4 border-b border-[#E8EEF6] bg-white px-4 py-3 sm:items-start sm:px-7 sm:py-4 ${isSmall ? 'pt-[max(0.75rem,env(safe-area-inset-top))]' : ''}`}
+                        className={`flex shrink-0 animate-pulse items-center justify-between gap-4 border-b border-[#E8EEF6] bg-white px-4 py-3 sm:items-start sm:px-7 sm:py-4 ${isSmall ? 'pt-[max(0.75rem,env(safe-area-inset-top))]' : ''}`}
                     >
                         <div className="space-y-2">
                             <div className="hidden h-3 w-28 rounded bg-[#DCE7F4] sm:block" />
@@ -35,7 +37,9 @@ export function NewRestaurantOrderDrawerSkeleton() {
                         </div>
                         <div className="size-9 rounded-lg bg-[#E8EEF6]" />
                     </header>
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:grid sm:min-h-[28rem] lg:grid-cols-[minmax(0,1fr)_360px]">
+                    <div
+                        className={`flex min-h-0 flex-1 animate-pulse flex-col overflow-hidden sm:grid ${NEW_ORDER_COLUMNS}`}
+                    >
                         <div className="min-w-0 flex-1 space-y-3 overflow-hidden p-3 sm:space-y-5 sm:p-7">
                             <div className="flex gap-2 overflow-hidden">
                                 {[1, 2, 3].map((item) => (
@@ -67,18 +71,20 @@ export function NewRestaurantOrderDrawerSkeleton() {
                                     </div>
                                 ))}
                             </div>
-                            <div className="hidden rounded-2xl border border-[#DCE5F3] bg-white px-5 py-5 sm:block">
-                                <div className="mb-5 h-7 w-44 rounded-lg bg-[#E8EEF8]" />
-                                <div className="space-y-5">
-                                    {[1, 2, 3].map((item) => (
-                                        <div key={item} className="flex gap-4">
-                                            <div className="size-24 shrink-0 rounded-xl bg-[#EEF3FF] sm:size-28" />
-                                            <div className="min-w-0 flex-1 space-y-3 py-1">
+                            <div className="hidden sm:block">
+                                <div className="mb-3 h-7 w-44 rounded-lg bg-[#E8EEF8]" />
+                                <div className={NEW_ORDER_PRODUCT_GRID}>
+                                    {[1, 2, 3, 4, 5].map((item) => (
+                                        <div
+                                            key={item}
+                                            className="rounded-2xl border border-[#E3EAF4] bg-white p-2.5"
+                                        >
+                                            <div className="aspect-[4/3] rounded-xl bg-[#EEF3FF]" />
+                                            <div className="space-y-2 px-1.5 pb-1 pt-3">
                                                 <div className="h-5 w-3/5 rounded-md bg-[#E8EEF8]" />
                                                 <div className="h-4 w-11/12 rounded-md bg-[#F0F3F8]" />
-                                                <div className="h-10 w-32 rounded-lg bg-[#EEF3FF] sm:h-8" />
+                                                <div className="!mt-4 h-11 rounded-xl bg-[#EEF3FF]" />
                                             </div>
-                                            <div className="h-6 w-20 shrink-0 rounded-md bg-[#E8EEF8]" />
                                         </div>
                                     ))}
                                 </div>

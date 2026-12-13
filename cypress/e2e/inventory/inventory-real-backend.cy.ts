@@ -105,7 +105,7 @@ describe('Inventario · flujo completo con backend real', () => {
         cy.get(`button[aria-label="Editar ${product.name}"]:visible`, { timeout: 20_000 }).click()
         dialog().within(() => {
             cy.contains('button', 'Agregar ingredientes').click()
-            cy.get('input[aria-label="Buscar ingrediente"]').type(meat)
+            cy.get('input[aria-label="Buscar ingrediente o receta"]').type(meat)
             cy.get('[role="option"]').contains(meat).click()
             cy.get('[data-testid="recipe-line"]').first().find('input[aria-label^="Cantidad"]').type('150')
             cy.contains('button', 'Guardar receta').click()

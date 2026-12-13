@@ -33,7 +33,7 @@ export function DiscountEditDialog({ businessId, discount, menus, onClose, onSav
         if (name.trim().length < 2 || name.trim().length > 50) return setError('El nombre debe tener entre 2 y 50 caracteres.')
         if (!Number.isFinite(numeric) || numeric <= 0 || (discount.type === 'PERCENT' && (!Number.isInteger(numeric) || numeric > 100)) || (discount.type === 'FIXED' && (numeric > 100000 || !/^\d+(\.\d{1,2})?$/.test(value)))) return setError(discount.type === 'PERCENT' ? 'El porcentaje debe ser un entero entre 1 y 100.' : 'El monto debe tener máximo 2 decimales y no superar $100,000.')
         if (!selected.length) return setError(scope === 'MENU' ? 'Selecciona al menos un menú.' : scope === 'CATEGORIES' ? 'Selecciona al menos una categoría.' : 'Selecciona al menos un producto.')
-        let date = new Date(new Date().getFullYear(), Number(month), Number(day), Number(time.slice(0, 2)), Number(time.slice(3, 5)))
+        const date = new Date(new Date().getFullYear(), Number(month), Number(day), Number(time.slice(0, 2)), Number(time.slice(3, 5)))
         if (date.getTime() <= Date.now() + 60_000) return setError('Elige una fecha posterior a un minuto desde ahora.')
         setSaving(true); setError('')
         try { await apiClient.put(`/businesses/${businessId}/discounts/${discount.id}`, { name: name.trim(), type: discount.type, value: numeric, scope, endsAt: date.toISOString(), ...(scope === 'MENU' ? { menuIds: selected } : {}), ...(scope === 'CATEGORIES' ? { categoryIds: selected } : {}), ...(scope === 'PRODUCTS' ? { productIds: selected } : {}) }); onSaved(); onClose() } catch (cause) { setError(getUserFriendlyError(normalizeApiError(cause)).description) } finally { setSaving(false) }

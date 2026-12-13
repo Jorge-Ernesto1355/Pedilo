@@ -56,6 +56,10 @@ export function AddCategoryModal({
 }: AddCategoryModalProps) {
     const [draftCategories, setDraftCategories] = useState<MenuCreationInput['categories']>([])
     const addingCategory = useRef(false)
+    const addCategoryButton = useRef<HTMLButtonElement>(null)
+    // Cuenta los intentos de crear el menú con una categoría escrita sin agregar: cada intento
+    // vuelve a montar el botón "+" para repetir la animación que lo señala.
+    const [pendingCategoryNudge, setPendingCategoryNudge] = useState(0)
     const {
         control,
         register,
@@ -75,9 +79,22 @@ export function AddCategoryModal({
     const watchedCategoryDescription = useWatch({ control, name: 'categoryDescription' })
 
     useEffect(() => {
+        if (!pendingCategoryNudge) return
+        const button = addCategoryButton.current
+        button?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        button?.focus({ preventScroll: true })
+    }, [pendingCategoryNudge])
+
+    // Al borrar el texto o agregar la categoría deja de señalarse el botón.
+    const pendingCategory = pendingCategoryNudge > 0 && watchedCategoryName.trim().length > 0
+
+    useEffect(() => {
         if (!open) return
         reset({ name: '', description: '', category: '', categoryDescription: '' })
-        const timer = window.setTimeout(() => setDraftCategories([]), 0)
+        const timer = window.setTimeout(() => {
+            setDraftCategories([])
+            setPendingCategoryNudge(0)
+        }, 0)
         return () => window.clearTimeout(timer)
     }, [open, reset])
 
@@ -105,6 +122,7 @@ export function AddCategoryModal({
                 { name: category, description: getValues('categoryDescription').trim() },
             ])
             reset({ ...getValues(), category: '', categoryDescription: '' })
+            setPendingCategoryNudge(0)
         } finally {
             addingCategory.current = false
         }
@@ -112,6 +130,15 @@ export function AddCategoryModal({
 
     function submit(values: MenuFormValues) {
         if (isSaving) return
+        const unsavedCategory = values.category.trim()
+        if (unsavedCategory) {
+            setError('category', {
+                type: 'unsaved',
+                message: `Escribiste la categoría “${unsavedCategory}”, pero aún no la agregas.`,
+            })
+            setPendingCategoryNudge((count) => count + 1)
+            return
+        }
         onSave({
             name: values.name.trim(),
             description: values.description.trim(),
@@ -217,9 +244,20 @@ export function AddCategoryModal({
                                 {watchedCategoryName.length}/{CATEGORY_NAME_MAX_LENGTH}
                             </p>
                             {errors.category && (
-                                <p role="alert" className="mt-1.5 text-xs text-[#B42318]">
-                                    {errors.category.message}
-                                </p>
+                                <div role="alert" className="mt-1.5 text-xs text-[#B42318]">
+                                    <p className="font-semibold">{errors.category.message}</p>
+                                    {errors.category.type === 'unsaved' && (
+                                        <p className="mt-0.5 leading-5 text-[#7A2E26]">
+                                            Pulsa el botón{' '}
+                                            <Plus
+                                                className="inline size-3.5 align-[-2px]"
+                                                aria-label="más"
+                                            />{' '}
+                                            para incluirla en el menú, o borra el texto si no la
+                                            quieres.
+                                        </p>
+                                    )}
+                                </div>
                             )}
                             <label htmlFor="category-description" className="sr-only">
                                 Descripción de categoría
@@ -243,11 +281,15 @@ export function AddCategoryModal({
                             )}
                         </div>
                         <button
+                            key={pendingCategory ? pendingCategoryNudge : 'idle'}
+                            ref={addCategoryButton}
                             data-tooltip="Agrega la categoría que escribiste"
                             type="button"
                             onClick={() => void addCategory()}
                             aria-label="Agregar categoría"
-                            className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#C9D7EA] text-[#2451C5] transition hover:border-[#2451C5] hover:bg-[#F4F7FF] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2451C5]/15"
+                            className={`grid size-11 shrink-0 place-items-center rounded-xl border border-[#C9D7EA] text-[#2451C5] transition hover:border-[#2451C5] hover:bg-[#F4F7FF] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2451C5]/15 ${
+                                pendingCategory ? 'pedilo-attention-nudge' : ''
+                            }`}
                         >
                             <Plus className="size-4" />
                         </button>

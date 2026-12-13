@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -86,13 +86,22 @@ async function renderSetup() {
     return result
 }
 
+/** "Agregar producto" primero pregunta qué se agrega (producto o combo) y luego se confirma. */
+async function openProductForm(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: /agregar producto/i }))
+    const chooser = await screen.findByRole('dialog', { name: '¿Qué vas a agregar?' })
+    await user.click(within(chooser).getByRole('button', { name: /^Producto/ }))
+    await user.click(within(chooser).getByRole('button', { name: 'Continuar con producto' }))
+    // El formulario se descarga aparte (dynamic import): la primera vez tarda un poco más.
+    await screen.findByRole('dialog', { name: 'Agregar producto' }, { timeout: 4000 })
+}
+
 describe('Business Setup product editor', () => {
     it('keeps the product inputs editable while preserving their values', async () => {
         const user = userEvent.setup()
         await renderSetup()
 
-        await user.click(screen.getByRole('button', { name: /agregar producto/i }))
-        await screen.findByRole('dialog', { name: 'Agregar producto' })
+        await openProductForm(user)
 
         const name = screen.getByLabelText('Nombre *')
         await user.type(name, 'Hamburguesa')
@@ -107,12 +116,11 @@ describe('Business Setup product editor', () => {
         const user = userEvent.setup()
         await renderSetup()
 
-        await user.click(screen.getByRole('button', { name: /agregar producto/i }))
-        await screen.findByRole('dialog', { name: 'Agregar producto' })
+        await openProductForm(user)
         await user.type(screen.getByLabelText('Nombre *'), 'Clásica')
         await user.click(screen.getByRole('button', { name: 'Crear producto' }))
 
-        expect(screen.getByRole('alert')).toHaveTextContent('Escribe el precio base.')
+        expect(screen.getByText('Escribe el precio base.')).toHaveAttribute('role', 'alert')
     })
 
     it('keeps at least one business day selected', async () => {
@@ -129,6 +137,6 @@ describe('Business Setup product editor', () => {
         await user.click(days[1])
 
         expect(days[1]).toHaveAttribute('aria-checked', 'true')
-        expect(screen.getByRole('alert')).toHaveTextContent('Selecciona al menos un día.')
+        expect(screen.getByText('Selecciona al menos un día.')).toHaveAttribute('role', 'alert')
     })
 })

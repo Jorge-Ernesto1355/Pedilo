@@ -156,6 +156,15 @@ describe('dirección en la comanda', () => {
         )
         expect(deliveryAddressLine({ ...base, neighborhood: null })).toBe('Av. del Mar 100')
     })
+
+    it('sin dirección usa la colonia, y sin nada avisa que solo hay pin', () => {
+        expect(deliveryAddressLine({ ...base, address: null, neighborhood: 'Centro' })).toBe(
+            'Col. Centro',
+        )
+        expect(deliveryAddressLine({ ...base, address: null, neighborhood: null })).toBe(
+            'Ubicación marcada en el mapa',
+        )
+    })
 })
 
 describe('aviso "En camino" al cliente', () => {

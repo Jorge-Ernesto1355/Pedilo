@@ -1,6 +1,6 @@
 'use client'
 
-import { Check } from 'lucide-react'
+import { Check, MessageSquare } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 // Versión mínima del tablero de cocina (datos de demostración). Mismas columnas y misma barra
@@ -14,7 +14,16 @@ const columns = [
 
 const stageLabel = ['Entrando', 'Preparando', 'Listo', 'Entregado']
 
-const items = ['2 × BBQ Bacon', '1 × Clásica', '3 × Tacos al pastor', '1 × Papas', '2 × Hawaiana']
+// Como en el ticket real: lo que se quita va en rojo y el comentario del cliente en ámbar.
+type DemoItem = { line: string; without?: string; note?: string }
+
+const items: DemoItem[] = [
+    { line: '2 × BBQ Bacon', without: 'cebolla' },
+    { line: '1 × Clásica', note: 'Término medio' },
+    { line: '3 × Tacos al pastor', without: 'cilantro' },
+    { line: '1 × Papas', note: 'Semi doradas' },
+    { line: '2 × Hawaiana' },
+]
 
 type Ticket = { n: number; stage: 0 | 1 | 2; leaving?: boolean; anim?: 'move' | 'arrive' }
 
@@ -106,7 +115,7 @@ export default function KitchenDemo() {
                                     {inColumn.filter((ticket) => !ticket.leaving).length}
                                 </span>
                             </p>
-                            <ul className="flex min-h-[124px] flex-col gap-1.5 sm:min-h-[132px] sm:gap-2">
+                            <ul className="flex min-h-[169px] flex-col gap-1.5 sm:min-h-[164px] sm:gap-2">
                                 {inColumn.map((ticket) => (
                                     <li
                                         key={`${ticket.n}-${ticket.stage}`}
@@ -120,11 +129,13 @@ export default function KitchenDemo() {
                                                 <Check className="size-3.5 text-[#1f7a47]" />
                                             )}
                                         </p>
-                                        <p className="mt-0.5 truncate text-[11px] text-[#65738a] sm:text-xs">
-                                            {ticket.leaving
-                                                ? 'Entregado'
-                                                : items[ticket.n % items.length]}
-                                        </p>
+                                        {ticket.leaving ? (
+                                            <p className="mt-0.5 truncate text-[11px] text-[#65738a] sm:text-xs">
+                                                Entregado
+                                            </p>
+                                        ) : (
+                                            <TicketItem item={items[ticket.n % items.length]!} />
+                                        )}
                                     </li>
                                 ))}
                             </ul>
@@ -158,5 +169,29 @@ export default function KitchenDemo() {
                 </button>
             </div>
         </div>
+    )
+}
+
+function TicketItem({ item }: { item: DemoItem }) {
+    return (
+        <>
+            <p className="mt-0.5 truncate text-[11px] text-[#65738a] sm:text-xs">{item.line}</p>
+            {item.without && (
+                <p className="mt-1 break-words text-[10px] font-extrabold uppercase leading-tight tracking-[.02em] text-[#b42318] sm:text-[11px]">
+                    Sin {item.without}
+                </p>
+            )}
+            {item.note && (
+                <p className="mt-1 flex min-w-0">
+                    <span className="inline-flex min-w-0 items-start gap-1 rounded border border-[#f2b77e] bg-[#fff1e3] px-1 py-px text-[10px] font-extrabold uppercase leading-tight tracking-[.02em] text-[#9a4a05] sm:px-1.5 sm:text-[11px]">
+                        <MessageSquare
+                            className="mt-px hidden size-3 shrink-0 sm:block"
+                            aria-hidden="true"
+                        />
+                        <span className="min-w-0 break-words">{item.note}</span>
+                    </span>
+                </p>
+            )}
+        </>
     )
 }

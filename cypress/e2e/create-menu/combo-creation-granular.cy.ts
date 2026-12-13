@@ -220,7 +220,8 @@ describe('Creación granular de combos', () => {
         installCatalog({ productsError: true })
         openCreation()
         goToIncluded()
-        dialog().find('[role="alert"]').should('contain', 'No pudimos cargar los productos')
+        // El 500 se reintenta solo 4 veces (src/lib/retry/retryPolicy.ts) antes de mostrar el error.
+        dialog().find('[role="alert"]', { timeout: 20_000 }).should('contain', 'No pudimos cargar los productos')
     })
 
     it('mantiene Continuar deshabilitado sin productos incluidos', () => {

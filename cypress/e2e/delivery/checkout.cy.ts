@@ -49,8 +49,8 @@ function visitMenuWithCart({ geolocation }: VisitOptions = {}) {
     })
     cy.get(`button[aria-label="Agregar al carrito: ${DELIVERY_SEED_PRODUCT.name}"]`).click()
     cy.contains('button', 'Ver mi pedido').click()
-    cy.get('#customer-name').type('Cliente Envío')
-    cy.get('#customer-phone').type('6691112233')
+    cy.get('#customer-name').clear().type('Cliente Envío')
+    cy.get('#customer-phone').clear().type('6691112233')
 }
 
 function chooseDeliveryWithAddress() {
@@ -113,32 +113,26 @@ describe('Envío a domicilio · checkout del cliente', () => {
         })
     })
 
-    it('sin colonia no se puede confirmar', () => {
-        visitMenuWithCart({ geolocation: pointAtRoadKm(seed.origin, 3.4) })
-        cy.get('[data-cy="fulfillment-delivery"]').click()
-        cy.get('[data-cy="delivery-address"]').type('Av. del Mar 100')
-        useMyLocation()
-        cy.get('[data-cy="checkout-submit"]').should('be.disabled')
-        cy.get('[data-cy="delivery-submit-hint"]').should('have.text', 'Escribe tu colonia.')
-        cy.get('[data-cy="delivery-neighborhood"]').type('Centro')
-        cy.get('[data-cy="checkout-submit"]').should('not.be.disabled')
-    })
-
     it('sin pin no se puede confirmar', () => {
         visitMenuWithCart()
         chooseDeliveryWithAddress()
         cy.get('[data-cy="checkout-submit"]').should('be.disabled')
-        cy.get('[data-cy="delivery-submit-hint"]').should('contain', 'Marca tu ubicación')
+        cy.get('[data-cy="delivery-submit-hint"]').should(
+            'have.text',
+            'Usa tu ubicación o marca en el mapa dónde entregamos.',
+        )
         cy.get('[data-cy="checkout-delivery-fee"]').should('contain', 'Marca tu ubicación')
     })
 
-    it('sin dirección no se puede confirmar aunque haya pin', () => {
+    it('con pin basta: dirección y colonia son opcionales', () => {
         visitMenuWithCart({ geolocation: pointAtRoadKm(seed.origin, 1) })
         cy.get('[data-cy="fulfillment-delivery"]').click()
+        cy.get('[data-cy="delivery-address"]').should('have.value', '')
+        cy.get('[data-cy="delivery-neighborhood"]').should('have.value', '')
         useMyLocation()
         cy.get('[data-cy="delivery-quote"]').should('be.visible')
-        cy.get('[data-cy="checkout-submit"]').should('be.disabled')
-        cy.get('[data-cy="delivery-submit-hint"]').should('contain', 'Escribe tu dirección')
+        cy.get('[data-cy="checkout-submit"]').should('not.be.disabled')
+        cy.get('[data-cy="delivery-submit-hint"]').should('not.exist')
     })
 
     it('"Usar mi ubicación" coloca el pin y muestra el envío calculado por el servidor', () => {

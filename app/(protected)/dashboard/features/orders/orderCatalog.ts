@@ -35,7 +35,9 @@ function withDiscounts({ catalog, discounts }: OwnerOrderCatalogResponse): Publi
 }
 
 export async function getOrderCatalog(): Promise<PublicCatalog> {
-    const response = await apiClient.get<OwnerOrderCatalogResponse>('/businesses/mine/order-catalog')
+    const response = await apiClient.get<OwnerOrderCatalogResponse>(
+        '/businesses/mine/order-catalog',
+    )
     return withDiscounts(response.data)
 }
 
@@ -46,6 +48,8 @@ export function orderCatalogQueryOptions(businessId: string | null | undefined) 
         enabled: Boolean(businessId),
         // Precargado en segundo plano: se muestra al instante y se revalida al abrir el panel.
         staleTime: 30_000,
-        gcTime: 60 * 60 * 1000,
+        // Nunca se descarta de memoria: sin internet es con lo que se capturan las órdenes (y
+        // también queda guardado en el dispositivo, ver queryPersistence.ts).
+        gcTime: Number.POSITIVE_INFINITY,
     })
 }

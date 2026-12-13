@@ -5,15 +5,19 @@ import { useAuthStore } from '@/store/authStore'
 import {
     archiveIngredient,
     createIngredient,
+    createRecipeTemplate,
+    deleteRecipeTemplate,
     getInventorySettings,
     getRecipe,
     listIngredients,
     listMovements,
+    listRecipeTemplates,
     listStockAlerts,
     recordMovement,
     setRecipe,
     updateIngredient,
     updateInventorySettings,
+    updateRecipeTemplate,
 } from './inventoryApi'
 import type {
     IngredientInput,
@@ -21,7 +25,10 @@ import type {
     IngredientUpdateInput,
     InventorySettings,
     MovementInput,
+    RecipeData,
+    RecipeLine,
     RecipeTarget,
+    RecipeTemplateInput,
 } from './inventory.types'
 
 /** Every inventory query shares this prefix so one invalidation refreshes them all. */
@@ -65,6 +72,35 @@ export function useRecipe(target: RecipeTarget | null, options: { staleTime?: nu
         queryFn: () => getRecipe(businessId as string, target as RecipeTarget),
         enabled: Boolean(businessId && target),
         staleTime: options.staleTime,
+    })
+}
+
+/**
+ * Lo que de verdad gasta un producto: sus recetas globales (sumadas si repiten ingrediente) y
+ * encima su receta propia, que manda en el mismo ingrediente. Igual que el backend al vender.
+ */
+export function effectiveRecipeLines(recipe: RecipeData | undefined): RecipeLine[] {
+    if (!recipe) return []
+    const byId = new Map<string, RecipeLine>()
+    for (const template of recipe.templates)
+        for (const line of template.lines) {
+            const current = byId.get(line.ingredientId)
+            byId.set(
+                line.ingredientId,
+                current ? { ...current, quantity: current.quantity + line.quantity } : line,
+            )
+        }
+    for (const line of recipe.lines) byId.set(line.ingredientId, line)
+    return [...byId.values()]
+}
+
+export function useRecipeTemplates(enabled = true) {
+    const businessId = useAuthStore((state) => state.user?.businessId)
+    return useQuery({
+        queryKey: [...inventoryKey(businessId), 'recipe-templates'],
+        queryFn: () => listRecipeTemplates(businessId as string),
+        enabled: Boolean(businessId) && enabled,
+        staleTime: 60_000,
     })
 }
 
@@ -117,10 +153,26 @@ export function useInventoryMutations() {
             mutationFn: ({
                 target,
                 lines,
+                templateIds,
             }: {
                 target: RecipeTarget
                 lines: { ingredientId: string; quantity: number }[]
-            }) => setRecipe(requireBusiness(businessId), target, lines),
+                templateIds?: string[]
+            }) => setRecipe(requireBusiness(businessId), target, lines, templateIds),
+            onSuccess: refresh,
+        }),
+        createTemplate: useMutation({
+            mutationFn: (input: RecipeTemplateInput) =>
+                createRecipeTemplate(requireBusiness(businessId), input),
+            onSuccess: refresh,
+        }),
+        updateTemplate: useMutation({
+            mutationFn: ({ id, input }: { id: string; input: Partial<RecipeTemplateInput> }) =>
+                updateRecipeTemplate(requireBusiness(businessId), id, input),
+            onSuccess: refresh,
+        }),
+        deleteTemplate: useMutation({
+            mutationFn: (id: string) => deleteRecipeTemplate(requireBusiness(businessId), id),
             onSuccess: refresh,
         }),
         settings: useMutation({

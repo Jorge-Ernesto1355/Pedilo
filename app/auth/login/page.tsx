@@ -10,6 +10,7 @@ import { authClient } from '@/authClient'
 import { useSearchParams } from 'next/navigation'
 import { SiteFooter } from '@/app/components/SiteFooter'
 import { RedirectedUrls } from '@/src/lib/RedirectUrls'
+import { LoginSkeleton } from './LoginSkeleton'
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
@@ -506,5 +507,5 @@ export default function LoginPage() {
 }
 
 function LoginLoading() {
-    return <main className="min-h-[100svh] bg-[#F5F7FB]" aria-busy="true" />
+    return <LoginSkeleton />
 }

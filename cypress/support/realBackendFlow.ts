@@ -1,3 +1,4 @@
+import { openBusinessAllDay, setBusinessTime } from './businessHours'
 // Pasos de interfaz reutilizables para las pruebas que usan el backend real (sin respuestas
 // simuladas): registro, negocio, catálogo y WhatsApp. Cada helper encola comandos de Cypress.
 // Los specs que los usan crean cuentas y slugs únicos, así que no chocan entre corridas.
@@ -50,16 +51,22 @@ export function createBusiness(slug: string) {
     cy.get('#slug').clear().type(slug)
     cy.get('#location').clear().type('Mazatlán, Sinaloa')
     cy.get('#description').clear().type('Comida casera para la prueba completa.')
-    cy.get('#open-time').clear().type('09:00')
-    cy.get('#close-time').clear().type('22:00')
+    setBusinessTime('open', '09:00')
+    setBusinessTime('close', '22:00')
     cy.get('#business-logo').selectFile('public/logoPediloSinfondo.png', { force: true })
     cy.get('#business-cover').selectFile(
         'app/home/components/Gemini_Generated_Image_4tokpo4tokpo4tok-2.jpg',
         { force: true },
     )
-    cy.contains('button', 'Guardar cambios').click()
+    cy.contains('button', 'Crear mi negocio').click()
     cy.wait('@createBusiness').its('response.statusCode').should('be.oneOf', [200, 201])
-    cy.contains('Cambios guardados', { timeout: 15_000 }).should('be.visible')
+    // El asistente confirma y pasa solo a los primeros pasos; los pasos siguientes de las pruebas
+    // arman el menú desde «Negocio», así que se vuelve ahí.
+    cy.contains('ya está en Pedilo', { timeout: 15_000 }).should('be.visible')
+    cy.location('pathname', { timeout: 15_000 }).should('eq', '/dashboard/primeros-pasos')
+    openBusinessAllDay()
+    cy.visit('/create-menu')
+    cy.contains('h1', 'Cuéntanos sobre tu negocio.').should('be.visible')
 }
 
 /** Crea el menú y una categoría, y deja el menú abierto para agregar productos. */

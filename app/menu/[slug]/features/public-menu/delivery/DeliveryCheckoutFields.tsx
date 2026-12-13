@@ -79,7 +79,7 @@ export function DeliveryCheckoutFields({
                     htmlFor="delivery-address"
                     className="mb-2 block text-sm font-bold text-[#243556]"
                 >
-                    Dirección de entrega
+                    Dirección de entrega <span className="font-normal text-[#8996A9]">(opcional)</span>
                 </label>
                 <input
                     id="delivery-address"
@@ -97,7 +97,7 @@ export function DeliveryCheckoutFields({
                     htmlFor="delivery-neighborhood"
                     className="mb-2 block text-sm font-bold text-[#243556]"
                 >
-                    Colonia
+                    Colonia <span className="font-normal text-[#8996A9]">(opcional)</span>
                 </label>
                 <input
                     id="delivery-neighborhood"

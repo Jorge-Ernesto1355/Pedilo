@@ -23,6 +23,7 @@ import { useAccount, useAccountMutations } from './useAccount'
 import { AccountSkeleton } from './AccountSkeleton'
 import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { useAuthStore } from '@/store/authStore'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 function formatDate(value: string) {
     if (!value) return '—'
@@ -158,13 +159,12 @@ export default function AccountPage() {
         setVerificationCooldownSeconds(VERIFICATION_COOLDOWN_SECONDS)
     }
 
-    if (account.isLoading) return <AccountSkeleton />
-    if (account.isError || !account.data)
+    if (account.isLoading && !isFailing(account)) return <AccountSkeleton />
+    if (isFailing(account) || !account.data)
         return (
             <main className="mx-auto max-w-[1100px] px-5 py-10 sm:px-8">
                 <DashboardErrorState
-                    title="No pudimos cargar tu cuenta"
-                    description="La información de tu cuenta no está disponible en este momento. Inténtalo nuevamente."
+                    screen="account"
                     onRetry={() => void account.refetch()}
                 />
             </main>

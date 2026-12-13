@@ -20,7 +20,7 @@ export function AverageTicketKpiCard({
     currency?: string
     isLoading?: boolean
     isError?: boolean
-    onRetry?: () => void
+    onRetry?: () => unknown
 }) {
     const [infoOpen, setInfoOpen] = useState(false)
     if (isError) {
@@ -29,6 +29,7 @@ export function AverageTicketKpiCard({
                 <TicketHeader />
                 <DashboardCardError
                     title="Ticket promedio no disponible"
+                    scene="sales"
                     description="No pudimos consultar este indicador. Las demás métricas siguen disponibles."
                     onRetry={onRetry}
                 />

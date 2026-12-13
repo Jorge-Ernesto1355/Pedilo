@@ -69,6 +69,8 @@ describe('Mesas · resumen del día', () => {
             cy.get('[data-testid="table-today-revenue"]').should('have.text', '$0.00')
         })
         cy.visit(`/dashboard/tables/${table.id}`)
+        // El resumen empieza plegado: se abre para revisar el detalle.
+        cy.get('[data-testid="table-day-toggle"]').click()
         cy.get('[data-testid="table-day-summary"]').within(() => {
             cy.get('[data-testid="table-day-label"]').should('contain.text', 'Hoy')
             cy.get('[data-testid="table-day-count"]').should('have.text', '0')
@@ -99,6 +101,8 @@ describe('Mesas · resumen del día', () => {
         })
 
         cy.visit(`/dashboard/tables/${table.id}`)
+        // El resumen empieza plegado: se abre para revisar el detalle.
+        cy.get('[data-testid="table-day-toggle"]').click()
         cy.get('[data-testid="table-day-summary"]').within(() => {
             cy.get('[data-testid="table-day-count"]').should('have.text', '3')
             cy.get('[data-testid="table-day-revenue"]').should('have.text', '$120.00')
@@ -140,6 +144,8 @@ describe('Mesas · resumen del día', () => {
         })
         loginAsTablesOwner()
         cy.visit(`/dashboard/tables/${table.id}`)
+        // El resumen empieza plegado: se abre para revisar el detalle.
+        cy.get('[data-testid="table-day-toggle"]').click()
         cy.get('[data-testid="table-day-revenue"]').should('have.text', '$0.00')
         cy.get('[data-testid="table-day-open-total"]').should('have.text', '$150.00')
 
@@ -159,6 +165,8 @@ describe('Mesas · resumen del día', () => {
         chargedAccount(seed, table, seed.catalog.tacosId)
         loginAsTablesOwner()
         cy.visit(`/dashboard/tables/${table.id}`)
+        // El resumen empieza plegado: se abre para revisar el detalle.
+        cy.get('[data-testid="table-day-toggle"]').click()
         cy.get('[data-testid="table-day-count"]').should('have.text', '1')
         cy.get('[data-testid="table-day-next"]').should('be.disabled')
 
@@ -210,6 +218,8 @@ describe('Mesas · resumen del día', () => {
         addTableOrder(seed, table, seed.catalog.aguaId)
         loginAsTablesOwner()
         cy.visit(`/dashboard/tables/${table.id}`)
+        // El resumen empieza plegado: se abre para revisar el detalle.
+        cy.get('[data-testid="table-day-toggle"]').click()
         cy.get('[data-testid="table-day-summary"]').scrollIntoView().should('be.visible')
         cy.get('[data-testid="table-day-account"]').should('have.length', 2)
         cy.get('[data-testid="table-day-prev"]').should('be.visible')

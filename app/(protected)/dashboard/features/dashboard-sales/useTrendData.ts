@@ -18,6 +18,5 @@ export function useTrendData(period: SalesPeriod) {
         // isPlaceholderData) en lugar de volver al skeleton completo.
         placeholderData: keepPreviousInScope(['dashboard', 'trend', user?.id ?? 'anonymous', businessId ?? 'none']),
         staleTime: 0,
-        retry: 0,
     })
 }

@@ -23,18 +23,18 @@ import type {
 import { ProgressBar } from './ProgressBar'
 import { useAchievements } from './useAchievements'
 import { AchievementsSkeleton } from './AchievementsSkeleton'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 export function AchievementsPage() {
     const achievements = useAchievements()
     const [selected, setSelected] = useState<SelectedAchievement | null>(null)
 
-    if (achievements.isLoading) return <AchievementsSkeleton />
-    if (achievements.isError || !achievements.data) {
+    if (achievements.isLoading && !isFailing(achievements)) return <AchievementsSkeleton />
+    if (isFailing(achievements) || !achievements.data) {
         return (
             <main className="mx-auto max-w-[1200px] px-5 py-10 sm:px-8 lg:py-14">
                 <DashboardErrorState
-                    title="No pudimos abrir tu libreta"
-                    description="Tus logros están guardados; solo no logramos consultarlos ahora. Inténtalo de nuevo."
+                    screen="achievements"
                     onRetry={() => void achievements.refetch()}
                 />
             </main>

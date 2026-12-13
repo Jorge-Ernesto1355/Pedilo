@@ -35,6 +35,11 @@ import {
     PRODUCT_DESCRIPTION_MAX_LENGTH,
     PRODUCT_PRICE_MAX,
 } from '../../description-limits'
+import {
+    checkImageFile,
+    imageUploadProblem,
+    PRODUCT_IMAGE_MAX_MB,
+} from '@/src/lib/uploads/imageFile'
 
 type DraftGroup = {
     name: string
@@ -99,6 +104,8 @@ function friendlyError(error: unknown) {
 }
 
 function friendlyCreateError(error: unknown) {
+    const imageProblem = imageUploadProblem(error, { maxMb: PRODUCT_IMAGE_MAX_MB })
+    if (imageProblem) return imageProblem
     const description = friendlyError(error)
     if (error instanceof ApiError) {
         if (
@@ -360,22 +367,12 @@ export function ComboManagerModal({
         onClose()
     }
 
-    function selectImage(file: File | undefined) {
+    async function selectImage(file: File | undefined) {
         if (!file) return
-        if (!file.type.startsWith('image/')) {
-            setCreateError({
-                title: 'Imagen no válida',
-                description: 'Selecciona un archivo de imagen válido.',
-            })
-            setComboDetailsError('Selecciona un archivo de imagen válido.')
-            return
-        }
-        if (file.size > 5 * 1024 * 1024) {
-            setCreateError({
-                title: 'La imagen es demasiado grande',
-                description: 'La imagen no puede superar 5 MB.',
-            })
-            setComboDetailsError('La imagen no puede superar 5 MB.')
+        const problem = await checkImageFile(file, { maxMb: PRODUCT_IMAGE_MAX_MB })
+        if (problem) {
+            setCreateError(problem)
+            setComboDetailsError(`${problem.title}. ${problem.description}`)
             return
         }
         setImageFile(file)

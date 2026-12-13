@@ -215,7 +215,7 @@ describe('Nueva orden: captura rápida', () => {
         cy.get(DIALOG).should('contain', 'Extras: Queso')
         cy.get(DIALOG).should('contain', '$270.00')
         cy.contains('button', 'Continuar').click()
-        cy.get('input[autocomplete="tel"]').should('have.value', customer.phone)
+        cy.get('input[autocomplete="tel-national"]').should('have.value', customer.phone)
         cy.get('input[role="combobox"][aria-controls="customer-suggestions"]').should(
             'have.value',
             customer.name,

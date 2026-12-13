@@ -17,6 +17,52 @@
     }
 }
 
+/* Cocina: la tarjeta que llega a su nueva etapa "asienta" con un pulso breve. */
+@keyframes kitchen-landed {
+    0% {
+        box-shadow: 0 0 0 0 rgb(36 81 197 / 0.32);
+    }
+    100% {
+        box-shadow: 0 0 0 12px rgb(36 81 197 / 0);
+    }
+}
+
+/* Bandeja de solicitudes: una que acaba de llegar se marca con un pulso ámbar suave. */
+@keyframes request-arrive {
+    0% {
+        box-shadow: 0 0 0 0 rgb(224 122 18 / 0.38);
+    }
+    100% {
+        box-shadow: 0 0 0 10px rgb(224 122 18 / 0);
+    }
+}
+
+@keyframes kitchen-count-bump {
+    0% {
+        transform: scale(1);
+    }
+    40% {
+        transform: scale(1.22);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* Mientras se arrastra un pedido: mano cerrada (o "prohibido" sobre una etapa que no lo
+   acepta) en toda la pantalla y sin seleccionar texto. */
+html[data-kitchen-dragging],
+html[data-kitchen-dragging] * {
+    cursor: grabbing !important;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+html[data-kitchen-dragging='blocked'],
+html[data-kitchen-dragging='blocked'] * {
+    cursor: not-allowed !important;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @keyframes phone-error-in {
@@ -38,17 +84,6 @@
     to {
         opacity: 1;
         transform: translateY(0);
-    }
-}
-
-@keyframes onboarding-bot-out {
-    from {
-        opacity: 1;
-        transform: translateY(0);
-    }
-    to {
-        opacity: 0;
-        transform: translateY(8px);
     }
 }
 
@@ -259,34 +294,55 @@ a {
     transition: color 0.2s ease;
 }
 
+/* Carga de Pedidos antes de poder leer la URL: solo el skeleton de la vista que se abre. */
+.pedilo-orders-skeleton[data-view='history'] .pedilo-orders-skeleton-kitchen,
+.pedilo-orders-skeleton:not([data-view='history']) .pedilo-orders-skeleton-history {
+    display: none;
+}
+
+/*
+ * Desplazamiento sin barra visible: se sigue moviendo con rueda, trackpad, teclado o dedo,
+ * pero no se pinta la barra (Firefox con scrollbar-width; Chrome y Safari con el
+ * pseudo-elemento). Aplica al contenedor y a todo lo que tenga scroll dentro.
+ */
+.pedilo-hide-scrollbars,
+.pedilo-hide-scrollbars * {
+    scrollbar-width: none;
+}
+.pedilo-hide-scrollbars::-webkit-scrollbar,
+.pedilo-hide-scrollbars *::-webkit-scrollbar {
+    display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+    /* «Nueva orden» a pantalla completa: sube un poco y aparece, rápido y sin rebote. */
+    @keyframes pediloNewOrderEnter {
+        from {
+            opacity: 0;
+            transform: translateY(24px) scale(0.985);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    .pedilo-new-order-enter {
+        animation: pediloNewOrderEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
     @keyframes pediloCartAddFeedback {
         0% {
             transform: scale(0.82);
             color: var(--pedilo-blue);
         }
         45% {
-            transform: scale(1.16);
-            color: var(--pedilo-success);
+            transform: scale(1.22) rotate(-8deg);
+            color: var(--pedilo-blue-mid);
         }
         100% {
             transform: scale(1);
             color: var(--pedilo-blue);
-        }
-    }
-
-    @keyframes pediloCartIconPulse {
-        0% {
-            transform: scale(0.88);
-            box-shadow: 0 0 0 0 rgb(255 255 255 / 0.26);
-        }
-        48% {
-            transform: scale(1.12);
-            box-shadow: 0 0 0 5px rgb(255 255 255 / 0.12);
-        }
-        100% {
-            transform: scale(1);
-            box-shadow: 0 0 0 0 rgb(255 255 255 / 0);
         }
     }
 
@@ -310,12 +366,58 @@ a {
         animation: pediloCartAddFeedback 0.34s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .pedilo-cart-icon-pulse {
-        animation: pediloCartIconPulse 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
     .pedilo-cart-count-pop {
         animation: pediloCartCountPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /*
+     * Botón «Agregar al carrito» (AddToCartButton y el «+» de CompactProductCard). El cambio de
+     * texto es una transición; aquí solo van las piezas que se repiten en cada toque.
+     */
+
+    /* El carrito «recibe» el producto: baja un poco y se asienta. */
+    .pedilo-add-nudge {
+        animation: pediloAddNudge 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    @keyframes pediloAddNudge {
+        0% {
+            transform: translateY(-3px) rotate(-8deg);
+        }
+        100% {
+            transform: translateY(0) rotate(0);
+        }
+    }
+
+    /* Contador de toques seguidos: el número nuevo rueda desde abajo, como un odómetro. */
+    .pedilo-add-count {
+        display: inline-block;
+        animation: pediloAddCount 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes pediloAddCount {
+        from {
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    /* Línea que se consume mientras otro toque todavía suma a la misma línea del carrito. */
+    .pedilo-add-window {
+        animation: pediloAddWindow 1s linear both;
+    }
+
+    @keyframes pediloAddWindow {
+        from {
+            transform: scaleX(1);
+        }
+        to {
+            transform: scaleX(0);
+        }
     }
 
     /* Elemento recién creado en una lista: entra desde arriba y deja un halo que se desvanece. */
@@ -1274,5 +1376,568 @@ a {
 @media (prefers-reduced-motion: reduce) {
     .achievement-ink-ring {
         display: none;
+    }
+}
+
+/* Señala un botón que falta pulsar (p. ej. "Agregar categoría" con texto sin agregar). */
+.pedilo-attention-nudge {
+    border-color: #b42318;
+    color: #b42318;
+    background-color: #fff3f1;
+    box-shadow: 0 0 0 4px rgb(180 35 24 / 0.14);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes pediloAttentionShake {
+        0%,
+        100% {
+            transform: translateX(0);
+        }
+        15%,
+        55% {
+            transform: translateX(-4px);
+        }
+        35%,
+        75% {
+            transform: translateX(4px);
+        }
+    }
+
+    @keyframes pediloAttentionRing {
+        0% {
+            box-shadow: 0 0 0 0 rgb(180 35 24 / 0.35);
+        }
+        70% {
+            box-shadow: 0 0 0 10px rgb(180 35 24 / 0);
+        }
+        100% {
+            box-shadow: 0 0 0 4px rgb(180 35 24 / 0.14);
+        }
+    }
+
+    .pedilo-attention-nudge {
+        animation:
+            pediloAttentionShake 0.45s ease-in-out 1,
+            pediloAttentionRing 1.2s ease-out 0.45s 3;
+    }
+}
+
+/* Aparición discreta de un campo que se abre a petición (p. ej. comentario de un producto). */
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes pediloReveal {
+        from {
+            opacity: 0;
+            transform: translateY(-4px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .pedilo-reveal {
+        animation: pediloReveal 0.18s ease-out;
+    }
+}
+
+/* "Calcular" del cambio: un toque visual cuando el cálculo sale solo (al dejar de escribir). */
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes pediloCalcPulse {
+        0% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgb(30 64 175 / 0.35);
+        }
+        30% {
+            transform: scale(0.94);
+        }
+        60% {
+            transform: scale(1.04);
+            box-shadow: 0 0 0 8px rgb(30 64 175 / 0);
+        }
+        100% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgb(30 64 175 / 0);
+        }
+    }
+
+    .pedilo-calc-pulse {
+        animation: pediloCalcPulse 0.5s ease-out;
+    }
+}
+
+/*
+ * Safari en iPhone hace zoom al enfocar un campo con letra menor a 16px y la página queda
+ * cortada (checkout, búsqueda, notas). En pantallas táctiles esos campos pasan a 16px; el zoom
+ * con los dedos sigue permitido (no se toca el viewport). Cubre también los tamaños por
+ * breakpoint (sm:/md:/lg:) para tabletas.
+ */
+@layer utilities {
+    @media (hover: none) and (pointer: coarse) {
+        :is(
+                input:not(
+                        [type='checkbox'],
+                        [type='radio'],
+                        [type='range'],
+                        [type='file'],
+                        [type='hidden'],
+                        [type='color']
+                    ),
+                textarea,
+                select
+            ):is(
+                .text-xs,
+                .text-sm,
+                .text-\[11px\],
+                .text-\[12px\],
+                .text-\[13px\],
+                .text-\[14px\],
+                .text-\[15px\],
+                .sm\:text-xs,
+                .sm\:text-sm,
+                .md\:text-xs,
+                .md\:text-sm,
+                .lg\:text-xs,
+                .lg\:text-sm
+            ) {
+            font-size: 16px;
+        }
+    }
+}
+
+/* Escenas de error por sección (app/components/service-error/ErrorScenes.tsx).
+   En reposo cada escena se ve completa; el movimiento solo cuenta la historia. */
+.se-fb {
+    transform-box: fill-box;
+}
+.se-ink {
+    opacity: 0.35;
+}
+.se-mend {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .se-scene {
+        --se-speed: 1;
+    }
+    .se-scene.se-retrying {
+        --se-speed: 0.55;
+    }
+
+    @keyframes seBlink {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.3;
+        }
+    }
+    .se-blink {
+        animation: seBlink calc(1.4s * var(--se-speed)) ease-in-out infinite;
+    }
+    @keyframes seBlinkSoft {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.45;
+        }
+    }
+    .se-blink-soft {
+        animation: seBlinkSoft 2.4s ease-in-out infinite;
+    }
+
+    @keyframes seFlow {
+        to {
+            stroke-dashoffset: -40;
+        }
+    }
+    .se-flow {
+        animation: seFlow calc(1.6s * var(--se-speed)) linear infinite;
+    }
+
+    @keyframes seBob {
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+        50% {
+            transform: translateY(-6px);
+        }
+    }
+    .se-bob {
+        animation: seBob 3.2s ease-in-out infinite;
+        animation-delay: calc(var(--i, 0) * -0.5s);
+    }
+
+    /* Resumen */
+    @keyframes seBar {
+        0% {
+            transform: scaleY(0.08);
+        }
+        22%,
+        58% {
+            transform: scaleY(1);
+        }
+        80%,
+        100% {
+            transform: scaleY(0.08);
+        }
+    }
+    .se-bar {
+        transform-origin: 50% 100%;
+        animation: seBar calc(5s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+        animation-delay: calc(var(--i, 0) * 80ms);
+    }
+    @keyframes seTrend {
+        0%,
+        12% {
+            stroke-dashoffset: 1;
+        }
+        40%,
+        58% {
+            stroke-dashoffset: 0;
+        }
+        80%,
+        100% {
+            stroke-dashoffset: -1;
+        }
+    }
+    .se-trend {
+        stroke-dasharray: 1;
+        animation: seTrend calc(5s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+
+    /* Mesas */
+    @keyframes seChair {
+        0%,
+        100% {
+            transform: translate(0, 0);
+        }
+        50% {
+            transform: translate(var(--dx), var(--dy));
+        }
+    }
+    .se-chair {
+        animation: seChair calc(3s * var(--se-speed)) ease-in-out infinite;
+        animation-delay: calc(var(--i, 0) * 0.18s);
+    }
+    @keyframes seOrbit {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    .se-orbit {
+        transform-origin: center;
+        animation: seOrbit calc(24s * var(--se-speed)) linear infinite;
+    }
+
+    /* Pedidos */
+    @keyframes seTicket {
+        0% {
+            transform: translateY(58px);
+        }
+        30% {
+            transform: translateY(0);
+        }
+        36% {
+            transform: translateY(5px);
+        }
+        41% {
+            transform: translateY(1px);
+        }
+        46% {
+            transform: translateY(5px);
+        }
+        60% {
+            transform: translateY(3px);
+        }
+        86%,
+        100% {
+            transform: translateY(58px);
+        }
+    }
+    .se-ticket {
+        animation: seTicket calc(4.4s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+    @keyframes sePrinter {
+        0%,
+        34%,
+        48%,
+        100% {
+            transform: translateX(0);
+        }
+        38%,
+        44% {
+            transform: translateX(-2px);
+        }
+        41% {
+            transform: translateX(2px);
+        }
+    }
+    .se-printer {
+        animation: sePrinter calc(4.4s * var(--se-speed)) ease-in-out infinite;
+    }
+
+    /* Inventario */
+    @keyframes seScan {
+        0%,
+        100% {
+            transform: translateX(0);
+        }
+        50% {
+            transform: translateX(240px);
+        }
+    }
+    .se-scan {
+        animation: seScan calc(4s * var(--se-speed)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    @keyframes seTeeter {
+        0%,
+        100% {
+            transform: rotate(0);
+        }
+        20% {
+            transform: rotate(-7deg);
+        }
+        40% {
+            transform: rotate(5deg);
+        }
+        55% {
+            transform: rotate(-2deg);
+        }
+        65% {
+            transform: rotate(0);
+        }
+    }
+    .se-teeter {
+        transform-origin: 50% 100%;
+        animation: seTeeter calc(3.2s * var(--se-speed)) ease-in-out infinite;
+    }
+
+    /* Productos */
+    @keyframes seCloche {
+        0%,
+        18%,
+        82%,
+        100% {
+            transform: translate(0, 0) rotate(0);
+        }
+        40%,
+        60% {
+            transform: translate(-6px, -26px) rotate(-10deg);
+        }
+    }
+    .se-cloche {
+        transform-origin: 0% 100%;
+        animation: seCloche calc(4.2s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+
+    /* Ventas */
+    @keyframes seDrawer {
+        0%,
+        20%,
+        80%,
+        100% {
+            transform: translateY(0);
+        }
+        38%,
+        62% {
+            transform: translateY(14px);
+        }
+    }
+    .se-drawer {
+        animation: seDrawer calc(4s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+    @keyframes seCoin {
+        0%,
+        100% {
+            transform: translateY(0) rotate(0);
+        }
+        30% {
+            transform: translateY(-34px) rotate(-18deg);
+        }
+        55% {
+            transform: translateY(0) rotate(0);
+        }
+        68% {
+            transform: translateY(-10px) rotate(8deg);
+        }
+        78% {
+            transform: translateY(0) rotate(0);
+        }
+    }
+    .se-coin {
+        transform-origin: 50% 100%;
+        animation: seCoin calc(2.8s * var(--se-speed)) ease-in-out infinite;
+    }
+
+    /* Clientes */
+    @keyframes seMagnify {
+        0%,
+        100% {
+            transform: translateX(-96px);
+        }
+        50% {
+            transform: translateX(96px);
+        }
+    }
+    .se-magnify {
+        animation: seMagnify calc(4.6s * var(--se-speed)) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+
+    /* Descuentos */
+    @keyframes seSwing {
+        0%,
+        100% {
+            transform: rotate(9deg);
+        }
+        50% {
+            transform: rotate(-9deg);
+        }
+    }
+    .se-swing {
+        transform-box: view-box;
+        transform-origin: 180px 22px;
+        animation: seSwing calc(2.8s * var(--se-speed)) ease-in-out infinite;
+    }
+
+    /* Logros */
+    @keyframes seStamp {
+        0%,
+        20%,
+        70%,
+        100% {
+            transform: translateY(0);
+        }
+        42%,
+        48% {
+            transform: translateY(48px);
+        }
+    }
+    .se-stamp {
+        animation: seStamp calc(3s * var(--se-speed)) cubic-bezier(0.6, 0, 0.3, 1) infinite;
+    }
+    @keyframes seInk {
+        0%,
+        40% {
+            opacity: 0;
+            transform: scale(0.85);
+        }
+        50% {
+            opacity: 0.55;
+            transform: scale(1);
+        }
+        85%,
+        100% {
+            opacity: 0;
+            transform: scale(1.05);
+        }
+    }
+    .se-ink {
+        transform-origin: center;
+        animation: seInk calc(3s * var(--se-speed)) ease-out infinite;
+    }
+
+    /* General: el enchufe intenta conectar y saca chispa */
+    @keyframes sePlug {
+        0%,
+        100% {
+            transform: translateX(0);
+        }
+        40%,
+        52% {
+            transform: translateX(12px);
+        }
+        46% {
+            transform: translateX(10px);
+        }
+    }
+    .se-plug {
+        animation: sePlug calc(2.8s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+    @keyframes seSpark {
+        0%,
+        38% {
+            opacity: 0;
+            transform: scale(0.6);
+        }
+        46% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        60%,
+        100% {
+            opacity: 0;
+            transform: scale(1.3);
+        }
+    }
+    .se-spark {
+        opacity: 0;
+        transform-origin: center;
+        animation: seSpark calc(2.8s * var(--se-speed)) ease-out infinite;
+    }
+}
+
+/* Error inesperado: el plato se parte, se separa y vuelve a armarse. */
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes seShard {
+        0%,
+        14%,
+        84%,
+        100% {
+            transform: translate(0, 0) rotate(0);
+        }
+        34%,
+        60% {
+            transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+        }
+    }
+    .se-shard {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: seShard calc(4.2s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+    @keyframes seCrackSpark {
+        0%,
+        16% {
+            opacity: 0;
+            transform: scale(0.6);
+        }
+        26% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        44%,
+        100% {
+            opacity: 0;
+            transform: scale(1.3);
+        }
+    }
+    .se-crack-spark {
+        opacity: 0;
+        transform-origin: center;
+        animation: seCrackSpark calc(4.2s * var(--se-speed)) ease-out infinite;
+    }
+    @keyframes seMend {
+        0%,
+        84% {
+            opacity: 0;
+            transform: scale(1);
+        }
+        90% {
+            opacity: 0.5;
+        }
+        100% {
+            opacity: 0;
+            transform: scale(1.22);
+        }
+    }
+    .se-mend {
+        opacity: 0;
+        transform-origin: center;
+        animation: seMend calc(4.2s * var(--se-speed)) ease-out infinite;
     }
 }

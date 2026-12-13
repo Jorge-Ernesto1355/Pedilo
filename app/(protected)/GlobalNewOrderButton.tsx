@@ -21,6 +21,8 @@ export function GlobalNewOrderButton() {
     const warmNewOrder = useWarmNewOrder()
 
     if (pathname === '/dashboard/orders') return null
+    // Primeros pasos: la pantalla es para terminar de configurar, no para capturar pedidos.
+    if (pathname === '/dashboard/primeros-pasos') return null
     // El detalle de una mesa tiene su propio "Agregar pedido" (ligado a la mesa).
     if (pathname.startsWith('/dashboard/tables/')) return null
     // En el onboarding no se puede crear una orden hasta tener negocio y WhatsApp.

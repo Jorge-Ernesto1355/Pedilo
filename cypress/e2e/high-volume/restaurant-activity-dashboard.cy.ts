@@ -1,3 +1,5 @@
+import { assertOrderAwaitingReview, openRequestsTray } from '../../support/orderRequests'
+import { openBusinessAllDay, setBusinessTime } from '../../support/businessHours'
 import { visitViaClientNavigation } from '../../support/clientNavigation'
 import { revealDashboardModules } from '../../support/deferredModules'
 // Las cifras de "Hoy" llegan del servidor en una carga completa; para inspeccionar la
@@ -49,12 +51,17 @@ function createBusiness(slug: string) {
     cy.get('#slug').clear().type(slug)
     cy.get('#location').clear().type('Mazatlán, Sinaloa')
     cy.get('#description').clear().type('Restaurante con actividad para validar métricas reales.')
-    cy.get('#open-time').clear().type('08:00')
-    cy.get('#close-time').clear().type('23:00')
+    setBusinessTime('open', '08:00')
+    setBusinessTime('close', '23:00')
     cy.get('#business-logo').selectFile(logo, { force: true })
     cy.get('#business-cover').selectFile(cover, { force: true })
-    cy.contains('button', 'Guardar cambios').click()
-    cy.contains('Cambios guardados', { timeout: 15_000 }).should('be.visible')
+    cy.contains('button', 'Crear mi negocio').click()
+    // El asistente confirma y pasa solo a los primeros pasos; el menú se arma desde «Negocio».
+    cy.contains('ya está en Pedilo', { timeout: 15_000 }).should('be.visible')
+    cy.location('pathname', { timeout: 15_000 }).should('eq', '/dashboard/primeros-pasos')
+    openBusinessAllDay()
+    cy.visit('/create-menu')
+    cy.contains('h1', 'Cuéntanos sobre tu negocio.').should('be.visible')
 }
 
 function createMenuWithCategory(menuName: string, categoryName: string) {
@@ -140,16 +147,14 @@ function placeOrder(slug: string, seed: OrderSeed, index: number) {
             .click()
     }
     cy.contains('button', 'Ver mi pedido').click()
-    cy.get('#customer-name').type(seed.customer)
-    cy.get('#customer-phone').type(seed.phone)
+    cy.get('#customer-name').clear().type(seed.customer)
+    cy.get('#customer-phone').clear().type(seed.phone)
     cy.get('#order-notes').type(`Pedido masivo ${index + 1}`)
     cy.contains('button', 'Confirmar pedido').click()
     cy.wait('@createHighVolumeOrder').then(({ request, response }) => {
         expect(response?.statusCode, `${JSON.stringify(request.body)} -> ${JSON.stringify(response?.body)}`).to.be.oneOf([200, 201])
     })
-    cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]')
-        .should('be.visible')
-        .and('contain', '¡Tu pedido está listo!')
+    assertOrderAwaitingReview()
     cy.get('button[aria-label="Cerrar confirmación"]').click()
 }
 
@@ -215,6 +220,18 @@ describe('High volume · restaurante con actividad real y métricas', () => {
                 createdOrders.push(order)
                 placeOrder(slug, order, index)
             }
+
+            // Los 15 llegan como solicitudes: el restaurante los acepta desde la bandeja.
+            cy.visit('/dashboard/orders')
+            openRequestsTray()
+            createdOrders.forEach((order) => {
+                cy.contains('[data-cy="request-card"]', order.customer, { timeout: 15_000 })
+                    .find('[data-cy="request-card-accept"]')
+                    .click()
+                cy.contains('[data-cy="request-card"]', order.customer, { timeout: 15_000 }).should(
+                    'not.exist',
+                )
+            })
 
             // La página también pide contadores por estado (limit=1); solo las listas
             // (limit distinto de 1) llevan el total y los pedidos que se verifican aquí.

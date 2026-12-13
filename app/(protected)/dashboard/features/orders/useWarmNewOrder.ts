@@ -18,7 +18,7 @@ const MAX_WAIT_MS = 15_000
 
 type NetworkInformation = { saveData?: boolean }
 
-function onIdle(callback: () => void): () => void {
+export function onIdle(callback: () => void): () => void {
     if (typeof window.requestIdleCallback === 'function') {
         const handle = window.requestIdleCallback(callback, { timeout: 3_000 })
         return () => window.cancelIdleCallback(handle)

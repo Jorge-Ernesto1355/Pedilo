@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { Layers, Pencil, Plus } from 'lucide-react'
 import { ApiError } from '@/app/auth/lib/client/api-error'
 import { notify } from '@/src/lib/notifications/notify'
 import type { RecipeTarget } from '../inventory.types'
@@ -10,6 +11,7 @@ import { FormError, primaryButtonClass, ghostButtonClass } from './fields'
 import {
     parseRecipeLines,
     RecipeLinesEditor,
+    templateSizeLabel,
     type RecipeLine,
     type RecipeLineErrors,
 } from './RecipeLinesEditor'
@@ -30,20 +32,26 @@ export function RecipeEditor({
     const recipe = useRecipe(target)
     const ingredients = useIngredients({ search: '', status: 'ALL' })
     const mutations = useInventoryMutations()
+    // Solo los productos se ligan a recetas globales.
+    const usesTemplates = target.kind === 'products'
     const [draft, setDraft] = useState<RecipeLine[] | null>(null)
+    const [templateDraft, setTemplateDraft] = useState<string[] | null>(null)
     const [editing, setEditing] = useState(false)
     const [error, setError] = useState('')
     const [lineErrors, setLineErrors] = useState<RecipeLineErrors>({})
 
     const serverLines = useMemo<RecipeLine[]>(
         () =>
-            recipe.data?.map((line) => ({
+            recipe.data?.lines.map((line) => ({
                 ingredientId: line.ingredientId,
                 quantity: String(line.quantity),
             })) ?? [],
         [recipe.data],
     )
     const lines = draft ?? serverLines
+    const linked = recipe.data?.templates ?? []
+    const templateIds = templateDraft ?? linked.map((template) => template.id)
+    const dirty = draft !== null || templateDraft !== null
 
     function save() {
         const result = parseRecipeLines(lines, ingredients.data?.ingredients ?? [])
@@ -52,10 +60,15 @@ export function RecipeEditor({
             return
         }
         mutations.recipe.mutate(
-            { target, lines: result.lines },
+            {
+                target,
+                lines: result.lines,
+                ...(usesTemplates && templateDraft ? { templateIds: templateDraft } : {}),
+            },
             {
                 onSuccess: () => {
                     setDraft(null)
+                    setTemplateDraft(null)
                     setEditing(false)
                     notify.success({
                         title: 'Receta guardada',
@@ -95,6 +108,7 @@ export function RecipeEditor({
 
     function cancel() {
         setDraft(null)
+        setTemplateDraft(null)
         setError('')
         setLineErrors({})
         setEditing(false)
@@ -102,11 +116,29 @@ export function RecipeEditor({
 
     if (!editing) {
         const byId = new Map((ingredients.data?.ingredients ?? []).map((item) => [item.id, item]))
+        const ownLines = recipe.data?.lines ?? []
+        const hasRecipe = ownLines.length > 0 || linked.length > 0
         return (
             <div className="space-y-2" data-testid="recipe-editor">
-                {recipe.data && recipe.data.length > 0 ? (
+                {linked.length > 0 && (
+                    <ul className="space-y-1.5" data-testid="recipe-linked-templates">
+                        {linked.map((template) => (
+                            <li
+                                key={template.id}
+                                className="flex items-center gap-2 text-sm font-bold text-[#12234A]"
+                            >
+                                <Layers aria-hidden="true" className="size-4 text-[#2451C5]" />
+                                <span className="min-w-0 truncate">{template.name}</span>
+                                <span className="shrink-0 text-xs font-semibold text-[#65738A]">
+                                    {templateSizeLabel(template.lines.length)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {ownLines.length > 0 ? (
                     <ul className="divide-y divide-[#F0F3F8]" data-testid="recipe-summary">
-                        {recipe.data.map((line) => {
+                        {ownLines.map((line) => {
                             const ingredient = byId.get(line.ingredientId)
                             return (
                                 <li
@@ -120,7 +152,7 @@ export function RecipeEditor({
                             )
                         })}
                     </ul>
-                ) : (
+                ) : linked.length > 0 ? null : (
                     <p className="text-sm text-[#8996A9]">
                         Sin receta: este elemento no descuenta inventario.
                     </p>
@@ -128,9 +160,15 @@ export function RecipeEditor({
                 <button
                     type="button"
                     onClick={() => setEditing(true)}
-                    className="text-xs font-bold text-[#1E40AF] underline underline-offset-2"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#C9D7EA] bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-bold text-[#1E40AF] transition hover:border-[#2451C5] hover:bg-[#F4F7FF] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2451C5]/15"
                 >
-                    {recipe.data && recipe.data.length > 0 ? 'Editar' : 'Agregar ingredientes'}
+                    <span
+                        aria-hidden="true"
+                        className="grid size-7 place-items-center rounded-lg bg-[#EEF3FF] text-[#2451C5]"
+                    >
+                        {hasRecipe ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
+                    </span>
+                    {hasRecipe ? 'Editar' : 'Agregar ingredientes'}
                 </button>
             </div>
         )
@@ -141,6 +179,7 @@ export function RecipeEditor({
             <p className="text-xs text-[#65738A]">{description}</p>
             <FormError message={error} />
             <RecipeLinesEditor
+                revealOnMount
                 lines={lines}
                 errors={lineErrors}
                 onChange={(next) => {
@@ -148,6 +187,17 @@ export function RecipeEditor({
                     setLineErrors({})
                     setDraft(next)
                 }}
+                templates={
+                    usesTemplates
+                        ? {
+                              selectedIds: templateIds,
+                              onChange: (next) => {
+                                  setError('')
+                                  setTemplateDraft(next)
+                              },
+                          }
+                        : undefined
+                }
             />
             <div className="flex justify-end gap-2">
                 <button
@@ -161,7 +211,7 @@ export function RecipeEditor({
                 <button
                     type="button"
                     onClick={save}
-                    disabled={!draft || mutations.recipe.isPending}
+                    disabled={!dirty || mutations.recipe.isPending}
                     className={primaryButtonClass}
                 >
                     {mutations.recipe.isPending ? 'Guardando…' : 'Guardar receta'}

@@ -1,5 +1,6 @@
 // Experiencia del cliente final: menú, checkout, "Pedido realizado" y /tarjeta/:token. Fase 7.
 import {
+    approveOrder,
     asOwner,
     availableReward,
     cardToken,
@@ -39,8 +40,8 @@ function openCheckout(customer: { name: string; phone: string }, quantity = 1) {
         cy.get(`button[aria-label="Agregar al carrito: ${PRODUCT_NAME}"]`).click()
     }
     cy.contains('button', 'Ver mi pedido').click()
-    cy.get('#customer-name').type(customer.name)
-    cy.get('#customer-phone').type(customer.phone)
+    cy.get('#customer-name').clear().type(customer.name)
+    cy.get('#customer-phone').clear().type(customer.phone)
 }
 
 function visitCard(token: string, options: { keepSeen?: boolean; reducedMotion?: boolean } = {}) {
@@ -175,8 +176,16 @@ describe('Lealtad · cliente final', () => {
                 cy.get('[data-cy="checkout-loyalty-toggle"]').check()
                 cy.get('[data-cy="checkout-total"]').should('contain', '$80.00')
                 cy.contains('button', 'Confirmar pedido').click()
-                cy.wait('@createOrder').its('response.body.order.total').should('eq', 80)
-                cy.get('[data-cy="open-transfer-card"]').click()
+                cy.wait('@createOrder').then(({ response }) => {
+                    expect(response?.body.order.total).to.eq(80)
+                    // Los datos para transferir aparecen cuando el restaurante acepta el pedido.
+                    cy.get('[data-cy="transfer-after-accept"]').should('be.visible')
+                    asOwner(seed.a)
+                    approveOrder(response?.body.order.id as string)
+                        .its('status')
+                        .should('be.oneOf', [200, 201])
+                })
+                cy.get('[data-cy="open-transfer-card"]', { timeout: 30_000 }).click()
                 cy.get('[data-cy="transfer-card-modal"]').should(
                     'contain',
                     'Total a transferir: $80.00',

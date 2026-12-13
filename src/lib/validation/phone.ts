@@ -79,9 +79,17 @@ export const mxPhoneSchema = z
     })
     .transform((value) => validateMxPhone(value).e164 as string)
 
-// Existing customer and order forms share the project's original 9–10 digit policy.
+/** Un teléfono de México siempre tiene 10 dígitos: ni más ni menos. */
+export const PHONE_DIGITS = 10
+
+/**
+ * Lo que se escribe o pega en un campo de teléfono: solo dígitos y hasta 10. Si se pega con
+ * lada internacional o prefijo viejo (+52, 044, 01), se quita antes de recortar.
+ */
 export function sanitizePhoneInput(value: string) {
-    return value.replace(/\D/g, '').slice(0, 10)
+    const digits = value.replace(/\D/g, '')
+    const national = digits.length > PHONE_DIGITS ? nationalDigits(value) : digits
+    return national.slice(0, PHONE_DIGITS)
 }
 
 export function normalizePhone(value: string) {
@@ -89,5 +97,14 @@ export function normalizePhone(value: string) {
 }
 
 export function isValidPhone(value: string) {
-    return /^\d{9,10}$/.test(value.trim())
+    return /^\d{10}$/.test(value.trim())
+}
+
+/** Aviso mientras se escribe: cuántos dígitos faltan (null si está vacío o completo). */
+export function phoneLengthHint(value: string) {
+    const digits = value.replace(/\D/g, '').length
+    if (digits === 0 || digits === PHONE_DIGITS) return null
+    if (digits > PHONE_DIGITS) return `El número tiene más de ${PHONE_DIGITS} dígitos. Revísalo.`
+    const missing = PHONE_DIGITS - digits
+    return `${missing === 1 ? 'Falta 1 dígito' : `Faltan ${missing} dígitos`}. El número debe tener ${PHONE_DIGITS}, sin +52 ni espacios.`
 }

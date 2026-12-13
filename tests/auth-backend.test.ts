@@ -7,6 +7,14 @@ const backendFetch = vi.fn()
 const apiPost = vi.hoisted(() => vi.fn())
 const apiBaseUrl = vi.hoisted(() => ({ value: 'https://api.pedilo.mx/api/v1' }))
 
+// instrumentation.ts exige las llaves de PostHog fuera de producción; en pruebas no hay logs.
+vi.mock('@/instrumentation', () => ({ posthogLoggerProvider: undefined }))
+// `after()` solo existe dentro de una petición real de Next; aquí no hay nada que mandar después.
+vi.mock('next/server', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('next/server')>()),
+    after: vi.fn(),
+}))
+
 vi.mock('@/src/lib/api/client', () => ({
     apiClient: {
         post: apiPost,

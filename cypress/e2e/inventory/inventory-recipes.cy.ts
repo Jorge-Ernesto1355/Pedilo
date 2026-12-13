@@ -10,7 +10,8 @@ type Backend = { url: string; businessId: string }
 
 const dialog = () => cy.get('[role="dialog"]')
 const lines = () => cy.get('[data-testid="recipe-line"]')
-const searchBox = () => cy.get('input[aria-label="Buscar ingrediente"]')
+// Products also search global recipes ("Buscar ingrediente o receta"); options do not.
+const searchBox = () => cy.get('input[aria-label^="Buscar ingrediente"]')
 /** Searches an ingredient by name and picks it from the list. */
 const addIngredient = (name: string) => {
     searchBox().clear().type(name)
@@ -68,7 +69,7 @@ describe('Inventario · recetas de productos', () => {
         dialog().within(() => {
             cy.contains('h3', 'Ingredientes').should('be.visible')
             cy.contains('Sin receta: este elemento no descuenta inventario.').should('be.visible')
-            cy.get('input[aria-label="Buscar ingrediente"]').should('not.exist')
+            cy.get('input[aria-label^="Buscar ingrediente"]').should('not.exist')
             cy.contains('button', 'Agregar ingredientes').click()
 
             addIngredient('Carne')

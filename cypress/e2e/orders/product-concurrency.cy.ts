@@ -109,8 +109,8 @@ function openCheckout() {
     cy.get('[role="dialog"][aria-labelledby="order-title"]')
         .should('be.visible')
         .within(() => {
-            cy.get('#customer-name').type('Cliente E2E')
-            cy.get('#customer-phone').type('669-123-4567')
+            cy.get('#customer-name').clear().type('Cliente E2E')
+            cy.get('#customer-phone').clear().type('669-123-4567')
         })
 }
 
@@ -225,7 +225,7 @@ describe('Productos · historial y cambios concurrentes', () => {
         openCheckout()
         cy.contains('button', 'Confirmar pedido').click()
         cy.wait('@createOrder')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should(
+        cy.get('[role="dialog"][data-cy="order-confirmation"]').should(
             'contain',
             '¡Tu pedido está listo!',
         )
@@ -264,7 +264,7 @@ describe('Productos · historial y cambios concurrentes', () => {
         }).as('createOrder')
         cy.contains('button', 'Confirmar pedido').click()
         cy.wait('@createOrder')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should('be.visible')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]').should('be.visible')
     })
 
     it('muestra alerta y pide confirmar cuando el precio sube durante el checkout', () => {
@@ -293,7 +293,7 @@ describe('Productos · historial y cambios concurrentes', () => {
             .and('contain', 'subió')
         cy.contains('[data-testid="price-change-warning"] button', 'Continuar').click()
         cy.wait('@acceptPriceChangeUp')
-        cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should('be.visible')
+        cy.get('[role="dialog"][data-cy="order-confirmation"]').should('be.visible')
     })
 
     it('muestra alerta y actualiza el subtotal cuando el precio baja durante el checkout', () => {
@@ -441,7 +441,8 @@ describe('Productos · historial y cambios concurrentes', () => {
 
     it('mantiene abierto el detalle aunque el producto se elimine y rechaza el pedido', () => {
         visitPublicCatalog()
-        cy.contains('article', productName).contains('button', productName).click()
+        // Toda la tarjeta abre el detalle del producto.
+        cy.contains('article', productName).find('h3').click()
         cy.get('[role="dialog"][aria-labelledby="customize-title"]')
             .should('contain', 'Coca Cola')
             .and('contain', '$100.00')

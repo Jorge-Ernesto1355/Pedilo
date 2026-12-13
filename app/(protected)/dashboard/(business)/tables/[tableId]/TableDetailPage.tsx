@@ -1,15 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
     ArrowLeft,
     ArrowLeftRight,
+    CircleCheck,
     Clock3,
     Plus,
     ReceiptText,
-    RefreshCw,
     Users,
 } from 'lucide-react'
 import { notify } from '@/src/lib/notifications/notify'
@@ -18,16 +18,23 @@ import { normalizeApiError } from '@/app/auth/lib/client/api-error'
 import { getUserFriendlyError } from '@/src/lib/errors/user-friendly-error'
 import type { Order, OrderStatus } from '@/src/lib/api/order-types'
 import { useOrders } from '../../../features/orders/useOrders'
+import { useScopedOutboxEntries } from '../../../features/orders/outbox/useOrderOutbox'
+import { outboxDisplayOrder } from '../../../features/orders/outbox/outboxCache'
 import { TableOrderDecision } from '../../../features/orders/tables/TableOrderDecision'
 import { LazyNewRestaurantOrderDrawer } from '../../../features/orders/LazyNewRestaurantOrderDrawer'
 import {
     TABLES_REFRESH_MS,
+    tableSessionOrdersParams,
     useTable,
     useTables,
     useTableSessionMutations,
 } from '../../../features/tables/useTables'
 import { StaffMoveDialog, type StaffMoveResult } from '../../../features/tables/StaffMoveDialog'
-import { formatCapacity, type DiningTable } from '../../../features/tables/tablesApi'
+import {
+    formatCapacity,
+    type DiningTable,
+    type TableSession,
+} from '../../../features/tables/tablesApi'
 import { TableAlerts } from '../../../features/tables/TableAlerts'
 import { formatBusinessTime, formatMoney } from '../../../features/dashboard-data/formatters'
 import {
@@ -36,13 +43,46 @@ import {
 } from '../../../features/tables/TableOrderRow'
 import { TableSessionHistory } from '../../../features/tables/TableSessionHistory'
 import { TableDaySummary } from '../../../features/tables/TableDaySummary'
+import { CashChangeCalculator } from '../../../features/tables/CashChangeCalculator'
 import {
     CancelTableOrderButton,
     CancelTableOrderDialog,
 } from '../../../features/tables/CancelTableOrder'
 import { TableDetailSkeleton } from '../../../components/DashboardSkeletons'
+import { DashboardErrorState } from '@/app/(protected)/dashboard/components/DashboardErrorState'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 const ACCEPTED: OrderStatus[] = ['PENDING', 'PREPARING', 'READY']
+
+/** Cuenta que se muestra mientras el servidor la abre (todavía sin id real). */
+const OPTIMISTIC_SESSION_ID = 'optimistic-session'
+
+/** Suma a la cuenta los pedidos del mesero que todavía van en camino al servidor. */
+function withUnconfirmed(session: TableSession, orders: Order[]): TableSession {
+    if (orders.length === 0) return session
+    return {
+        ...session,
+        inKitchenCount: session.inKitchenCount + orders.length,
+        acceptedCount: session.acceptedCount + orders.length,
+        acceptedTotal: orders.reduce((sum, order) => sum + order.total, session.acceptedTotal),
+    }
+}
+
+/** Pedidos de esta mesa en la bandeja que el servidor aún no confirma (los fallidos no). */
+function useTableInFlightOrders(tableId: string) {
+    const entries = useScopedOutboxEntries()
+    return useMemo(
+        () =>
+            entries
+                .filter(
+                    (entry) =>
+                        entry.status !== 'failed' && entry.optimisticOrder.table?.id === tableId,
+                )
+                .sort((a, b) => b.createdAt - a.createdAt)
+                .map(outboxDisplayOrder),
+        [entries, tableId],
+    )
+}
 
 function errorText(error: unknown, title: string) {
     return getUserFriendlyError(normalizeApiError(error), { fallback: { title } }).description
@@ -50,12 +90,47 @@ function errorText(error: unknown, title: string) {
 
 export function TableDetailPage({ tableId }: { tableId: string }) {
     const table = useTable(tableId)
-    const session = table.data?.session ?? null
+    const serverSession = table.data?.session ?? null
     const orders = useOrders(
-        { page: 1, limit: 100, tableSessionId: session?.id },
-        { enabled: Boolean(session), refetchInterval: TABLES_REFRESH_MS },
+        serverSession
+            ? tableSessionOrdersParams(serverSession.id)
+            : { page: 1, limit: 100, tableSessionId: undefined },
+        { enabled: Boolean(serverSession), refetchInterval: TABLES_REFRESH_MS },
     )
     const { open, close, verify } = useTableSessionMutations(tableId)
+    // Optimista: "Abrir cuenta" o un pedido nuevo ocupan la mesa al instante; si el servidor
+    // los rechaza, la mesa vuelve a verse libre sola (el pedido queda en "Órdenes sin enviar").
+    const inFlight = useTableInFlightOrders(tableId)
+    // Los que ya traen la cuenta los mezcla la lista del servidor; los demás se agregan aquí.
+    const looseOrders = serverSession ? inFlight.filter((order) => !order.tableSessionId) : inFlight
+    const optimisticSession = !serverSession && (open.isPending || inFlight.length > 0)
+    // Desde que se tocó "Abrir cuenta" o desde el pedido más antiguo en camino.
+    const optimisticOpenedAt = open.submittedAt
+        ? new Date(open.submittedAt).toISOString()
+        : inFlight.reduce<string>((earliest, order) => {
+              const createdAt = order.createdAt ?? earliest
+              return !earliest || createdAt < earliest ? createdAt : earliest
+          }, '')
+    const session: TableSession | null = serverSession
+        ? withUnconfirmed(
+              serverSession,
+              inFlight.filter(
+                  (order) => !order.tableSessionId || order.tableSessionId === serverSession.id,
+              ),
+          )
+        : optimisticSession
+          ? withUnconfirmed(
+                {
+                    id: OPTIMISTIC_SESSION_ID,
+                    openedAt: optimisticOpenedAt,
+                    pendingApprovalCount: 0,
+                    inKitchenCount: 0,
+                    acceptedCount: 0,
+                    acceptedTotal: 0,
+                },
+                inFlight,
+            )
+          : null
     const allTables = useTables()
     const router = useRouter()
     const [moving, setMoving] = useState(false)
@@ -69,34 +144,28 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
         open: boolean
     } | null>(null)
 
-    if (table.isLoading) return <TableDetailSkeleton />
+    if (table.isLoading && !isFailing(table)) return <TableDetailSkeleton />
 
-    if (table.isError || !table.data) {
+    if (isFailing(table) || !table.data) {
         return (
             <main className="bg-[#F6F8FC] px-4 py-6 sm:px-8 lg:px-12">
                 <div className="mx-auto max-w-5xl space-y-4">
                     <BackLink />
-                    <div
-                        role="alert"
-                        className="rounded-2xl border border-[#F3C7C3] bg-[#FFF7F6] p-5 text-sm text-[#B42318]"
-                    >
-                        <p className="font-bold">No pudimos cargar esta mesa.</p>
-                        <p className="mt-1">{errorText(table.error, 'Mesa no disponible')}</p>
-                        <button
-                            type="button"
-                            onClick={() => void table.refetch()}
-                            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 font-bold ring-1 ring-[#F3C7C3]"
-                        >
-                            <RefreshCw className="size-4" /> Reintentar
-                        </button>
-                    </div>
+                    <DashboardErrorState
+                        screen="tables"
+                        title="No pudimos cargar esta mesa"
+                        description={errorText(table.error, 'Mesa no disponible')}
+                        onRetry={() => table.refetch()}
+                    />
                 </div>
             </main>
         )
     }
 
     const current = table.data
-    const sessionOrders = session ? (orders.data?.orders ?? []) : []
+    const sessionOrders = serverSession
+        ? [...looseOrders, ...(orders.data?.orders ?? [])]
+        : looseOrders
     const pending = sessionOrders.filter((order) => order.status === 'PENDING_APPROVAL')
     const accepted = sessionOrders.filter((order) => ACCEPTED.includes(order.status))
     const discarded = sessionOrders.filter(
@@ -109,9 +178,23 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                 <BackLink />
                 <header className="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                        <p className="text-xs font-bold uppercase tracking-[.16em] text-[#2451C5]">
-                            {session ? 'Cuenta abierta' : 'Mesa libre'}
-                        </p>
+                        {session ? (
+                            <p
+                                data-testid="table-detail-session-label"
+                                data-optimistic={optimisticSession}
+                                className="text-xs font-bold uppercase tracking-[.16em] text-[#2451C5]"
+                            >
+                                {optimisticSession ? 'Abriendo cuenta…' : 'Cuenta abierta'}
+                            </p>
+                        ) : (
+                            <p
+                                data-testid="table-detail-free-badge"
+                                className="inline-flex items-center gap-1.5 rounded-md bg-[#16803D] px-2.5 py-1 text-xs font-bold uppercase tracking-[.12em] text-white"
+                            >
+                                <CircleCheck className="size-4" aria-hidden="true" />
+                                Mesa libre
+                            </p>
+                        )}
                         <h1
                             data-testid="table-detail-title"
                             className="mt-1 text-3xl font-black tracking-[-.04em] text-[#10224A]"
@@ -136,8 +219,9 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                             <button
                                 type="button"
                                 data-testid="table-move-open"
+                                disabled={optimisticSession}
                                 onClick={() => setMoving(true)}
-                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#C9D7EA] bg-white px-4 py-2.5 text-sm font-bold text-[#243556] transition hover:border-[#9EB3D8] sm:flex-none"
+                                className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl border border-[#C9D7EA] bg-white px-4 text-sm font-bold text-[#243556] transition hover:border-[#9EB3D8] disabled:opacity-60 sm:min-h-12 sm:flex-none"
                             >
                                 <ArrowLeftRight className="size-4 text-[#2451C5]" />
                                 Cambiar de mesa
@@ -147,11 +231,12 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                             <button
                                 type="button"
                                 data-testid="table-close-open"
+                                disabled={optimisticSession}
                                 onClick={() => {
                                     close.reset()
                                     setClosing(true)
                                 }}
-                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#C9D7EA] bg-white px-4 py-2.5 text-sm font-bold text-[#243556] transition hover:border-[#9EB3D8] sm:flex-none"
+                                className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl border border-[#C9D7EA] bg-white px-4 text-sm font-bold text-[#243556] transition hover:border-[#9EB3D8] disabled:opacity-60 sm:min-h-12 sm:flex-none"
                             >
                                 <ReceiptText className="size-4 text-[#2451C5]" />
                                 Cerrar cuenta
@@ -162,8 +247,9 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                                 data-testid="table-open-session"
                                 disabled={open.isPending}
                                 onClick={() => open.mutate()}
-                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#C9D7EA] bg-white px-4 py-2.5 text-sm font-bold text-[#243556] transition hover:border-[#9EB3D8] disabled:opacity-60 sm:flex-none"
+                                className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[#C9D7EA] bg-white px-5 text-base font-bold text-[#243556] transition hover:border-[#9EB3D8] disabled:opacity-60 sm:min-h-12 sm:flex-none sm:px-6"
                             >
+                                <ReceiptText className="size-5 text-[#2451C5]" aria-hidden="true" />
                                 Abrir cuenta
                             </button>
                         )}
@@ -171,9 +257,9 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                             type="button"
                             data-testid="table-add-order"
                             onClick={() => setOrdering(true)}
-                            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#1E40AF] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#183991] sm:flex-none ${session ? 'col-span-2' : ''}`}
+                            className={`inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1E40AF] px-5 text-base font-bold text-white transition hover:bg-[#183991] sm:min-h-12 sm:flex-none sm:px-6 ${session ? 'col-span-2' : ''}`}
                         >
-                            <Plus className="size-4" />
+                            <Plus className="size-5" />
                             Agregar pedido
                         </button>
                     </div>
@@ -232,13 +318,26 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                 {!session ? (
                     <section
                         data-testid="table-detail-free"
-                        className="rounded-2xl border border-dashed border-[#C9D7EA] bg-white p-8 text-center"
+                        className="flex flex-col items-center gap-4 rounded-2xl border border-[#9FD8B3] border-t-4 border-t-[#1F9D55] bg-[#F3FBF6] px-6 py-8 text-center sm:flex-row sm:items-center sm:gap-5 sm:px-8 sm:text-left"
                     >
-                        <h2 className="font-bold text-[#10224A]">Esta mesa está libre</h2>
-                        <p className="mx-auto mt-1 max-w-md text-sm text-[#65738A]">
-                            Cuando un comensal escanee el QR y pida, o cuando agregues un pedido,
-                            aquí verás la cuenta.
-                        </p>
+                        <span
+                            aria-hidden="true"
+                            className="grid size-14 shrink-0 place-items-center rounded-full bg-[#16803D] text-white"
+                        >
+                            <CircleCheck className="size-7" />
+                        </span>
+                        <div>
+                            <h2 className="text-2xl font-black tracking-[-.03em] text-[#14532D]">
+                                Esta mesa está libre
+                            </h2>
+                            <p className="mt-1 text-base font-semibold text-[#16803D]">
+                                Lista para recibir comensales
+                            </p>
+                            <p className="mt-2 max-w-md text-sm text-[#53647D]">
+                                Cuando un comensal escanee el QR y pida, o cuando agregues un
+                                pedido, aquí verás la cuenta.
+                            </p>
+                        </div>
                     </section>
                 ) : (
                     <>
@@ -268,7 +367,7 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                             />
                         </section>
 
-                        {orders.isLoading ? (
+                        {orders.isLoading && sessionOrders.length === 0 ? (
                             <OrdersPlaceholder />
                         ) : orders.isError ? (
                             <div
@@ -317,16 +416,19 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                                     ) : (
                                         accepted.map((order) => (
                                             <TableOrderRow key={order.id} order={order}>
-                                                <CancelTableOrderButton
-                                                    onClick={() =>
-                                                        setCancelling((previous) => ({
-                                                            order,
-                                                            accountTotal: session.acceptedTotal,
-                                                            attempt: (previous?.attempt ?? 0) + 1,
-                                                            open: true,
-                                                        }))
-                                                    }
-                                                />
+                                                {!order.creationState && (
+                                                    <CancelTableOrderButton
+                                                        onClick={() =>
+                                                            setCancelling((previous) => ({
+                                                                order,
+                                                                accountTotal: session.acceptedTotal,
+                                                                attempt:
+                                                                    (previous?.attempt ?? 0) + 1,
+                                                                open: true,
+                                                            }))
+                                                        }
+                                                    />
+                                                )}
                                             </TableOrderRow>
                                         ))
                                     )}
@@ -350,7 +452,7 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                 <TableSessionHistory tableId={current.id} />
             </div>
 
-            {session && (
+            {serverSession && (
                 <StaffMoveDialog
                     open={moving}
                     table={current}
@@ -377,7 +479,7 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
                     table={{
                         id: current.id,
                         number: current.number,
-                        sessionId: session?.id ?? null,
+                        sessionId: serverSession?.id ?? null,
                     }}
                 />
             )}
@@ -540,6 +642,7 @@ function CloseSessionModal({
                     {formatMoney(session?.acceptedTotal ?? 0, 'MXN')}
                 </strong>
             </div>
+            <CashChangeCalculator total={session?.acceptedTotal ?? 0} />
             {error && (
                 <p
                     role="alert"

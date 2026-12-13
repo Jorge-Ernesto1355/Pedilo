@@ -9,8 +9,12 @@ import type {
     InventorySettings,
     MovementInput,
     MovementsResponse,
+    LinkedRecipeTemplate,
+    RecipeData,
     RecipeLine,
     RecipeTarget,
+    RecipeTemplate,
+    RecipeTemplateInput,
     StockAlert,
     StockMovement,
 } from './inventory.types'
@@ -91,27 +95,88 @@ export function listMovements(businessId: string, ingredientId: string, page: nu
     )
 }
 
+type RecipeBody = { lines: RecipeLine[]; templates?: LinkedRecipeTemplate[] }
+const toRecipeData = (body: RecipeBody): RecipeData => ({
+    lines: body.lines,
+    templates: body.templates ?? [],
+})
+
 export function getRecipe(businessId: string, target: RecipeTarget) {
     return request(() =>
-        apiClient.get<{ lines: RecipeLine[] }>(
+        apiClient.get<RecipeBody>(
             `${base(businessId)}/recipes/${target.kind}/${target.id}`,
             credentials,
         ),
-    ).then((body) => body.lines)
+    ).then(toRecipeData)
+}
+
+/** Recetas de varios productos en una sola consulta. Los que no son del negocio no vienen. */
+export function getProductRecipes(businessId: string, productIds: string[]) {
+    return request(() =>
+        apiClient.get<{ recipes: Record<string, RecipeBody> }>(
+            `${base(businessId)}/recipes/products`,
+            { ...credentials, params: { ids: productIds.join(',') } },
+        ),
+    ).then((body) =>
+        Object.fromEntries(
+            Object.entries(body.recipes).map(([id, recipe]) => [id, toRecipeData(recipe)]),
+        ),
+    )
 }
 
 export function setRecipe(
     businessId: string,
     target: RecipeTarget,
     lines: { ingredientId: string; quantity: number }[],
+    /** Solo productos: recetas globales ligadas. Omitido conserva las que tenía. */
+    templateIds?: string[],
 ) {
     return request(() =>
-        apiClient.put<{ lines: RecipeLine[] }>(
+        apiClient.put<RecipeBody>(
             `${base(businessId)}/recipes/${target.kind}/${target.id}`,
-            { lines },
+            templateIds ? { lines, templateIds } : { lines },
             credentials,
         ),
-    ).then((body) => body.lines)
+    ).then(toRecipeData)
+}
+
+export function listRecipeTemplates(businessId: string) {
+    return request(() =>
+        apiClient.get<{ templates: RecipeTemplate[] }>(
+            `${base(businessId)}/recipe-templates`,
+            credentials,
+        ),
+    ).then((body) => body.templates)
+}
+
+export function createRecipeTemplate(businessId: string, input: RecipeTemplateInput) {
+    return request(() =>
+        apiClient.post<{ template: RecipeTemplate }>(
+            `${base(businessId)}/recipe-templates`,
+            input,
+            credentials,
+        ),
+    ).then((body) => body.template)
+}
+
+export function updateRecipeTemplate(
+    businessId: string,
+    templateId: string,
+    input: Partial<RecipeTemplateInput>,
+) {
+    return request(() =>
+        apiClient.patch<{ template: RecipeTemplate }>(
+            `${base(businessId)}/recipe-templates/${templateId}`,
+            input,
+            credentials,
+        ),
+    ).then((body) => body.template)
+}
+
+export function deleteRecipeTemplate(businessId: string, templateId: string) {
+    return request(() =>
+        apiClient.delete<void>(`${base(businessId)}/recipe-templates/${templateId}`, credentials),
+    )
 }
 
 export function getInventorySettings(businessId: string) {

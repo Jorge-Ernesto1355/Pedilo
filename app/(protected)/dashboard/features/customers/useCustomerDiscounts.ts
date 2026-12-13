@@ -14,7 +14,6 @@ export function useCustomerDiscounts(customerId: string | null) {
         queryFn: () => getCustomerDiscounts(customerId as string),
         enabled: Boolean(customerId),
         staleTime: 30_000,
-        retry: false,
     })
 }
 

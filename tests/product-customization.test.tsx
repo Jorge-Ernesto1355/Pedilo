@@ -1,10 +1,13 @@
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
     ProductCustomizeDialog,
     type CustomizeRecipe,
 } from '@/app/menu/[slug]/features/public-menu/ProductCustomizeDialog'
-import { useOrderCart } from '@/app/menu/[slug]/features/public-menu/useOrderCart'
+import {
+    QUICK_ADD_MERGE_MS,
+    useOrderCart,
+} from '@/app/menu/[slug]/features/public-menu/useOrderCart'
 import { ProductCard } from '@/app/menu/[slug]/features/public-menu/ProductCard'
 import { CompactProductCard } from '@/app/(protected)/dashboard/features/orders/CompactProductCard'
 import {
@@ -314,6 +317,188 @@ describe('cart lines with removed ingredients', () => {
         expect(result.current.lines[0]?.removedIngredients).toEqual([onion])
         expect(result.current.lines[0]?.unitPrice).toBe(40)
     })
+
+    it('edits quantity and removed ingredients of a line already in the cart', () => {
+        const { result } = renderHook(() => useOrderCart())
+        act(() => result.current.add(taco(), [], { quantity: 2, removedIngredients: [onion] }))
+        const key = result.current.lines[0]!.key
+        act(() => result.current.edit(key, [], { quantity: 4, removedIngredients: [cilantro] }))
+
+        expect(result.current.lines).toHaveLength(1)
+        expect(result.current.lines[0]?.quantity).toBe(4)
+        expect(result.current.lines[0]?.removedIngredients).toEqual([cilantro])
+
+        act(() => result.current.edit(result.current.lines[0]!.key, [], { removedIngredients: [] }))
+        expect(result.current.lines[0]?.removedIngredients).toBeUndefined()
+        expect(result.current.lines[0]?.quantity).toBe(4)
+    })
+
+    it('merges an edited line into an identical one with the new quantity', () => {
+        const { result } = renderHook(() => useOrderCart())
+        act(() => {
+            result.current.add(taco(), [], { quantity: 1 })
+            result.current.add(taco(), [], { quantity: 2, removedIngredients: [onion] })
+        })
+        const edited = result.current.lines[1]!.key
+        act(() => result.current.edit(edited, [], { quantity: 3, removedIngredients: [] }))
+
+        expect(result.current.lines).toHaveLength(1)
+        expect(result.current.lines[0]?.quantity).toBe(4)
+    })
+
+    it('removes a whole line at once, whatever its quantity', () => {
+        const { result } = renderHook(() => useOrderCart())
+        act(() => {
+            result.current.add(taco(), [], { quantity: 5 })
+            result.current.add(taco(), [], { quantity: 1, removedIngredients: [onion] })
+        })
+        act(() => result.current.remove(result.current.lines[0]!.key))
+
+        expect(result.current.lines).toHaveLength(1)
+        expect(result.current.totalItems).toBe(1)
+    })
+})
+
+describe('restaurant cart: same product on separate lines', () => {
+    let clock = 0
+    beforeEach(() => {
+        clock = 1_000_000
+        vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    function restaurantCart() {
+        return renderHook(() => useOrderCart(undefined, { separateLines: true })).result
+    }
+
+    it('adds quick taps less than a second apart to the same line', () => {
+        const cart = restaurantCart()
+        act(() => cart.current.add(taco(), [], { quick: true }))
+        clock += 600
+        act(() => cart.current.add(taco(), [], { quick: true }))
+        clock += QUICK_ADD_MERGE_MS
+        act(() => cart.current.add(taco(), [], { quick: true }))
+
+        expect(cart.current.lines).toHaveLength(1)
+        expect(cart.current.lines[0]?.quantity).toBe(3)
+    })
+
+    it('starts a new line after a pause: 2 gorditas and another 2 gorditas', () => {
+        const cart = restaurantCart()
+        act(() => cart.current.add(taco(), [], { quick: true }))
+        clock += 300
+        act(() => cart.current.add(taco(), [], { quick: true }))
+        clock += QUICK_ADD_MERGE_MS + 1
+        act(() => cart.current.add(taco(), [], { quick: true }))
+        clock += 300
+        act(() => cart.current.add(taco(), [], { quick: true }))
+
+        expect(cart.current.lines.map((line) => line.quantity)).toEqual([2, 2])
+        expect(new Set(cart.current.lines.map((line) => line.key)).size).toBe(2)
+    })
+
+    it('another product in between ends the streak', () => {
+        const cart = restaurantCart()
+        const agua = taco({ id: 'agua', name: 'Agua', optionGroups: [] })
+        act(() => cart.current.add(taco(), [], { quick: true }))
+        clock += 200
+        act(() => cart.current.add(agua, [], { quick: true }))
+        clock += 200
+        act(() => cart.current.add(taco(), [], { quick: true }))
+
+        expect(cart.current.lines.map((line) => [line.product.id, line.quantity])).toEqual([
+            ['taco', 1],
+            ['agua', 1],
+            ['taco', 1],
+        ])
+    })
+
+    it('every add from the dialog is its own line, even right away', () => {
+        const cart = restaurantCart()
+        act(() => cart.current.add(taco(), [], { quantity: 2 }))
+        clock += 100
+        act(() => cart.current.add(taco(), [], { quantity: 2 }))
+        clock += 100
+        act(() => cart.current.add(taco(), [], { quick: true }))
+
+        expect(cart.current.lines.map((line) => line.quantity)).toEqual([2, 2, 1])
+    })
+
+    it('editing a line never merges it into an identical one', () => {
+        const cart = restaurantCart()
+        act(() => cart.current.add(taco(), [], { quantity: 2, note: 'dorado' }))
+        act(() => cart.current.add(taco(), [], { quantity: 2 }))
+        const first = cart.current.lines[0]!.key
+        act(() => cart.current.edit(first, [], { note: '' }))
+
+        expect(cart.current.lines.map((line) => line.quantity)).toEqual([2, 2])
+        expect(cart.current.lines[0]?.key).toBe(first)
+        expect(cart.current.lines[0]?.note).toBeUndefined()
+    })
+
+    it('the public menu cart still adds identical products together', () => {
+        const { result } = renderHook(() => useOrderCart())
+        act(() => result.current.add(taco()))
+        clock += 5_000
+        act(() => result.current.add(taco()))
+        expect(result.current.lines).toHaveLength(1)
+        expect(result.current.lines[0]?.quantity).toBe(2)
+    })
+})
+
+describe('kitchen comments on cart lines', () => {
+    it('keeps the same product with different comments on separate lines', () => {
+        const { result } = renderHook(() => useOrderCart())
+        act(() => {
+            result.current.add(taco(), [], { quantity: 1 })
+            result.current.add(taco(), [], { quantity: 1, note: '  semi   dorado ' })
+            result.current.add(taco(), [], { quantity: 1, note: 'Semi dorado' })
+        })
+
+        expect(result.current.lines).toHaveLength(2)
+        expect(result.current.lines[0]?.note).toBeUndefined()
+        expect(result.current.lines[1]?.note).toBe('semi dorado')
+        expect(result.current.lines[1]?.quantity).toBe(2)
+    })
+
+    it('sets, keeps and clears the comment of a line', () => {
+        const { result } = renderHook(() => useOrderCart())
+        act(() => result.current.add(taco(), [], { quantity: 2 }))
+        act(() => result.current.edit(result.current.lines[0]!.key, [], { note: 'más crudo' }))
+        expect(result.current.lines[0]?.note).toBe('más crudo')
+
+        // Editar extras sin mandar comentario lo conserva.
+        act(() => result.current.edit(result.current.lines[0]!.key, [], { quantity: 3 }))
+        expect(result.current.lines[0]?.note).toBe('más crudo')
+
+        act(() => result.current.edit(result.current.lines[0]!.key, [], { note: '   ' }))
+        expect(result.current.lines[0]?.note).toBeUndefined()
+        expect(result.current.lines[0]?.quantity).toBe(3)
+    })
+
+    it('never keeps more than 50 characters', () => {
+        const { result } = renderHook(() => useOrderCart())
+        act(() => result.current.add(taco(), [], { note: 'a'.repeat(80) }))
+        expect(result.current.lines[0]?.note).toHaveLength(50)
+    })
+})
+
+describe('editing a cart line in the restaurant dialog', () => {
+    it('opens with what the line had and saves changes instead of adding', () => {
+        const { onAdd } = renderRestaurantDialog({
+            editing: true,
+            initialQuantity: 3,
+            initialRemovedIngredients: [{ ingredientId: 'onion', name: 'Cebolla' }],
+        })
+
+        expect(screen.getByTestId('customize-quantity')).toHaveTextContent('3')
+        fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }))
+
+        expect(onAdd).toHaveBeenCalledWith([], {
+            quantity: 3,
+            removedIngredients: [{ ingredientId: 'onion', name: 'Cebolla' }],
+        })
+    })
 })
 
 describe('opening the customization from the catalog', () => {
@@ -326,7 +511,9 @@ describe('opening the customization from the catalog', () => {
             const { unmount } = render(
                 <Card product={plain} onSelect={onSelect} onAdd={onAdd} detailsOnCardClick />,
             )
-            fireEvent.click(screen.getByRole('button', { name: `Agregar al carrito: ${plain.name}` }))
+            fireEvent.click(
+                screen.getByRole('button', { name: `Agregar al carrito: ${plain.name}` }),
+            )
             // El clic del botón no llega a la tarjeta: no abre también la personalización.
             expect(onAdd).toHaveBeenCalledTimes(1)
             expect(onSelect).not.toHaveBeenCalled()
@@ -366,6 +553,93 @@ describe('opening the customization from the catalog', () => {
                 unmount()
             }
         }
+    })
+
+    it('shows options and add as separate buttons in the capture grid card', () => {
+        const product = taco()
+        const onSelect = vi.fn()
+        const onAdd = vi.fn()
+        render(
+            <ProductCard
+                layout="card"
+                product={product}
+                onSelect={onSelect}
+                onAdd={onAdd}
+                detailsOnCardClick
+            />,
+        )
+        fireEvent.click(screen.getByRole('button', { name: `Agregar al carrito: ${product.name}` }))
+        expect(onAdd).toHaveBeenCalledTimes(1)
+        expect(onSelect).not.toHaveBeenCalled()
+        fireEvent.click(
+            screen.getByRole('button', { name: `Seleccionar opciones para ${product.name}` }),
+        )
+        expect(onSelect).toHaveBeenCalledTimes(1)
+        expect(onAdd).toHaveBeenCalledTimes(1)
+    })
+
+    it('only offers the options of a capture grid card with a required choice', () => {
+        const base = taco()
+        const product = taco({
+            optionGroups: base.optionGroups!.map((group) => ({
+                ...group,
+                isRequired: true,
+                minSelections: 1,
+            })),
+        })
+        render(
+            <ProductCard
+                layout="card"
+                product={product}
+                onSelect={vi.fn()}
+                onAdd={vi.fn()}
+                detailsOnCardClick
+            />,
+        )
+        expect(
+            screen.queryByRole('button', { name: `Agregar al carrito: ${product.name}` }),
+        ).toBeNull()
+        expect(
+            screen.getByRole('button', { name: `Seleccionar opciones para ${product.name}` }),
+        ).toHaveTextContent('Seleccionar opciones')
+    })
+
+    it('adds a product without options from the capture grid card in one tap', () => {
+        const onSelect = vi.fn()
+        const onAdd = vi.fn()
+        render(
+            <ProductCard
+                layout="card"
+                product={plain}
+                onSelect={onSelect}
+                onAdd={onAdd}
+                detailsOnCardClick
+            />,
+        )
+        expect(screen.queryByRole('button', { name: /Seleccionar opciones/ })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: `Agregar al carrito: ${plain.name}` }))
+        expect(onAdd).toHaveBeenCalledTimes(1)
+        expect(onSelect).not.toHaveBeenCalled()
+    })
+
+    it('keeps the capture add button still: no «Agregado» state or tap counter', () => {
+        const onAdd = vi.fn()
+        render(
+            <ProductCard
+                layout="card"
+                product={plain}
+                onSelect={vi.fn()}
+                onAdd={onAdd}
+                detailsOnCardClick
+            />,
+        )
+        const button = screen.getByRole('button', { name: `Agregar al carrito: ${plain.name}` })
+        fireEvent.click(button)
+        fireEvent.click(button)
+        expect(onAdd).toHaveBeenCalledTimes(2)
+        expect(button).toHaveTextContent('Agregar al carrito')
+        expect(button).not.toHaveTextContent('Agregado')
+        expect(button).not.toHaveTextContent('×')
     })
 
     it('keeps the quick add of the public menu', () => {

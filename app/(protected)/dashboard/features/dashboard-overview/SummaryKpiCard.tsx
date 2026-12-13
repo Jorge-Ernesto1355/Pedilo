@@ -15,7 +15,7 @@ type SummaryKpiCardProps = {
     compact?: boolean
     isLoading?: boolean
     isError?: boolean
-    onRetry?: () => void
+    onRetry?: () => unknown
 }
 
 export function SummaryKpiCard({
@@ -61,6 +61,7 @@ export function SummaryKpiCard({
                 </div>
                 <DashboardCardError
                     title={`${label} no disponible`}
+                    scene="overview"
                     description="No pudimos cargar este indicador."
                     onRetry={onRetry}
                 />

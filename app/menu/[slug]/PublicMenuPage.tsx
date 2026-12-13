@@ -1,6 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { removedIngredientsLabel } from './features/public-menu/removedIngredients'
+import { publicRecipe, removedIngredientIds } from './features/public-menu/publicRecipe'
+import { flyToCart } from '@/app/components/ui/cart/flyToCart'
 import dynamic from 'next/dynamic'
 import posthog from 'posthog-js'
 import { AlertCircle, ChevronDown, ChevronUp, Utensils } from 'lucide-react'
@@ -11,12 +14,22 @@ import { MenuHeader } from './features/public-menu/MenuHeader'
 import { OrderDrawer } from './features/public-menu/OrderDrawer'
 import { ProductCard } from './features/public-menu/ProductCard'
 import { OrderConfirmationModal } from './features/public-menu/OrderConfirmationModal'
+import { OrderTrackingBar } from './features/public-menu/OrderTrackingBar'
+import { readOrderDrawerOrigin, type OrderMorphOrigin } from './features/public-menu/orderMorph'
+import {
+    forgetTracking,
+    loadSavedTracking,
+    saveTracking,
+    type SavedOrderTracking,
+} from './features/public-menu/orderTracking'
 import { ProductCustomizeDialogSkeleton } from './features/public-menu/ProductCustomizeDialogSkeleton'
 import { CatalogEmptyState } from './features/public-menu/CatalogEmptyState'
 import { LoadingMenu } from './features/public-menu/LoadingMenu'
 import { useBusinessMenu, type PublicMenuInitialData } from './features/public-menu/useBusinessMenu'
 import { useOrderCart } from './features/public-menu/useOrderCart'
 import { createPublicOrder } from '@/src/lib/api/orderApi'
+import { isTransientError, newIdempotencyKey, retryTransient } from '@/src/lib/retry/retryPolicy'
+import { saveCheckoutCustomer } from './features/public-menu/savedCheckoutCustomer'
 import { useMenuLoyalty } from './features/public-menu/loyalty/useMenuLoyalty'
 import { CheckoutLoyaltyPanel } from './features/public-menu/loyalty/CheckoutLoyaltyPanel'
 import {
@@ -384,15 +397,24 @@ export default function PublicMenuPage({
     initialData?: PublicMenuInitialData
 }) {
     const query = useBusinessMenu(slug, initialData)
-    const cart = useOrderCart()
+    // Cada producto agregado va en su propia línea (aunque sea igual a otra): la cantidad solo se
+    // cambia con el selector, en el detalle del producto o en el carrito.
+    const cart = useOrderCart(undefined, { separateLines: true })
     const [menuId, setMenuId] = useState('')
     const [activeCategory, setActiveCategory] = useState('')
     const [collapsedCategoryIds, setCollapsedCategoryIds] = useState<Set<string>>(() => new Set())
     const [product, setProduct] = useState<PublicProduct | null>(null)
     const [editingLineKey, setEditingLineKey] = useState<string | null>(null)
     const [editingSelections, setEditingSelections] = useState<CartLine['selections']>([])
+    const [editingQuantity, setEditingQuantity] = useState(1)
+    const [editingRemoved, setEditingRemoved] = useState<CartLine['removedIngredients']>([])
     const [orderOpen, setOrderOpen] = useState(false)
     const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
+    // El envío falló por la conexión y se está repitiendo solo.
+    const [orderRetrying, setOrderRetrying] = useState(false)
+    // Misma llave mientras el pedido sea el mismo: repetir el envío (solo o con el botón) nunca
+    // lo duplica. Cambia el carrito o los datos y es otro pedido, con otra llave.
+    const orderKeyRef = useRef<{ key: string; fingerprint: string } | null>(null)
     const [orderError, setOrderError] = useState<string | null>(null)
     const [couponApplicationError, setCouponApplicationError] = useState(false)
     const [priceChange, setPriceChange] = useState<{
@@ -403,11 +425,45 @@ export default function PublicMenuPage({
     const [deliveryFeeChange, setDeliveryFeeChange] = useState<DeliveryFeeChange | null>(null)
     const [confirmedDeliveryFee, setConfirmedDeliveryFee] = useState<number | null>(null)
     const [orderConfirmed, setOrderConfirmed] = useState(false)
+    // Recién confirmado: el panel del pedido se convierte en la tarjeta de confirmación. Mientras
+    // la tarjeta lo cubre, el panel sigue abierto con su contenido (y el carrito intacto).
+    const [orderMorph, setOrderMorph] = useState<OrderMorphOrigin | null>(null)
+    // Cambia al terminar un pedido para que el panel vuelva a abrir limpio.
+    const [drawerGeneration, setDrawerGeneration] = useState(0)
+    // Pedido confirmado cuyo panel aún no se cierra. Se cierra una sola vez: al quedar cubierto
+    // por la confirmación o, si se cierra antes de terminar la animación, al cerrarla.
+    const checkoutPendingRef = useRef(false)
+    const finishCheckout = () => {
+        if (!checkoutPendingRef.current) return
+        checkoutPendingRef.current = false
+        cart.clear()
+        setOrderOpen(false)
+        setDrawerGeneration((current) => current + 1)
+    }
     const [manualWhatsAppUrl, setManualWhatsAppUrl] = useState<string | null>(null)
     const [transferCard, setTransferCard] = useState<TransferCardSnapshot | null>(null)
     const [confirmedOrderTotal, setConfirmedOrderTotal] = useState<number | null>(null)
     const [confirmedOrderNumber, setConfirmedOrderNumber] = useState<number | undefined>()
     const [confirmedCustomerName, setConfirmedCustomerName] = useState('cliente')
+    // Seguimiento de la solicitud enviada (el restaurante debe aceptarla).
+    const [trackingToken, setTrackingToken] = useState<string | null>(null)
+    const [savedTracking, setSavedTracking] = useState<SavedOrderTracking | null>(null)
+    useEffect(() => {
+        // Solo en el navegador: al recargar el menú, el pedido enviado sigue a la vista.
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- lectura única del dispositivo
+        setSavedTracking(loadSavedTracking(slug))
+    }, [slug])
+    const openSavedTracking = (saved: SavedOrderTracking) => {
+        setTrackingToken(saved.token)
+        setConfirmedOrderNumber(saved.orderNumber)
+        setConfirmedOrderTotal(saved.total)
+        setConfirmedDeliveryFee(saved.deliveryFee)
+        setTransferCard(saved.paymentMethod === 'TRANSFER' ? saved.transferCard : null)
+        setConfirmedCustomerName(saved.customerName)
+        setManualWhatsAppUrl(null)
+        setOrderMorph(null)
+        setOrderConfirmed(true)
+    }
     // Tarjeta de lealtad: premio en el checkout (lo valida el servidor) y llave del cliente.
     const menuLoyalty = useMenuLoyalty(slug, priceChange?.currentSubtotal ?? cart.total)
     const menus = useMemo(
@@ -583,13 +639,14 @@ export default function PublicMenuPage({
         let whatsappWindow: Window | null = null
 
         try {
-            const createdOrder = await createPublicOrder(catalog.business.id, {
+            const orderPayload: Parameters<typeof createPublicOrder>[1] = {
                 customer: { name: customerName, phone: customerPhone },
                 fulfillmentType,
                 ...(paymentMethod === 'TRANSFER' ? { paymentMethod } : {}),
                 items: cart.lines.map((line) => ({
                     productId: line.product.id,
                     quantity: line.quantity,
+                    ...removedIngredientIds(line),
                     expectedUnitPrice: line.unitPrice,
                     optionIds: line.selections
                         .filter((selection) => selection.kind === 'product-option')
@@ -617,8 +674,11 @@ export default function PublicMenuPage({
                 ...(fulfillmentType === 'DELIVERY' && delivery
                     ? {
                           delivery: {
-                              address: delivery.address,
-                              neighborhood: delivery.neighborhood,
+                              // Opcionales: el pin basta para entregar.
+                              ...(delivery.address ? { address: delivery.address } : {}),
+                              ...(delivery.neighborhood
+                                  ? { neighborhood: delivery.neighborhood }
+                                  : {}),
                               ...(delivery.reference ? { reference: delivery.reference } : {}),
                               latitude: delivery.latitude,
                               longitude: delivery.longitude,
@@ -626,7 +686,18 @@ export default function PublicMenuPage({
                           expectedDeliveryFee: delivery.expectedFee,
                       }
                     : {}),
-            })
+            }
+            const fingerprint = JSON.stringify(orderPayload)
+            if (orderKeyRef.current?.fingerprint !== fingerprint)
+                orderKeyRef.current = { key: newIdempotencyKey(), fingerprint }
+            const orderKey = orderKeyRef.current.key
+            // Sin red o con el servidor caído se repite solo (1 s, 2 s, 4 s, 8 s) con la misma
+            // llave: si un intento sí llegó, el servidor devuelve ese pedido en vez de otro.
+            const createdOrder = await retryTransient(
+                () => createPublicOrder(catalog.business.id, orderPayload, orderKey),
+                { onRetry: () => setOrderRetrying(true) },
+            )
+            orderKeyRef.current = null
             // El envío confirmado es el que calculó el servidor al crear el pedido.
             const confirmedFee =
                 fulfillmentType === 'DELIVERY' ? (createdOrder.deliveryFee ?? delivery?.expectedFee ?? 0) : 0
@@ -643,6 +714,9 @@ export default function PublicMenuPage({
                           `  Selección: ${line.selections.map((selection) => `${selection.name}${selection.quantity > 1 ? ` x${selection.quantity}` : ''}`).join(', ')}`,
                       ]
                     : []),
+                ...(removedIngredientsLabel(line.removedIngredients)
+                    ? [`  ${removedIngredientsLabel(line.removedIngredients)}`]
+                    : []),
             ])
             lines.push(
                 `Subtotal: $${createdOrder.subtotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })}`,
@@ -656,6 +730,9 @@ export default function PublicMenuPage({
                 lines.push(
                     `Premio de lealtad${createdOrder.loyaltyReward ? ` (${createdOrder.loyaltyReward.label})` : ''}: −$${formatMoney(createdOrder.loyaltyDiscountAmount)}`,
                 )
+            }
+            if (createdOrder.packagingFee && createdOrder.packagingFee > 0) {
+                lines.push(`Desechables: $${formatMoney(createdOrder.packagingFee)}`)
             }
             if (fulfillmentType === 'DELIVERY') {
                 lines.push(`Envío a domicilio: $${formatMoney(confirmedFee)}`)
@@ -691,6 +768,21 @@ export default function PublicMenuPage({
             setDeliveryFeeChange(null)
             setConfirmedOrderNumber(createdOrder.orderNumber)
             setConfirmedCustomerName(customerName)
+            setTrackingToken(createdOrder.trackingToken ?? null)
+            if (createdOrder.trackingToken) {
+                const saved: SavedOrderTracking = {
+                    token: createdOrder.trackingToken,
+                    orderNumber: createdOrder.orderNumber,
+                    total: createdOrder.total,
+                    deliveryFee: fulfillmentType === 'DELIVERY' ? confirmedFee : null,
+                    paymentMethod,
+                    transferCard: createdOrder.transferCard ?? null,
+                    customerName,
+                    savedAt: Date.now(),
+                }
+                saveTracking(slug, saved)
+                setSavedTracking(saved)
+            }
             // Solo un cliente NUEVO recibe la llave de su tarjeta (nunca por teléfono).
             if (createdOrder.loyaltyCardToken) menuLoyalty.rememberToken(createdOrder.loyaltyCardToken)
             if (createdOrder.loyaltyReward) menuLoyalty.reset()
@@ -720,8 +812,13 @@ export default function PublicMenuPage({
                 has_notes: Boolean(notes),
             })
 
-            cart.clear()
-            setOrderOpen(false)
+            // El siguiente pedido llega con nombre y teléfono listos (solo en este navegador).
+            saveCheckoutCustomer(customerName, customerPhone)
+            const origin = readOrderDrawerOrigin()
+            checkoutPendingRef.current = true
+            // Con animación, el panel se cierra cuando la tarjeta ya lo tapó (onMorphCovered).
+            if (origin) setOrderMorph(origin)
+            else finishCheckout()
             setOrderConfirmed(true)
         } catch (error) {
             const discountFailed =
@@ -780,7 +877,8 @@ export default function PublicMenuPage({
                 return
             }
             if (error instanceof ApiError && error.code === 'ORDER_PRICE_CHANGED') {
-                const details = error.details as {
+                const details = error.details as
+                    | {
                     expectedSubtotal?: number
                     currentSubtotal?: number
                     difference?: number
@@ -808,16 +906,16 @@ export default function PublicMenuPage({
                     description: 'No pudimos crear tu pedido. Inténtalo nuevamente.',
                 },
             }).description
-            const controlledOrderError = error instanceof ApiError && (error.code === 'INTERNAL_ERROR' || (error.status !== undefined && error.status >= 500))
-                ? 'No pudimos crear tu pedido. Inténtalo nuevamente.'
-                : friendlyOrderError
-            setOrderError(
-                discountFailed || customerDisabled
-                    ? null
-                    : controlledOrderError,
-            )
+            const controlledOrderError = isTransientError(error)
+                ? 'Lo intentamos varias veces y no logramos enviar tu pedido. Revisa tu conexión e inténtalo de nuevo: no se va a duplicar.'
+                : error instanceof ApiError && error.code === 'INTERNAL_ERROR'
+                  ? 'No pudimos crear tu pedido. Inténtalo nuevamente.'
+                  : friendlyOrderError
+            setOrderError(discountFailed || customerDisabled ? null : controlledOrderError)
             if (error instanceof ApiError && error.code === 'PAYMENT_CARD_UNAVAILABLE') {
-                setOrderError('La tarjeta para transferencias no se cargó correctamente. Selecciona efectivo para continuar.')
+            setOrderError(
+                    'La tarjeta para transferencias no se cargó correctamente. Selecciona efectivo para continuar.',
+            )
             }
             if (customerDisabled) {
                 setOrderError('Este cliente está deshabilitado y no puede realizar pedidos en este negocio.')
@@ -825,6 +923,7 @@ export default function PublicMenuPage({
             setManualWhatsAppUrl(null)
         } finally {
             setIsSubmittingOrder(false)
+            setOrderRetrying(false)
         }
     }
 
@@ -895,14 +994,22 @@ export default function PublicMenuPage({
                                                         onClick={() => toggleCategory(category.id)}
                                                         className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#DCE5F3] bg-white px-3 py-2 text-xs font-bold text-[#2451C5] transition hover:border-[#9EB3D8] hover:bg-[#F4F7FF]"
                                                     >
-                                                        {collapsedCategoryIds.has(category.id) ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
-                                                        {collapsedCategoryIds.has(category.id) ? 'Mostrar' : 'Minimizar'}
+                                                        {collapsedCategoryIds.has(category.id) ? (
+                                                            <ChevronDown className="size-4" />
+                                                        ) : (
+                                                            <ChevronUp className="size-4" />
+                                                        )}
+                                                        {collapsedCategoryIds.has(category.id)
+                                                            ? 'Mostrar'
+                                                            : 'Minimizar'}
                                                     </button>
                                                 </div>
                                             </div>
-                                            {!collapsedCategoryIds.has(category.id) && <div id={`category-products-${category.id}`}>
+                                            {!collapsedCategoryIds.has(category.id) && (
+                                                <div id={`category-products-${category.id}`}>
                                             {category.products.length > 0 ? (
-                                                category.products.map((item) => (
+                                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+                                                            {category.products.map((item) => (
                                                     <ProductCard
                                                         key={item.id}
                                                         product={item}
@@ -911,16 +1018,23 @@ export default function PublicMenuPage({
                                                             setEditingSelections([])
                                                             setProduct(item)
                                                         }}
-                                                        onAdd={() => cart.add(item)}
+                                                                    onAdd={() => {
+                                                                        cart.add(item)
+                                                                        flyToCart({
+                                                                            productId: item.id,
+                                                                        })
+                                                                    }}
                                                     />
-                                                ))
+                                                            ))}
+                                                        </div>
                                             ) : (
                                                 <CatalogEmptyState
                                                     kind="category"
                                                     categoryName={category.name}
                                                 />
                                             )}
-                                            </div>}
+                                                </div>
+                                            )}
                                         </section>
                                     ))}
                                 </div>
@@ -939,7 +1053,7 @@ export default function PublicMenuPage({
                 )}
             </div>
             <OrderDrawer
-                key={orderConfirmed ? 'order-completed' : 'order-active'}
+                key={drawerGeneration}
                 lines={cart.lines}
                 totalItems={cart.totalItems}
                 total={priceChange?.currentSubtotal ?? cart.total}
@@ -951,6 +1065,8 @@ export default function PublicMenuPage({
                 onEditLine={(line) => {
                     setEditingLineKey(line.key)
                     setEditingSelections(line.selections)
+                    setEditingQuantity(line.quantity)
+                    setEditingRemoved(line.removedIngredients ?? [])
                     setProduct(line.product)
                 }}
                 onOpen={() => setOrderOpen(true)}
@@ -971,7 +1087,9 @@ export default function PublicMenuPage({
                     label: menuLoyalty.reward?.label ?? null,
                     freeProduct: menuLoyalty.freeProduct,
                 }}
-                isSubmitting={isSubmittingOrder}
+                // El círculo de envío se queda hasta que la tarjeta de confirmación cubre el panel.
+                isSubmitting={isSubmittingOrder || (orderMorph !== null && orderOpen)}
+                submitRetrying={orderRetrying}
                 orderError={orderError}
                 couponApplicationError={couponApplicationError}
                 priceChange={priceChange}
@@ -989,28 +1107,47 @@ export default function PublicMenuPage({
             <LazyProductCustomizeDialog
                 key={`${product?.id ?? 'empty'}:${editingLineKey ?? 'new'}`}
                 product={product}
+                showPackaging
                 initialSelections={editingSelections}
                 editing={editingLineKey !== null}
+                initialQuantity={editingLineKey ? editingQuantity : 1}
+                withQuantity
+                recipe={publicRecipe(product)}
+                initialRemovedIngredients={editingLineKey ? editingRemoved : undefined}
                 onClose={() => {
                     setProduct(null)
                     setEditingLineKey(null)
                     setEditingSelections([])
                 }}
-                onAdd={(selections) => {
+                onAdd={(selections, details) => {
                     if (!product) return
-                    if (editingLineKey) cart.edit(editingLineKey, selections)
-                    else cart.add(product, selections)
+                    const choice = {
+                        quantity: details?.quantity ?? 1,
+                        removedIngredients: details?.removedIngredients ?? [],
+                    }
+                    if (editingLineKey) cart.edit(editingLineKey, selections, choice)
+                    else {
+                        cart.add(product, selections, choice)
+                        flyToCart({ productId: product.id })
+                    }
                 }}
             />
             {orderConfirmed && (
                 <OrderConfirmationModal
+                    morphFrom={orderMorph}
+                    onMorphCovered={finishCheckout}
                     onClose={() => {
+                        // Cerrada antes de que la animación tapara el panel: se cierra ahora.
+                        finishCheckout()
                         setOrderConfirmed(false)
+                        setOrderMorph(null)
                         setManualWhatsAppUrl(null)
                         setTransferCard(null)
                         setConfirmedOrderNumber(undefined)
                         setConfirmedDeliveryFee(null)
+                        setTrackingToken(null)
                     }}
+                    trackingToken={trackingToken}
                     whatsappUrl={manualWhatsAppUrl}
                     paymentMethod={transferCard ? 'TRANSFER' : 'CASH'}
                     transferCard={transferCard}
@@ -1027,6 +1164,16 @@ export default function PublicMenuPage({
                             />
                         ) : null
                     }
+                />
+            )}
+            {!orderConfirmed && savedTracking && cart.totalItems === 0 && (
+                <OrderTrackingBar
+                    saved={savedTracking}
+                    onOpen={() => openSavedTracking(savedTracking)}
+                    onDismiss={() => {
+                        forgetTracking(slug)
+                        setSavedTracking(null)
+                    }}
                 />
             )}
         </main>

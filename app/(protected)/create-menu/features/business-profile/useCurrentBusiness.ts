@@ -11,6 +11,8 @@ export type CurrentBusiness = {
     name?: string
     slug?: string
     qrCodeToken?: string
+    /** Cambios de URL que le quedan (máximo 3 por negocio; ver businessSlug.ts). */
+    slugChangesLeft?: number
     description?: string
     ubication?: string
     ubicationMaps?: unknown

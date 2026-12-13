@@ -5,6 +5,7 @@ import { useTrendData } from '../dashboard-sales/useTrendData'
 import { SalesChart } from '../dashboard-sales/SalesChart'
 import { SalesAccountingNotice } from '../dashboard-sales/SalesAccountingNotice'
 import { DashboardCardError } from '../../components/DashboardCardError'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 import type { SalesPeriod } from '../dashboard-data/dashboardData.types'
 
 export default function OverviewTrendModule({ period, currency }: { period: SalesPeriod; currency: string }) {
@@ -18,7 +19,9 @@ export default function OverviewTrendModule({ period, currency }: { period: Sale
                 </div>
                 <Link href="/dashboard/sales" className="text-xs font-semibold text-[#2451C5] hover:text-[#1E40AF]">Ver detalle</Link>
             </div>
-            {trend.isPending ? (
+            {isFailing(trend) ? (
+                <DashboardCardError scene="overview" title="Ventas no disponibles" description="No pudimos cargar la gráfica de este periodo." onRetry={() => trend.refetch()} />
+            ) : trend.isPending ? (
                 <div className="mt-5 h-56 animate-pulse rounded-xl bg-[#F3F6FA]" role="status" aria-label="Cargando gráfica de ventas" />
             ) : trend.data ? (
                 <div
@@ -27,9 +30,7 @@ export default function OverviewTrendModule({ period, currency }: { period: Sale
                 >
                     <SalesChart data={trend.data} currency={currency} />
                 </div>
-            ) : (
-                <DashboardCardError title="Ventas no disponibles" description="No pudimos cargar la gráfica de este periodo." onRetry={() => void trend.refetch()} />
-            )}
+            ) : null}
             <div className="mt-5"><SalesAccountingNotice /></div>
         </section>
     )

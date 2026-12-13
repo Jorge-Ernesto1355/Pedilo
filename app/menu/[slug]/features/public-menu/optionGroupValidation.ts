@@ -27,11 +27,11 @@ export function getSelectedQuantity(groupId: string, selections: OptionQuantitie
 }
 
 export function hasRequiredOptionGroups(product: PublicProduct) {
-    return product.optionGroups.some((group) => group.isRequired)
+    return (product.optionGroups ?? []).some((group) => group.isRequired)
 }
 
 export function hasAvailableOptions(product: PublicProduct) {
-    return product.optionGroups.some(
+    return (product.optionGroups ?? []).some(
         (group) => group.isActive !== false && group.options.some((option) => option.isAvailable),
     ) || (product.comboOptionGroups?.some((group) => group.products.some((choice) => choice.product.isAvailable)) ?? false)
 }
@@ -65,5 +65,5 @@ export function validateOptionGroups(
 }
 
 export function canAddProductToCart(product: PublicProduct, selections: OptionQuantities = {}) {
-    return validateOptionGroups(product.optionGroups, selections).valid
+    return validateOptionGroups(product.optionGroups ?? [], selections).valid
 }

@@ -115,8 +115,8 @@ function openCheckout() {
     stubWhatsApp()
     cy.contains('button', 'Ver mi pedido').click()
     cy.get('[role="dialog"][aria-labelledby="order-title"]').should('be.visible').within(() => {
-        cy.get('#customer-name').type('Cliente Checkout')
-        cy.get('#customer-phone').type('6691234567')
+        cy.get('#customer-name').clear().type('Cliente Checkout')
+        cy.get('#customer-phone').clear().type('6691234567')
     })
     cy.get('[data-cy="checkout-summary"]').should('be.visible')
 }
@@ -213,7 +213,7 @@ describe('Descuentos · checkout público', () => {
             cy.get('[data-testid="price-change-warning"]').should('be.visible').and('contain', 'El precio cambió mientras hacías tu pedido').and('contain', 'El subtotal ahora es $250.00').and('contain', 'subió $20.00')
             cy.contains('[data-testid="price-change-warning"] button', 'Continuar').click()
             cy.wait(`@orderDiscount${mode}`).its('request.body').should('include', { acceptPriceChange: true, expectedSubtotal: 230 })
-            cy.get('[role="dialog"][aria-labelledby="order-confirmation-title"]').should('be.visible')
+            cy.get('[role="dialog"][data-cy="order-confirmation"]').should('be.visible')
         })
     })
 

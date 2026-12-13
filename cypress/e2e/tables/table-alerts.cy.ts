@@ -74,7 +74,7 @@ describe('Mesas · alertas en el panel', () => {
         cy.visit('/dashboard/products')
         cy.get('[data-testid="table-alerts-dock"]').should('not.exist')
         // Espera a que la conexión en vivo esté abierta.
-        cy.get('[aria-label="Estado de actualizaciones: Conectado"]', { timeout: 15000 }).should(
+        cy.get('[aria-label="Conexión en tiempo real: En tiempo real"]', { timeout: 15000 }).should(
             'exist',
         )
 

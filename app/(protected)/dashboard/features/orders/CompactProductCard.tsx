@@ -1,10 +1,17 @@
 'use client'
 
-import { useState } from 'react'
 import { Plus, SlidersHorizontal, Utensils } from 'lucide-react'
 import { ProgressiveImage } from '@/app/(protected)/create-menu/features/business-profile/ProgressiveImage'
 import type { PublicProduct } from '@/app/menu/[slug]/features/public-menu/publicCatalog.types'
 import { hasAvailableOptions } from '@/app/menu/[slug]/features/public-menu/optionGroupValidation'
+import {
+    ROLL_OUT_DOWN,
+    ROLL_OUT_UP,
+    ROLL_TRANSITION,
+    useAddedBurst,
+} from '@/app/menu/[slug]/features/public-menu/AddToCartButton'
+
+const ROLL = `absolute inset-0 grid place-items-center ${ROLL_TRANSITION}`
 
 const money = (value: number) => value.toLocaleString('es-MX', { minimumFractionDigits: 2 })
 
@@ -25,7 +32,8 @@ export function CompactProductCard({
     detailsOnCardClick?: boolean
 }) {
     const hasOptions = hasAvailableOptions(product)
-    const [feedbackKey, setFeedbackKey] = useState(0)
+    const [burst, trigger] = useAddedBurst()
+    const added = burst !== null
     const price = product.priceFinal ?? product.price_final ?? product.price
     const originalPrice = product.priceOriginal ?? product.price_original ?? product.price
 
@@ -50,6 +58,7 @@ export function CompactProductCard({
                         alt=""
                         sizes="56px"
                         className="h-full w-full object-cover"
+                        fallback={<Utensils className="size-5" />}
                     />
                 ) : (
                     <Utensils className="size-5" />
@@ -88,20 +97,34 @@ export function CompactProductCard({
                                 return
                             }
                             onAdd()
-                            setFeedbackKey((current) => current + 1)
+                            trigger()
                         }}
                         aria-label={`${hasOptions ? 'Seleccionar opciones para' : 'Agregar al carrito:'} ${product.name}`}
-                        // El ::after amplía el área táctil a 44px sin agrandar el botón.
-                        className="relative grid size-7 shrink-0 place-items-center rounded-full bg-[#EEF3FF] text-[#2451C5] transition-[background-color,transform] duration-200 after:absolute after:-inset-2 after:content-[''] hover:bg-[#E2EBFF] active:scale-95"
+                        // Pantallas chicas: botón de 40px con área táctil de 48px. Desde sm vuelve a
+                        // 28px; el ::after mantiene ahí el área táctil en 44px.
+                        // Al agregar se llena de azul y el «+» rueda hacia arriba para dejar ver +1, +2…
+                        className={`relative grid size-10 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-200 after:absolute after:-inset-1 after:content-[''] active:scale-95 sm:size-7 sm:after:-inset-2 ${added ? 'bg-[#1E40AF] text-white' : 'bg-[#EEF3FF] text-[#2451C5] hover:bg-[#E2EBFF] active:bg-[#E2EBFF]'}`}
                     >
                         {hasOptions ? (
-                            <SlidersHorizontal className="size-3.5" />
+                            <SlidersHorizontal className="size-[18px] sm:size-3.5" />
                         ) : (
                             <span
-                                key={feedbackKey}
-                                className={feedbackKey > 0 ? 'pedilo-cart-add-feedback' : undefined}
+                                className="relative block size-full overflow-hidden rounded-full"
+                                aria-hidden="true"
                             >
-                                <Plus className="size-4" strokeWidth={2.5} />
+                                <span className={`${ROLL} ${added ? ROLL_OUT_UP : ''}`}>
+                                    <Plus className="size-5 sm:size-4" strokeWidth={2.5} />
+                                </span>
+                                <span className={`${ROLL} ${added ? '' : ROLL_OUT_DOWN}`}>
+                                    {burst && (
+                                        <span
+                                            key={burst.count}
+                                            className="pedilo-add-count text-[13px] font-extrabold tabular-nums sm:text-[11px]"
+                                        >
+                                            +{burst.count}
+                                        </span>
+                                    )}
+                                </span>
                             </span>
                         )}
                     </button>

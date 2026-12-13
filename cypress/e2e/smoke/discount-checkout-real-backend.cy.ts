@@ -1,3 +1,4 @@
+import { acceptCustomerRequest, assertOrderAwaitingReview } from '../../support/orderRequests'
 import {
     configureWhatsapp,
     createBusiness,
@@ -75,8 +76,8 @@ describe('Humo · descuento visible en el checkout', () => {
             cy.get('[role="dialog"][aria-labelledby="order-title"]')
                 .should('be.visible')
                 .within(() => {
-                    cy.get('#customer-name').type(customer)
-                    cy.get('#customer-phone').type('669-555-0146')
+                    cy.get('#customer-name').clear().type(customer)
+                    cy.get('#customer-phone').clear().type('669-555-0146')
                     cy.contains('$180.00 c/u').should('be.visible')
                 })
             cy.get('[data-cy="checkout-summary"]')
@@ -88,6 +89,10 @@ describe('Humo · descuento visible en el checkout', () => {
                 expect(request.body.expectedSubtotal).to.eq(180)
                 expect(response?.body.order.total).to.eq(180)
             })
+
+            // El pedido del menú público espera a que el restaurante lo acepte.
+            assertOrderAwaitingReview()
+            acceptCustomerRequest(customer)
 
             // Dueño: la orden quedó cobrada con el precio rebajado.
             cy.visit('/dashboard/orders?vista=historial')

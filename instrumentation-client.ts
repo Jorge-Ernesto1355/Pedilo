@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
+import { clientPostHogConfig } from './src/lib/posthogConfig'
 
 Sentry.init({
     // Next.js only exposes NEXT_PUBLIC_* variables to the browser bundle.
@@ -11,24 +12,12 @@ Sentry.init({
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
 })
 
-const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY
-const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST
+// Apagado en local (ver src/lib/posthogConfig.ts).
+const posthogConfig = clientPostHogConfig()
 
-if (!posthogKey) {
-    if (process.env.NODE_ENV !== 'production') {
-        throw new Error(
-            'POSTHOG_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_KEY is configured',
-        )
-    }
-} else if (!posthogHost) {
-    if (process.env.NODE_ENV !== 'production') {
-        throw new Error(
-            'POSTHOG_HOST variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_HOST is configured',
-        )
-    }
-} else {
-    posthog.init(posthogKey, {
-        api_host: posthogHost,
+if (posthogConfig) {
+    posthog.init(posthogConfig.key, {
+        api_host: posthogConfig.host,
         defaults: '2026-01-30',
         capture_exceptions: true,
         debug: process.env.NODE_ENV === 'development',

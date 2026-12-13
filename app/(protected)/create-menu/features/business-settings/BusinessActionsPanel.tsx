@@ -1,19 +1,16 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, MessageCircle, Settings, Star } from 'lucide-react'
-import { friendlyNotificationError, notify } from '@/src/lib/notifications/notify'
-import { normalizePhoneInput } from '@/src/lib/validation/phone'
-import { useBusinessSettings } from './useBusinessSettings'
+import { useRefreshBusinessSetup } from '@/app/(protected)/dashboard/features/setup/useBusinessSetup'
 import { WhatsAppPhoneField } from './WhatsAppPhoneField'
-import { OnboardingBot } from './OnboardingBot'
+import { useWhatsappNumber } from './useWhatsappNumber'
 
 type BusinessActionsPanelProps = {
     onOpenSettings: () => void
     onOpenGoogleReviews: () => void
     hasBusiness: boolean
     isBusinessReady: boolean
-    isNewBusiness: boolean
 }
 
 const cardClass =
@@ -26,69 +23,13 @@ export function BusinessActionsPanel({
     onOpenGoogleReviews,
     hasBusiness,
     isBusinessReady,
-    isNewBusiness,
 }: BusinessActionsPanelProps) {
     const [settingsEnabled, setSettingsEnabled] = useState(false)
-    const { settings, create, update } = useBusinessSettings(
+    const { settings, savedNumber, saveWhatsapp } = useWhatsappNumber(
         hasBusiness && isBusinessReady && settingsEnabled,
     )
-    const [savedNumber, setSavedNumber] = useState<string | null>(null)
-    const [didSaveWhatsapp, setDidSaveWhatsapp] = useState(false)
+    const refreshSetup = useRefreshBusinessSetup()
     const whatsappInputRef = useRef<HTMLInputElement>(null)
-    const focusWhatsappWhenReady = useRef(false)
-
-    useEffect(() => {
-        if (!settings.data) return
-        const persisted = settings.data.whatsapp
-        const normalized = persisted ? normalizePhoneInput(persisted) : ''
-        // Keep the editor in sync with the persisted settings query.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSavedNumber(normalized ? `+52${normalized}` : null)
-    }, [settings.data])
-
-    // Se enfoca el campo en cuanto exista: el formulario se monta tras abrirlo y cargar el número.
-    useEffect(() => {
-        if (!focusWhatsappWhenReady.current) return
-        const input = whatsappInputRef.current
-        if (!input) return
-        focusWhatsappWhenReady.current = false
-        input.focus({ preventScroll: true })
-    }, [settingsEnabled, settings.isLoading, settings.isError, settings.data])
-
-    function revealWhatsappForm() {
-        focusWhatsappWhenReady.current = true
-        setSettingsEnabled(true)
-    }
-
-    async function saveWhatsapp(e164: string) {
-        try {
-            const whatsapp = normalizePhoneInput(e164)
-            const mutation = settings.data ? update : create
-            const result = await mutation.mutateAsync(
-                settings.data
-                    ? { whatsapp }
-                    : {
-                          currency: 'MXN',
-                          phone: null,
-                          whatsapp,
-                          timezone: 'America/Mazatlan',
-                      },
-            )
-            const number = result.whatsapp ? `+52${normalizePhoneInput(result.whatsapp)}` : e164
-            setSavedNumber(number)
-            notify.success({
-                title: 'WhatsApp guardado',
-                description: 'El número del negocio se actualizó correctamente.',
-            })
-        } catch (error) {
-            const message = friendlyNotificationError(
-                error,
-                'No pudimos guardar el número. Intenta de nuevo.',
-            )
-            notify.error({ title: 'No se pudo guardar WhatsApp', description: message })
-            throw error
-        }
-    }
 
     return (
         <section
@@ -220,23 +161,11 @@ export function BusinessActionsPanel({
                             savedNumber={savedNumber}
                             onSave={saveWhatsapp}
                             inputRef={whatsappInputRef}
-                            onSaved={() => setDidSaveWhatsapp(true)}
+                            onSaved={() => void refreshSetup()}
                         />
                     )}
                 </article>
             </div>
-            {hasBusiness && settings.data && !settings.isLoading && !settings.isError && (
-                <OnboardingBot
-                    hasBusiness={hasBusiness}
-                    hasWhatsapp={Boolean(savedNumber)}
-                    isNewBusiness={isNewBusiness}
-                    businessId={settings.data?.businessId ?? null}
-                    whatsappCardId="whatsapp-card"
-                    whatsappInputRef={whatsappInputRef}
-                    didSaveWhatsapp={didSaveWhatsapp}
-                    onRegisterNumber={revealWhatsappForm}
-                />
-            )}
         </section>
     )
 }

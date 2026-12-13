@@ -5,6 +5,7 @@ import { useOrders } from '../orders/useOrders'
 import { DashboardCardError } from '../../components/DashboardCardError'
 import type { OrderStatus } from '@/src/lib/api/order-types'
 import type { OrdersData } from '../dashboard-data/dashboardData.types'
+import { isFailing } from '@/src/lib/retry/queryFailure'
 
 const recentStatus: Record<OrderStatus, OrdersData['recent'][number]['status']> = {
     PENDING: 'pending',
@@ -31,10 +32,10 @@ function toOrdersData(orders: Array<{ id: string; orderNumber: number; customerN
 
 export default function OverviewRecentOrdersModule() {
     const orders = useOrders({ page: 1, limit: 5, summary: true })
+    if (isFailing(orders))
+        return <DashboardCardError scene="orders" title="Pedidos recientes no disponibles" description="No pudimos cargar los pedidos recientes." onRetry={() => orders.refetch()} />
     if (orders.isPending)
         return <RecentOrdersSkeleton />
-    if (orders.isError)
-        return <DashboardCardError title="Pedidos recientes no disponibles" description="No pudimos cargar los pedidos recientes." onRetry={() => void orders.refetch()} />
     return <RecentOrdersTable data={toOrdersData(orders.data?.orders ?? [])} />
 }
 

@@ -46,6 +46,8 @@ export type PublicProduct = {
     name: string
     description: string | null
     price: number
+    /** Desechable por pieza si el pedido es para llevar o a domicilio (0 = no cobra). */
+    packagingPrice?: number
     priceOriginal?: number
     priceFinal?: number
     price_original?: number
@@ -55,6 +57,8 @@ export type PublicProduct = {
     sortOrder: number
     isAvailable: boolean
     optionGroups: PublicOptionGroup[]
+    /** Ingredientes que el cliente puede quitar ("Sin cebolla"); solo nombres. */
+    ingredients?: { ingredientId: string; name: string }[]
     type?: 'PRODUCT' | 'COMBO'
     includedProducts?: PublicComboChoice[]
     comboOptionGroups?: PublicComboOptionGroup[]
@@ -99,6 +103,8 @@ export type PublicBusiness = {
     payment_card_available?: boolean
     /** Envío a domicilio. `enabled` solo si el restaurante lo tiene completo y activo. */
     delivery?: { enabled: boolean; maxDeliveryKm: number | null }
+    /** Cobra desechables en pedidos para llevar y a domicilio. */
+    packagingEnabled?: boolean
 }
 export type PublicCatalog = { business: PublicBusiness; menus: PublicMenu[] }
 export type PublicDiscountPrice = {

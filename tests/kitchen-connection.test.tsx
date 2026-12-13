@@ -55,7 +55,9 @@ describe('connection state', () => {
 
 describe('device snapshot', () => {
     const many = [
-        ...Array.from({ length: 14 }, (_, index) => order(100 + index, 'PENDING', index)),
+        ...Array.from({ length: SNAPSHOT_PER_COLUMN + 4 }, (_, index) =>
+            order(100 + index, 'PENDING', index),
+        ),
         ...Array.from({ length: 3 }, (_, index) => order(200 + index, 'PREPARING', index)),
         order(300, 'READY', 1),
         { ...order(301, 'READY', 2), handedOverAt: new Date(T0).toISOString() },

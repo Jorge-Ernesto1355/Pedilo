@@ -11,10 +11,16 @@ import { isOrderFinished, type useStampOrder } from './useOrderLoyalty'
 type StampMutation = ReturnType<typeof useStampOrder>
 
 // Sello en miniatura: formas e íconos se descargan solo cuando hay un sello dado.
-const OrderMiniStamp = dynamic(() => import('./OrderMiniStamp'), {
+const loadOrderMiniStamp = () => import('./OrderMiniStamp')
+const OrderMiniStamp = dynamic(loadOrderMiniStamp, {
     ssr: false,
     loading: () => <span aria-hidden="true" className="size-5" />,
 })
+
+/** Descarga el sello por adelantado (para tenerlo sin internet, ver useWarmOrdersOffline). */
+export function preloadOrderMiniStamp() {
+    return loadOrderMiniStamp()
+}
 
 /**
  * Chip de lealtad de un pedido finalizado: "Dar sello" o "Sello dado 5/8".

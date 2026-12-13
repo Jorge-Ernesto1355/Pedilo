@@ -4,8 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/store/authStore'
 
 const apiGet = vi.hoisted(() => vi.fn())
+// Visitas a tu Google Maps (escaneos del QR): petición aparte que la tarjeta también muestra.
+const mapsGet = vi.hoisted(() => vi.fn())
 
-vi.mock('@/src/lib/api/client', () => ({ apiClient: { get: apiGet } }))
+vi.mock('@/src/lib/api/client', () => ({
+    apiClient: {
+        get: (url: string, config: unknown) =>
+            url.includes('google-reviews') ? mapsGet(url, config) : apiGet(url, config),
+    },
+}))
 vi.mock('recharts', async () => {
     const React = await import('react')
     return {
@@ -49,6 +56,15 @@ const baseStats = {
     meta: { timezone: 'America/Mazatlan' },
 }
 
+const mapsStats = {
+    total_scans: 5,
+    unique_visitors_estimated: 4,
+    comparison_percentage: 25,
+    comparison_has_previous_data: true,
+    daily: [],
+    meta: { timezone: 'America/Mazatlan' },
+}
+
 function renderCard(period: 'today' | '7d' | '30d' | 'thisMonth' = 'today') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     return render(
@@ -62,6 +78,8 @@ function renderCard(period: 'today' | '7d' | '30d' | 'thisMonth' = 'today') {
 describe('Store visits dashboard card', () => {
     beforeEach(() => {
         apiGet.mockReset()
+        mapsGet.mockReset()
+        mapsGet.mockResolvedValue({ data: { data: mapsStats } })
         useAuthStore.setState({
             user: {
                 id: 'store-visits-user',
@@ -79,7 +97,7 @@ describe('Store visits dashboard card', () => {
             renderCard(period)
 
             expect(await screen.findByText('12')).toBeInTheDocument()
-            expect(screen.getByText('8')).toBeInTheDocument()
+            expect(screen.getByText('≈ 8 personas')).toBeInTheDocument()
             await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(1))
             expect(apiGet).toHaveBeenCalledWith(
                 '/businesses/store-visits/stats',
@@ -107,6 +125,27 @@ describe('Store visits dashboard card', () => {
 
         renderCard('7d')
         expect(await screen.findByText(/-12[.,]5% vs\. periodo anterior/)).toBeInTheDocument()
+    })
+
+    it('shows Google Maps visits next to the store visits', async () => {
+        apiGet.mockResolvedValueOnce({ data: { data: baseStats } })
+        renderCard('7d')
+        expect(await screen.findByText('Tu Google Maps')).toBeInTheDocument()
+        expect(await screen.findByText('5')).toBeInTheDocument()
+        expect(screen.getByText('≈ 4 personas')).toBeInTheDocument()
+        expect(screen.getByText('+25% vs. periodo anterior')).toBeInTheDocument()
+        expect(mapsGet).toHaveBeenCalledWith(
+            '/businesses/google-reviews/stats',
+            expect.objectContaining({ params: { period: '7d' } }),
+        )
+    })
+
+    it('keeps the store visits when the Google Maps visits fail', async () => {
+        apiGet.mockResolvedValueOnce({ data: { data: baseStats } })
+        mapsGet.mockRejectedValue(new Error('offline'))
+        renderCard()
+        expect(await screen.findByText('No disponible ahora')).toBeInTheDocument()
+        expect(screen.getByText('12')).toBeInTheDocument()
     })
 
     it('does not invent a comparison when previous data is unavailable', async () => {
@@ -203,7 +242,7 @@ describe('Store visits dashboard card', () => {
         expect(screen.getByText('Otras métricas siguen disponibles')).toBeInTheDocument()
         expect(screen.queryByText('0')).not.toBeInTheDocument()
         expect(apiGet).toHaveBeenCalledTimes(1)
-        fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Reintentar ahora' }))
 
         expect(await screen.findByText('12')).toBeInTheDocument()
         await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))

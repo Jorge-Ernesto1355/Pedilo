@@ -12,7 +12,7 @@ const EditOrderModal = lazy(() =>
 
 /** Precarga el chunk cuando hay intención de editar (hover, foco o toque). */
 export function preloadEditOrderModal() {
-    void loadEditOrderModal()
+    return loadEditOrderModal().catch(() => undefined)
 }
 
 function EditOrderModalSkeleton() {
