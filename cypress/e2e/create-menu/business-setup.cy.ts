@@ -271,7 +271,11 @@ describe('Crear menú · perfil del restaurante', () => {
         cy.reload()
         waitForProfileForm()
 
-        cy.get('#businessName', { timeout: 15_000 }).should('have.value', 'La Esquina')
+        // Sin negocio el formulario arranca vacío: "La Esquina" es solo el ejemplo.
+        cy.get('#businessName', { timeout: 15_000 })
+            .should('have.value', '')
+            .and('have.attr', 'placeholder', 'Ej. La Esquina')
+        cy.get('#slug').should('have.value', '')
         cy.contains('button', 'Crear mi negocio').should('be.visible')
         cy.get('button[aria-label="Abrir menú de Tu negocio"]').should('be.visible')
     })
@@ -321,8 +325,15 @@ describe('Crear menú · perfil del restaurante', () => {
         let requestBody = ''
 
         cy.intercept('POST', '**/api/v1/businesses', (request) => {
+            // Con imágenes reales el multipart llega en binario (de otro realm: sin instanceof).
+            const body: unknown = request.body
+            const tag = Object.prototype.toString.call(body)
             requestBody =
-                typeof request.body === 'string' ? request.body : JSON.stringify(request.body)
+                typeof body === 'string'
+                    ? body
+                    : tag === '[object ArrayBuffer]' || tag === '[object Uint8Array]'
+                      ? new TextDecoder().decode(new Uint8Array(body as ArrayBuffer))
+                      : `${tag} ${JSON.stringify(body)}`
             request.reply({ statusCode: 201, body: { business: response } })
         }).as('createBusiness')
         cy.intercept('GET', '**/api/v1/businesses/mine', {
@@ -337,22 +348,18 @@ describe('Crear menú · perfil del restaurante', () => {
             location: response.ubication,
             description: response.description,
         })
-        cy.get('#business-logo').selectFile(
-            {
-                contents: Cypress.Buffer.from('fake-logo'),
-                fileName: 'logo.png',
-                mimeType: 'image/png',
-            },
-            { force: true },
-        )
-        cy.get('#business-cover').selectFile(
-            {
-                contents: Cypress.Buffer.from('fake-cover'),
-                fileName: 'cover.jpg',
-                mimeType: 'image/jpeg',
-            },
-            { force: true },
-        )
+        // Las imágenes se abren antes de aceptarse: tienen que ser imágenes reales.
+        cy.fixture('images/catalog-image.png', null).then((image) => {
+            cy.get('#business-logo').selectFile(
+                { contents: image, fileName: 'logo.png', mimeType: 'image/png' },
+                { force: true },
+            )
+            cy.get('#business-cover').selectFile(
+                { contents: image, fileName: 'cover.png', mimeType: 'image/png' },
+                { force: true },
+            )
+        })
+        cy.contains('button', 'Crear mi negocio').should('not.be.disabled')
         cy.contains('button', 'Marcar ubicación exacta').click()
         cy.get('#latitude').clear().type('24.8091')
         cy.get('#longitude').clear().type('-107.394')
@@ -495,7 +502,7 @@ describe('Crear menú · perfil del restaurante', () => {
         }).as('createBusiness')
 
         fillBusinessProfile({ slug: 'slug-existente' })
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
         cy.wait('@createBusiness')
         cy.get('#slug').should('have.value', 'slug-existente')
         cy.get('#slug')
@@ -532,13 +539,13 @@ describe('Crear menú · perfil del restaurante', () => {
         }).as('createBusiness')
 
         fillBusinessProfile()
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
         cy.wait('@createBusiness')
         cy.contains(
             'Ocurrió un problema en el servidor. Inténtalo nuevamente en unos momentos.',
         ).should('be.visible')
 
-        cy.contains('button', 'Guardar cambios').should('not.be.disabled').click()
+        cy.contains('button', 'Crear mi negocio').should('not.be.disabled').click()
         cy.wait('@createBusiness')
         cy.then(() => expect(createCalls).to.eq(2))
     })
@@ -582,7 +589,7 @@ describe('Crear menú · perfil del restaurante', () => {
         }).as('updateSettings')
 
         fillBusinessProfile()
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
         cy.wait('@createBusiness')
         cy.contains('button', 'Configurar').click()
         cy.wait('@getSettings')
@@ -611,7 +618,7 @@ describe('Crear menú · perfil del restaurante', () => {
             openTime: '08:00',
             closeTime: '21:00',
         })
-        cy.contains('button', 'Guardar cambios').click()
+        cy.contains('button', 'Crear mi negocio').click()
         cy.wait('@createBusiness').its('response.statusCode').should('be.oneOf', [200, 201])
         cy.wait('@getBusinessMine')
         cy.get('#businessName').should('have.value', expectedName)
