@@ -23,13 +23,20 @@ function productIdByName(name: string) {
         .then((id) => String(id))
 }
 
+// Las recetas se piden por lotes: GET .../recipes/products?ids=a,b,c
 function requestedRecipeIds() {
     return cy
         .get<{ request: { url: string } }[]>('@recipe.all')
-        .then((calls) => calls.map((call) => call.request.url.split('/').pop()!))
+        .then((calls) =>
+            calls.flatMap((call) =>
+                (new URL(call.request.url).searchParams.get('ids') ?? '')
+                    .split(',')
+                    .filter(Boolean),
+            ),
+        )
 }
 
-describe('Nueva orden: precarga de recetas de lo que se ve', () => {
+describe('Nueva orden: precarga de recetas de lo que se ve', { scrollBehavior: 'center' }, () => {
     let seed: CustomizeSeed
 
     beforeEach(() => {
@@ -42,7 +49,7 @@ describe('Nueva orden: precarga de recetas de lo que se ve', () => {
 
     it('precarga solo lo visible, lo demás al hacer scroll, y el modal abre con la receta lista', () => {
         cy.viewport(1440, 900)
-        cy.intercept('GET', '**/inventory/recipes/products/*').as('recipe')
+        cy.intercept({ method: 'GET', pathname: /\/inventory\/recipes\/products$/ }).as('recipe')
         openNewOrder()
         cy.contains('[data-cy="public-product-card"]', CUSTOMIZE_PRODUCT.name).should('be.visible')
         // El primer producto (a la vista) se precarga sin tocarlo.
@@ -67,9 +74,9 @@ describe('Nueva orden: precarga de recetas de lo que se ve', () => {
 
         // Volver arriba y abrir un producto ya precargado: la receta aparece al instante y no
         // se vuelve a pedir (al subir pueden precargarse otros que recién entran a la vista).
+        // Toda la tarjeta abre el modal.
         cy.contains('[data-cy="public-product-card"]', CUSTOMIZE_PRODUCT.name)
             .scrollIntoView()
-            .contains('button', CUSTOMIZE_PRODUCT.name)
             .click()
         cy.get('[data-testid="product-customize-dialog"]').within(() => {
             cy.get('[role="status"][aria-label="Cargando receta"]').should('not.exist')
