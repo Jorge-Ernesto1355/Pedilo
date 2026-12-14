@@ -1,4 +1,4 @@
-export {}
+import { openBusinessAllDay } from '../support/businessHours'
 
 const validClabe = '012000000000000001'
 let backendOrigin = 'http://localhost:3001'
@@ -34,7 +34,8 @@ describe('Tarjeta para transferencias · API y seguridad', () => {
         cy.login(); apiRequest({ method: 'PUT', url: cardPath(), body: { clabe: validClabe, beneficiary_name: 'Primero' } }).then((first) => apiRequest({ method: 'PUT', url: cardPath(), body: { clabe: validClabe, beneficiary_name: 'Segundo' } }).then((second) => { expect(first.body.paymentCard.id).to.eq(second.body.paymentCard.id); expect(second.body.paymentCard.beneficiaryName ?? second.body.paymentCard.beneficiary_name).to.eq('Segundo') }))
     })
     it('A-06: pedido transfer sin tarjeta activa responde 400', () => {
-        cy.login(); apiRequest({ method: 'GET', url: `${apiOrigin()}/businesses/mine` }).its('body.business').then((business) => apiRequest({ method: 'PATCH', url: `${cardPath()}/status`, body: { is_active: false } }).then(() => apiRequest({ method: 'POST', url: `${apiOrigin()}/businesses/${business.id}/orders`, body: { customer: { name: 'Cypress', phone: '6691234567' }, items: [], payment_method: 'transfer' } }).its('status').should('eq', 400)))
+        // Cerrado, el checkout responde 409 antes de validar el pedido: se abre todo el día.
+        cy.login(); openBusinessAllDay(); apiRequest({ method: 'GET', url: `${apiOrigin()}/businesses/mine` }).its('body.business').then((business) => apiRequest({ method: 'PATCH', url: `${cardPath()}/status`, body: { is_active: false } }).then(() => apiRequest({ method: 'POST', url: `${apiOrigin()}/businesses/${business.id}/orders`, body: { customer: { name: 'Cypress', phone: '6691234567' }, items: [], payment_method: 'transfer' } }).its('status').should('eq', 400)))
     })
     it('A-07: pedido sin método de pago usa cash', () => {
         cy.login(); apiRequest({ method: 'GET', url: cardPath() }).then((response) => expect(response.status).to.be.oneOf([200, 404]))
