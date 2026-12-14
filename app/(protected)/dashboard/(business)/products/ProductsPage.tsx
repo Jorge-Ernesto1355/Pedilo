@@ -124,9 +124,7 @@ export default function ProductsPage() {
     const initialLoading =
         (catalog.isLoading && !isFailing(catalog)) ||
         stats.isLoading ||
-        analytics.bestSelling.isLoading ||
-        analytics.mostRequested.isLoading ||
-        analytics.summary.isLoading ||
+        analytics.isLoading ||
         categoriesQuery.isLoading
     const patchFilters = (patch: Partial<Filters>) => {
         setFilters((current) => ({ ...current, ...patch }))
@@ -334,20 +332,12 @@ export default function ProductsPage() {
                     setTo: (to) => setAnalyticsFilters((current) => ({ ...current, to })),
                     setLimit: (limit) => setAnalyticsFilters((current) => ({ ...current, limit })),
                 }}
-                bestSelling={analytics.bestSelling.data ?? []}
-                mostRequested={analytics.mostRequested.data ?? []}
-                summary={analytics.summary.data}
-                isError={
-                    analytics.bestSelling.isError ||
-                    analytics.mostRequested.isError ||
-                    analytics.summary.isError
-                }
+                bestSelling={analytics.data?.topSellingProducts ?? []}
+                mostRequested={analytics.data?.mostRequestedProducts ?? []}
+                summary={analytics.data}
+                isError={analytics.isError}
                 currency={settings.settings.data?.currency ?? 'MXN'}
-                isLoading={
-                    analytics.bestSelling.isLoading ||
-                    analytics.mostRequested.isLoading ||
-                    analytics.summary.isLoading
-                }
+                isLoading={analytics.isLoading}
             />
             {comboEditorOpen && selectedProduct && (
                 <LazyComboManagerModal

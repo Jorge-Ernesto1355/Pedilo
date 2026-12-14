@@ -131,33 +131,39 @@ function installProductApi(state: ProductApiState) {
         const path = url.pathname
 
         if (path.includes('/analytics/')) {
-            if (path.endsWith('/best-selling')) request.alias = 'bestSelling'
-            if (path.endsWith('/most-requested')) request.alias = 'mostRequested'
             if (path.endsWith('/summary')) request.alias = 'productSummary'
             if (state.failAnalytics) {
                 request.reply({ statusCode: 500, body: { message: 'analytics unavailable' } })
                 return
             }
+            const ranking = [
+                {
+                    productId: 'product-cafe-e2e',
+                    productName: 'Café de olla',
+                    soldQuantity: 12,
+                    orderCount: 8,
+                    revenue: 540,
+                },
+                {
+                    productId: 'product-cola-e2e',
+                    productName: 'Coca Cola',
+                    requestedQuantity: 10,
+                    orderCount: 7,
+                },
+            ]
+            // Como el servidor: el resumen trae las métricas y los dos rankings.
             if (path.endsWith('/summary'))
-                request.reply({ statusCode: 200, body: statsFor(state.products) })
-            else {
-                const ranking = [
-                    {
-                        productId: 'product-cafe-e2e',
-                        productName: 'Café de olla',
-                        soldQuantity: 12,
-                        orderCount: 8,
-                        revenue: 540,
+                request.reply({
+                    statusCode: 200,
+                    body: {
+                        summary: {
+                            ...statsFor(state.products),
+                            topSellingProducts: ranking,
+                            mostRequestedProducts: ranking,
+                        },
                     },
-                    {
-                        productId: 'product-cola-e2e',
-                        productName: 'Coca Cola',
-                        requestedQuantity: 10,
-                        orderCount: 7,
-                    },
-                ]
-                request.reply({ statusCode: 200, body: ranking })
-            }
+                })
+            else request.reply({ statusCode: 200, body: ranking })
             return
         }
 
@@ -268,13 +274,7 @@ function visitProducts(state: ProductApiState) {
         cy.loginWithApi({ email: e2eSeedEmail, password: e2eSeedPassword })
         cy.then(() => installProductApi(state))
         cy.visit('/dashboard/products')
-        cy.wait([
-            '@productList',
-            '@productStats',
-            '@bestSelling',
-            '@mostRequested',
-            '@productSummary',
-        ])
+        cy.wait(['@productList', '@productStats', '@productSummary'])
     })
 }
 
@@ -295,10 +295,8 @@ function waitForProductList(expected: Record<string, string | undefined>) {
 }
 
 function waitForAnalytics(expected: Record<string, string | undefined>) {
-    const aliases: Array<`@${string}`> = ['@bestSelling', '@mostRequested', '@productSummary']
-    aliases.forEach((alias) => {
-        waitForAnalyticsRequest(alias, expected)
-    })
+    // Más vendidos, más solicitados y resumen llegan en una sola consulta.
+    waitForAnalyticsRequest('@productSummary', expected)
 }
 
 function waitForAnalyticsRequest(
