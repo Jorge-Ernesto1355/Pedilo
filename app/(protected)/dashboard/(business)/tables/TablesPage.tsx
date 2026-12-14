@@ -39,7 +39,7 @@ export default function TablesPage() {
     const [deleting, setDeleting] = useState<DiningTable | null>(null)
     const [notice, setNotice] = useState('')
 
-    if (tables.isLoading && !isFailing(tables)) return <TablesSkeleton />
+    if (tables.isPending && !isFailing(tables)) return <TablesSkeleton />
 
     const list = tables.data ?? []
     const seats = list.reduce((sum, table) => sum + table.capacity, 0)

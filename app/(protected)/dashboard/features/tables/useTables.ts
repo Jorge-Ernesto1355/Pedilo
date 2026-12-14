@@ -43,6 +43,8 @@ export function useTables() {
     return useQuery({
         queryKey: tablesQueryKey(businessId),
         queryFn: listTables,
+        // Mientras se hidrata la sesión la clave sería 'none' y luego cambiaría: dos lecturas.
+        enabled: Boolean(businessId),
         refetchInterval: TABLES_REFRESH_MS,
     })
 }
@@ -58,6 +60,7 @@ export function useTable(tableId: string) {
     return useQuery({
         queryKey: tableQueryKey(businessId, tableId),
         queryFn: () => getTable(tableId),
+        enabled: Boolean(businessId),
         refetchInterval: TABLES_REFRESH_MS,
     })
 }
@@ -71,6 +74,7 @@ export function useTableDaySummary(tableId: string, date: string | undefined) {
     return useQuery({
         queryKey: ['table', 'day', businessId ?? 'none', tableId, date ?? 'today'],
         queryFn: () => getTableDaySummary(tableId, date),
+        enabled: Boolean(businessId),
         placeholderData: keepPreviousData,
         // Hoy cambia solo (la cuenta se cierra, entran pedidos); un día pasado ya no.
         refetchInterval: (current) => (current.state.data?.isToday === false ? false : 30_000),
