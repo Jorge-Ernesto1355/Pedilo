@@ -26,6 +26,8 @@ import { IngredientsReview, type IngredientChange } from './IngredientsReview'
 import { RecipesReview, type RecipeChange } from './RecipesReview'
 import { ExtrasReview, type ExtraGroupChange } from './ExtrasReview'
 import type { EditableExtraGroup } from './extraGroupsDraft'
+import { CombosReview, type ComboChange } from './CombosReview'
+import { savedComboKeys, type EditableCombo } from './combosDraft'
 import type { IngredientUnit, ScannedMenuDraft } from './menuImport.types'
 
 const UNIT_SHORT: Record<IngredientUnit, string> = { G: 'g', ML: 'ml', UNIT: 'pza' }
@@ -66,6 +68,8 @@ type MenuDraftReviewProps = {
     onRecipeChange?: RecipeChange
     extraGroups?: EditableExtraGroup[]
     onExtraGroupChange?: ExtraGroupChange
+    combos?: EditableCombo[]
+    onComboChange?: ComboChange
 }
 
 /**
@@ -86,6 +90,8 @@ export function MenuDraftReview({
     onRecipeChange,
     extraGroups = [],
     onExtraGroupChange,
+    combos = [],
+    onComboChange,
 }: MenuDraftReviewProps) {
     const reducedMotion = Boolean(useReducedMotion())
     const included = categories.flatMap((category) =>
@@ -121,6 +127,7 @@ export function MenuDraftReview({
             fromRecipes: [...byRecipe].map(([recipe, names]) => ({ recipe, names })),
         }
     }
+    const comboKeys = savedComboKeys(combos, categories)
     const firstProductIndexes = categories.map((_, index) =>
         categories.slice(0, index).reduce((total, category) => total + category.products.length, 0),
     )
@@ -194,8 +201,20 @@ export function MenuDraftReview({
                     onCategoryChange={onCategoryChange}
                     onProductChange={onProductChange}
                     describeIngredients={describeIngredients}
+                    comboKeys={comboKeys}
                 />
             ))}
+
+            {combos.length > 0 && onComboChange && (
+                <CombosReview
+                    combos={combos}
+                    categories={categories}
+                    errors={errors}
+                    position={categories.length}
+                    reducedMotion={reducedMotion}
+                    onChange={onComboChange}
+                />
+            )}
 
             {ingredients.length > 0 && onIngredientChange && (
                 <IngredientsReview
@@ -244,6 +263,7 @@ function CategoryCard({
     onCategoryChange,
     onProductChange,
     describeIngredients,
+    comboKeys,
 }: {
     category: EditableCategory
     position: number
@@ -254,6 +274,7 @@ function CategoryCard({
     onCategoryChange: CategoryChange
     onProductChange: ProductChange
     describeIngredients: (product: EditableProduct) => ProductIngredients
+    comboKeys: Set<string>
 }) {
     const includedCount = category.products.filter((product) => product.included).length
     const allIncluded = includedCount === category.products.length
@@ -367,6 +388,7 @@ function CategoryCard({
                         priceError={errors[`${product.key}:price`]}
                         descriptionError={errors[`${product.key}:description`]}
                         ingredients={describeIngredients(product)}
+                        isCombo={comboKeys.has(product.key)}
                         errors={errors}
                         onChange={onProductChange}
                     />
@@ -402,6 +424,7 @@ const ProductRow = memo(function ProductRow({
     priceError,
     descriptionError,
     ingredients,
+    isCombo,
     errors,
     onChange,
 }: {
@@ -413,6 +436,7 @@ const ProductRow = memo(function ProductRow({
     priceError?: string
     descriptionError?: string
     ingredients: ProductIngredients
+    isCombo: boolean
     errors: DraftErrors
     onChange: ProductChange
 }) {
@@ -465,6 +489,14 @@ const ProductRow = memo(function ProductRow({
                     className={`${fieldBase} px-2.5 py-2 text-sm font-semibold ${nameError ? fieldError : fieldIdle} ${disabled ? 'line-through decoration-[#A0ACBD]' : ''}`}
                 />
                 {nameError && <p className="text-xs text-[#B42318]">{nameError}</p>}
+                {isCombo && !disabled && (
+                    <p className="text-xs text-[#4D5D78]">
+                        <span className="mr-1.5 rounded-md bg-[#EAF0FF] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-[#2451C5]">
+                            Combo
+                        </span>
+                        Revisa qué incluye en «Combos», abajo.
+                    </p>
+                )}
                 <input
                     value={product.description}
                     maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}

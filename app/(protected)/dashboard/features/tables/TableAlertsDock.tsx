@@ -24,17 +24,28 @@ import { getTableAlerts, type TableAlerts } from './tablesApi'
 import { callCopy, useMinutesAgo } from './TableAlerts'
 import { useTableAlertActions } from './useTables'
 
-/** Respaldo si el canal en vivo se cae: las alertas se vuelven a leer cada 20 s. */
-const ALERTS_FALLBACK_REFRESH_MS = 20_000
+/** Sin canal en vivo, las alertas se vuelven a leer cada 20 s. */
+export const ALERTS_FALLBACK_REFRESH_MS = 20_000
+/**
+ * Con el canal en vivo conectado, cada llamada, solicitud por QR o cambio de mesa ya refresca
+ * las alertas al instante; la lectura periódica queda solo como red de seguridad, al ritmo del
+ * barrido de cierre del servidor (60 s).
+ */
+export const ALERTS_LIVE_REFRESH_MS = 60_000
+
+export function tableAlertsRefreshMs(liveConnected: boolean) {
+    return liveConnected ? ALERTS_LIVE_REFRESH_MS : ALERTS_FALLBACK_REFRESH_MS
+}
 
 /** Alertas de mesas compartidas por el aviso flotante y el contador del menú. */
 export function useTableAlerts() {
     const businessId = useAuthStore((state) => state.user?.businessId)
+    const liveConnected = useOrderEventsStore((state) => state.connectionStatus === 'connected')
     return useQuery({
         queryKey: ['table-alerts', businessId ?? 'none'],
         queryFn: getTableAlerts,
         enabled: Boolean(businessId),
-        refetchInterval: ALERTS_FALLBACK_REFRESH_MS,
+        refetchInterval: tableAlertsRefreshMs(liveConnected),
         staleTime: 5_000,
     })
 }

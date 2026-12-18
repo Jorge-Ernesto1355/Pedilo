@@ -2,8 +2,9 @@ import { apiClient } from '@/src/lib/api/client'
 import { normalizeApiError } from '@/app/auth/lib/client/api-error'
 import type { MenuImportPayload, MenuImportResult, ScannedMenuDraft } from './menuImport.types'
 
-// Leer un menú con IA puede tardar cerca de un minuto: el límite general de 15 s no alcanza.
-const SCAN_TIMEOUT_MS = 150_000
+// Leer un menú con IA (hasta 7 páginas) puede tardar más de un minuto: el límite general de
+// 15 s no alcanza. Un poco más que lo que el servidor espera al proveedor, con su reintento.
+const SCAN_TIMEOUT_MS = 180_000
 
 export async function scanMenuPhotos(
     businessId: string,

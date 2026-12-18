@@ -225,6 +225,8 @@ export function useOrderEvents() {
                                 void queryClient.invalidateQueries({
                                     queryKey: inventoryKey(activeBusinessId),
                                 })
+                                // Mesas: llamadas, solicitudes por QR y cambios de mesa.
+                                void queryClient.invalidateQueries({ queryKey: ['table-alerts'] })
                             }
                         },
                         onOrder: (data) => void processOrder(data),

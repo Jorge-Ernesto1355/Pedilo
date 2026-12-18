@@ -12,7 +12,6 @@ const repoDir = path.resolve(projectDir, '..')
 const backendDir = process.env.PEDILO_BACKEND_DIR ?? path.resolve(repoDir, '..', 'PediloBackend')
 const timezone = 'America/Mazatlan'
 const seedMarker = 'PEDILO_DASHBOARD_SEED_V1'
-const legacyMarker = 'E2E Cliente '
 const email = process.env.E2E_SEED_EMAIL ?? 'cypress-dashboard-seed@pedilo.test'
 const slug = process.env.E2E_SEED_SLUG ?? 'e2e-dashboard-restaurante'
 const manifestPath = path.join(repoDir, 'test-results', 'dashboard-seed-manifest.json')
@@ -297,15 +296,9 @@ async function main() {
             orderBy: { name: 'asc' },
         })
         const recipes = itemRecipes(products)
-        await prisma.order.deleteMany({
-            where: {
-                businessId: business.id,
-                OR: [
-                    { notes: { startsWith: seedMarker } },
-                    { customerName: { startsWith: legacyMarker } },
-                ],
-            },
-        })
+        // Las demás pruebas inician sesión con esta misma cuenta y dejan pedidos propios; el
+        // escenario solo es comparable si el negocio queda con los pedidos sembrados.
+        await prisma.order.deleteMany({ where: { businessId: business.id } })
 
         const blueprints = orderBlueprints(new Date())
         const created = await prisma.$transaction(async (tx) => {
