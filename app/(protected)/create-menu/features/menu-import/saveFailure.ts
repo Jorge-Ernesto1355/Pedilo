@@ -66,6 +66,8 @@ export function describeSaveFailure(
             ],
             fieldErrors: {},
         }
+    const combo = comboProblem(error, payload)
+    if (combo) return { message: 'Esto impidió guardar el menú:', lines: [combo], fieldErrors: {} }
     const extras = extrasProblem(error, payload)
     if (extras)
         return { message: 'Esto impidió guardar el menú:', lines: [extras], fieldErrors: {} }
@@ -126,6 +128,16 @@ function extrasProblem(error: unknown, payload: MenuImportPayload): string | nul
     const index = (error.details as { extraGroupIndex?: unknown } | undefined)?.extraGroupIndex
     const name = typeof index === 'number' ? payload.extraGroups?.[index]?.name : undefined
     return `${name ? `Extras «${name}»` : 'Un grupo de extras'}: no se pudo guardar. Revisa sus precios y límites, o desmárcalo.`
+}
+
+function comboProblem(error: unknown, payload: MenuImportPayload): string | null {
+    if (!(error instanceof ApiError) || error.code !== 'MENU_IMPORT_COMBO_INVALID') return null
+    const index = (error.details as { comboIndex?: unknown } | undefined)?.comboIndex
+    const ref = typeof index === 'number' ? payload.combos?.[index]?.product : undefined
+    const name = ref
+        ? payload.categories[ref.categoryIndex]?.products[ref.productIndex]?.name
+        : undefined
+    return `${name ? `Combo «${name}»` : 'Un combo'}: no se pudo armar. Revisa los productos que incluye (no pueden ser otros combos), o desmárcalo para guardarlo como producto normal.`
 }
 
 function readIssues(error: unknown): Issue[] {

@@ -138,7 +138,7 @@ describe('menu import API', () => {
         const [url, form, config] = api.post.mock.calls[0]!
         expect(url).toBe('/businesses/business-1/menus/menu-1/import/scan')
         expect((form as FormData).getAll('images')).toHaveLength(2)
-        expect(config).toMatchObject({ withCredentials: true, timeout: 150_000 })
+        expect(config).toMatchObject({ withCredentials: true, timeout: 180_000 })
     })
 
     it('sends the reviewed draft as JSON', async () => {

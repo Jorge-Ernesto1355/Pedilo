@@ -7,7 +7,7 @@ import type { MenuImportPayload, MenuImportResult } from './menuImport.types'
 
 type CategoryPlan = {
     /** Pasos finales: ingredientes y recetas base (Inventario) y extras (opciones globales). */
-    kind?: 'category' | 'ingredients' | 'recipes' | 'extras'
+    kind?: 'category' | 'ingredients' | 'recipes' | 'extras' | 'combos'
     name: string
     status: 'created' | 'existing'
     products: Array<{ name: string; skipped: boolean }>
@@ -37,7 +37,35 @@ function buildPlan(payload: MenuImportPayload, result: MenuImportResult): Catego
         ...ingredientsPlan(payload, result),
         ...recipesPlan(payload, result),
         ...extrasPlan(payload, result),
+        ...combosPlan(payload, result),
     ]
+}
+
+/** Combos: los que ya existían con ese nombre no se cambiaron. */
+function combosPlan(payload: MenuImportPayload, result: MenuImportResult | null) {
+    const products = result?.combos
+        ? result.combos.map((combo) => ({
+              name: `${combo.name}: ${[...combo.products, ...(combo.options ?? [])].join(', ')}`,
+              skipped: combo.status === 'existing',
+          }))
+        : (payload.combos ?? []).map((combo) => {
+              const name = (ref: { categoryIndex: number; productIndex: number }) =>
+                  payload.categories[ref.categoryIndex]?.products[ref.productIndex]?.name ?? ''
+              const items = combo.items.map((item) =>
+                  item.quantity > 1
+                      ? `${item.quantity}× ${name(item.product)}`
+                      : name(item.product),
+              )
+              const options = (combo.optionGroups ?? []).map(
+                  (group) => `${group.name}: ${group.products.map(name).join(' o ')}`,
+              )
+              return {
+                  name: `${name(combo.product)}: ${[...items, ...options].join(', ')}`,
+                  skipped: false,
+              }
+          })
+    if (products.length === 0) return []
+    return [{ kind: 'combos' as const, name: 'Combos', status: 'created' as const, products }]
 }
 
 /** Grupos de extras: los que ya existían solo se completaron con los extras que les faltaban. */
@@ -275,6 +303,7 @@ function pendingPlan(payload: MenuImportPayload): CategoryPlan[] {
         ...ingredientsPlan(payload, null),
         ...recipesPlan(payload, null),
         ...extrasPlan(payload, null),
+        ...combosPlan(payload, null),
     ]
 }
 
@@ -315,9 +344,11 @@ function Header({
               ? 'Armando las recetas base'
               : activeKind === 'extras'
                 ? 'Guardando los extras en opciones globales'
-                : activeStatus === 'created' && !activeHasProducts
-                  ? `Creando la categoría «${activeName}»`
-                  : `Agregando productos a «${activeName}»`
+                : activeKind === 'combos'
+                  ? 'Armando los combos'
+                  : activeStatus === 'created' && !activeHasProducts
+                    ? `Creando la categoría «${activeName}»`
+                    : `Agregando productos a «${activeName}»`
 
     return (
         <div
@@ -443,9 +474,10 @@ function TimelineRow({
     const ingredients = category.kind === 'ingredients'
     const recipes = category.kind === 'recipes'
     const extras = category.kind === 'extras'
+    const combos = category.kind === 'combos'
     const inventory = ingredients || recipes
     const noun = (count: number) =>
-        `${recipes ? 'receta' : ingredients ? 'ingrediente' : extras ? 'grupo' : 'producto'}${count === 1 ? '' : 's'}`
+        `${recipes ? 'receta' : ingredients ? 'ingrediente' : extras ? 'grupo' : combos ? 'combo' : 'producto'}${count === 1 ? '' : 's'}`
     const createdWord = (count: number) =>
         `${noun(count)} ${recipes ? 'creada' : 'creado'}${count === 1 ? '' : 's'}`
 
@@ -458,9 +490,11 @@ function TimelineRow({
                       ? 'Abriendo Inventario…'
                       : extras
                         ? 'Abriendo opciones globales…'
-                        : category.status === 'created'
-                          ? 'Creando categoría…'
-                          : 'Abriendo la categoría…'
+                        : combos
+                          ? 'Armando combos…'
+                          : category.status === 'created'
+                            ? 'Creando categoría…'
+                            : 'Abriendo la categoría…'
                   : `${createdShown} de ${created} ${createdWord(created)}`
               : state === 'waiting'
                 ? 'Guardando…'
@@ -511,9 +545,11 @@ function TimelineRow({
                             ? 'Inventario'
                             : extras
                               ? 'Opciones globales'
-                              : category.status === 'created'
-                                ? 'Nueva'
-                                : 'Ya existía'}
+                              : combos
+                                ? 'Productos'
+                                : category.status === 'created'
+                                  ? 'Nueva'
+                                  : 'Ya existía'}
                     </span>
                 </div>
                 <AnimatePresence mode="wait" initial={false}>
@@ -571,9 +607,11 @@ function TimelineRow({
                                                         ? 'ya existía, se asignó'
                                                         : extras
                                                           ? 'ya existía, se completó'
-                                                          : ingredients
-                                                            ? 'ya estaba en Inventario'
-                                                            : 'ya existía, no se duplicó'}
+                                                          : combos
+                                                            ? 'ya existía, no se cambió'
+                                                            : ingredients
+                                                              ? 'ya estaba en Inventario'
+                                                              : 'ya existía, no se duplicó'}
                                                 </span>
                                             )}
                                         </motion.li>

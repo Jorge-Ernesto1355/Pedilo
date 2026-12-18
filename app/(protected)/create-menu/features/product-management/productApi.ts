@@ -93,10 +93,10 @@ export type ProductSummary = ProductStats & {
 }
 type ProductSummaryEnvelope = Partial<ProductStats> & {
     stats?: ProductStats
-    topSellingProducts?: ProductRanking[]
-    mostRequestedProducts?: ProductRanking[]
-    bestSelling?: ProductRanking[]
-    mostRequested?: ProductRanking[]
+    topSellingProducts?: ProductRankingPayload[]
+    mostRequestedProducts?: ProductRankingPayload[]
+    bestSelling?: ProductRankingPayload[]
+    mostRequested?: ProductRankingPayload[]
 }
 
 function searchParams(params: Record<string, string | number | boolean | undefined>) {
@@ -231,11 +231,13 @@ export async function getMostRequestedProducts(businessId: string, params: Produ
 }
 export async function getProductSummary(businessId: string, params: ProductAnalyticsParams) {
     return request(() =>
-        apiClient.get<ProductSummaryEnvelope>(
+        apiClient.get<ProductSummaryEnvelope | { summary: ProductSummaryEnvelope }>(
             `/businesses/${businessId}/products/analytics/summary?${searchParams(params)}`,
             credentials,
         ),
-    ).then((body) => {
+    ).then((response) => {
+        // El servidor responde `{ summary: {...} }`.
+        const body = 'summary' in response ? response.summary : response
         const source = body.stats ?? body
         return {
             totalProducts: source.totalProducts ?? 0,
@@ -243,8 +245,14 @@ export async function getProductSummary(businessId: string, params: ProductAnaly
             inactiveProducts: source.inactiveProducts ?? 0,
             uncategorizedProducts: source.uncategorizedProducts ?? 0,
             categoriesWithProducts: source.categoriesWithProducts ?? 0,
-            topSellingProducts: body.topSellingProducts ?? body.bestSelling ?? [],
-            mostRequestedProducts: body.mostRequestedProducts ?? body.mostRequested ?? [],
+            // Mismo formato que best-selling y most-requested: la pantalla de productos usa solo
+            // este resumen para los tres bloques.
+            topSellingProducts: normalizeRankings(
+                body.topSellingProducts ?? body.bestSelling ?? [],
+            ),
+            mostRequestedProducts: normalizeRankings(
+                body.mostRequestedProducts ?? body.mostRequested ?? [],
+            ),
         }
     })
 }

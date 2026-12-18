@@ -144,7 +144,7 @@ export function TableDetailPage({ tableId }: { tableId: string }) {
         open: boolean
     } | null>(null)
 
-    if (table.isLoading && !isFailing(table)) return <TableDetailSkeleton />
+    if (table.isPending && !isFailing(table)) return <TableDetailSkeleton />
 
     if (isFailing(table) || !table.data) {
         return (

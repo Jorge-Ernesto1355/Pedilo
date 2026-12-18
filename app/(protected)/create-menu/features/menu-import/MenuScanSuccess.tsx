@@ -20,6 +20,8 @@ type MenuScanSuccessProps = {
     recipes?: string[]
     /** Extras detectados ("Queso", "Tocino"): van a las opciones globales. */
     extras?: string[]
+    /** Productos que parecen combos: el dueño los confirma en la revisión. */
+    combos?: string[]
 }
 
 const SPRING = { type: 'spring', stiffness: 380, damping: 26 } as const
@@ -41,6 +43,7 @@ export function MenuScanSuccess({
     ingredients,
     recipes = [],
     extras = [],
+    combos = [],
 }: MenuScanSuccessProps) {
     const reducedMotion = Boolean(useReducedMotion())
     // Retrasos de entrada en segundos, escalados por la velocidad.
@@ -181,6 +184,20 @@ export function MenuScanSuccess({
                 >
                     <span className="font-semibold text-[#243556]">Extras: </span>
                     {ingredientList(extras)}
+                </motion.p>
+            )}
+
+            {combos.length > 0 && (
+                <motion.p
+                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ ...SPRING, delay: at(1.28) }}
+                    className="mt-1 text-xs leading-5 text-[#62718A]"
+                >
+                    <span className="font-semibold text-[#243556]">
+                        {combos.length === 1 ? 'Combo por confirmar: ' : 'Combos por confirmar: '}
+                    </span>
+                    {ingredientList(combos)}
                 </motion.p>
             )}
 

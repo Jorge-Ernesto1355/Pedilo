@@ -148,7 +148,8 @@ describe('Entregas · API', () => {
     })
 
     describe('colonia del pedido', () => {
-        it('un pedido a domicilio sin colonia se rechaza y no se crea', () => {
+        // La colonia es opcional desde que el pin del mapa es el único dato obligatorio.
+        it('un pedido a domicilio sin colonia se crea y guarda la colonia vacía', () => {
             productId(seed).then((id) =>
                 backendApi(`/businesses/${seed.businessId}/orders`).then((url) => {
                     const body = deliveryOrderBody(id, seed)
@@ -162,7 +163,11 @@ describe('Entregas · API', () => {
                         },
                         failOnStatusCode: false,
                     }).then((response) => {
-                        expect(response.status).to.eq(400)
+                        expect(response.status).to.eq(201)
+                        expect(response.body.order.delivery).to.include({
+                            address,
+                            neighborhood: null,
+                        })
                     })
                 }),
             )

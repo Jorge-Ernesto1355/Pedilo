@@ -163,4 +163,39 @@ describe('dashboard frontend API contracts', () => {
             '/analytics/summary?from=2026-09-01&to=2026-09-29',
         )
     })
+
+    it('the summary returns both rankings in the same shape as their own endpoints', async () => {
+        const rows = [
+            {
+                productId: 'taco',
+                productName: 'Taco',
+                soldQuantity: 9,
+                orderCount: 4,
+                revenue: 270,
+            },
+            { product: { id: 'agua', name: 'Agua' }, quantity: 3, orders: 2 },
+        ]
+        apiGet.mockResolvedValue({ data: rows })
+        const bestSelling = await getBestSellingProducts('business-1', { limit: 5 })
+        const mostRequested = await getMostRequestedProducts('business-1', { limit: 5 })
+        apiGet.mockResolvedValueOnce({
+            data: {
+                summary: {
+                    totalProducts: 3,
+                    activeProducts: 2,
+                    inactiveProducts: 1,
+                    uncategorizedProducts: 0,
+                    categoriesWithProducts: 1,
+                    topSellingProducts: rows,
+                    mostRequestedProducts: rows,
+                },
+            },
+        })
+
+        const summary = await getProductSummary('business-1', { limit: 5 })
+
+        expect(summary.topSellingProducts).toEqual(bestSelling)
+        expect(summary.mostRequestedProducts).toEqual(mostRequested)
+        expect(summary.activeProducts).toBe(2)
+    })
 })

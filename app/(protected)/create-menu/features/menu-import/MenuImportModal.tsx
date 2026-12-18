@@ -38,8 +38,9 @@ import {
     validateExtraGroups,
     type EditableExtraGroup,
 } from './extraGroupsDraft'
+import { combosPayload, toEditableCombos, validateCombos, type EditableCombo } from './combosDraft'
 
-const MAX_PHOTOS = 4
+const MAX_PHOTOS = 7
 
 type Photo = { id: string; blob: Blob; previewUrl: string }
 type Step = 'photos' | 'reading' | 'done' | 'review' | 'saving'
@@ -101,6 +102,7 @@ export function MenuImportModal({
     const [ingredients, setIngredients] = useState<EditableIngredient[]>([])
     const [recipes, setRecipes] = useState<EditableRecipe[]>([])
     const [extraGroups, setExtraGroups] = useState<EditableExtraGroup[]>([])
+    const [combos, setCombos] = useState<EditableCombo[]>([])
     const [warnings, setWarnings] = useState<ScannedMenuDraft['warnings']>([])
     const [showErrors, setShowErrors] = useState(false)
     const [saveError, setSaveError] = useState<string | null>(null)
@@ -130,6 +132,7 @@ export function MenuImportModal({
             setIngredients([])
             setRecipes([])
             setExtraGroups([])
+            setCombos([])
             setWarnings([])
             setPhotoError(null)
             setShowErrors(false)
@@ -219,6 +222,7 @@ export function MenuImportModal({
                     setIngredients(toEditableIngredients(draft))
                     setRecipes(toEditableRecipes(draft))
                     setExtraGroups(toEditableExtraGroups(draft))
+                    setCombos(toEditableCombos(draft))
                     setWarnings(draft.warnings)
                     setShowErrors(false)
                     setServerErrors({})
@@ -285,6 +289,12 @@ export function MenuImportModal({
     const updateExtraGroup = useCallback((key: string, patch: Partial<EditableExtraGroup>) => {
         setExtraGroups((current) =>
             current.map((group) => (group.key === key ? { ...group, ...patch } : group)),
+        )
+    }, [])
+
+    const updateCombo = useCallback((key: string, patch: Partial<EditableCombo>) => {
+        setCombos((current) =>
+            current.map((combo) => (combo.key === key ? { ...combo, ...patch } : combo)),
         )
     }, [])
 
@@ -364,6 +374,7 @@ export function MenuImportModal({
                   ...validateRecipes(recipes, ingredients, categories),
                   ...validateProductIngredients(categories, ingredients, recipes),
                   ...validateExtraGroups(extraGroups),
+                  ...validateCombos(combos, categories),
               }
             : {}),
     }
@@ -377,6 +388,7 @@ export function MenuImportModal({
             ...validateRecipes(recipes, ingredients, categories),
             ...validateProductIngredients(categories, ingredients, recipes),
             ...validateExtraGroups(extraGroups),
+            ...validateCombos(combos, categories),
         }
         if (Object.keys(currentErrors).length > 0 || summary.products === 0) {
             setShowErrors(true)
@@ -386,6 +398,7 @@ export function MenuImportModal({
         }
         setSaveError(null)
         const extras = extraGroupsPayload(extraGroups, categories)
+        const comboList = combosPayload(combos, categories)
         const payload: MenuImportPayload = {
             ...toImportPayload(
                 categories.map((category) => {
@@ -398,6 +411,7 @@ export function MenuImportModal({
                 recipes,
             ),
             ...(extras.length > 0 ? { extraGroups: extras } : {}),
+            ...(comboList.length > 0 ? { combos: comboList } : {}),
         }
         const keys = payloadKeys(categories)
         setSavingPayload(payload)
@@ -610,6 +624,12 @@ export function MenuImportModal({
                         extras={extraGroups.flatMap((group) =>
                             group.options.map((option) => option.name),
                         )}
+                        combos={combos.flatMap((combo) => {
+                            const product = categories
+                                .flatMap((category) => category.products)
+                                .find((item) => item.key === combo.productKey)
+                            return product ? [product.name] : []
+                        })}
                         autoContinueMs={DONE_AUTO_CONTINUE_MS}
                         onContinue={goToReview}
                     />
@@ -642,6 +662,8 @@ export function MenuImportModal({
                         onRecipeChange={updateRecipe}
                         extraGroups={extraGroups}
                         onExtraGroupChange={updateExtraGroup}
+                        combos={combos}
+                        onComboChange={updateCombo}
                     />
                 </div>
             )}
