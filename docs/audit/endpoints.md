@@ -153,7 +153,7 @@ creado).
 | Lista de clientes (página de 10) | **556 ms** | **3 ms** | Prisma calcula `_count.orders` y los totales con dos `LATERAL` por **cada** cliente del negocio (801) antes del `LIMIT`; sin índice en `Order.customerId` cada uno es un *Seq Scan* de `Order` (1,602 en total). Crece con clientes × pedidos |
 | Pedidos de la comanda (`kitchen`, 100) | 24 ms | 1.6 ms | Sin índice en `OrderItem.orderId` ni en `OrderItemOption.orderItemId`: por cada pedido de la página se recorre la tabla completa. (`OrderItemRemovedIngredient` sí tiene índice por `orderItemId`; su *Seq Scan* es elección del planificador porque la tabla local casi está vacía.) Crece con el historial completo, no con la página |
 | Historial (10 pedidos) | 9.4 ms | 0.5 ms | Mismo motivo |
-| Catálogo (cache miss) | 7.9 ms | 2.8 ms | Sin índice en `Category.menuId`; `Product` solo tiene `(businessId, categoryId)`, que no sirve para buscar por `categoryId` |
+| Catálogo (cache miss) | 7.9 ms | 2.8 ms | ~~Sin índice en `Category.menuId`; `Product` solo tiene `(businessId, categoryId)`~~ **Corrección (fase 2):** repetido con `ANALYZE`, caché caliente y dos corridas por brazo, la diferencia desaparece (era ruido de la primera medición). Estos índices no entraron a la migración; ver `REPORT.md` |
 | Resumen de productos | 24 ms | 8 ms | Mismo índice de `OrderItem` |
 
 Llaves foráneas sin índice que empiece por ellas (consulta a `pg_constraint`/`pg_index` en el
@@ -179,7 +179,8 @@ Por prioridad (menú público y checkout → comanda/SSE → resto del panel):
    `cy.intercept`, por eso no lo detectan. Arreglarlo cambia lo que ve el cliente.
 2. **Índices** (migración reversible, sin aplicar): `Order(customerId)`, `OrderItem(orderId)`,
    `OrderItemOption(orderItemId)`, `Category(menuId)`, `Product(categoryId)`. Clientes pasa de
-   556 ms a 3 ms.
+   556 ms a 3 ms. *(Corrección: `Category(menuId)` y `Product(categoryId)` se descartaron en la
+   fase 2; su mejora no se sostuvo al repetir la medición.)*
 3. **CORS `maxAge`**: elimina el `OPTIONS` de casi cada acción del panel y del checkout.
 4. **Checkout público (20 SQL)**: `inventorySettings` solo cuando hace falta, `customer.upsert`
    en una sentencia (`INSERT … ON CONFLICT`), menos relecturas.
