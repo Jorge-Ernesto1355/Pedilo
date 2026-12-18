@@ -116,4 +116,59 @@ describe('Crear una orden · backend real', () => {
             expect(customers[0].name, 'el nombre no cambia').to.eq('Primera Vez')
         })
     })
+
+    /** Crea los pedidos al mismo tiempo, desde el navegador (cy.request los haría uno a uno). */
+    function simultaneousOrders(customers: { name: string; phone: string }[]) {
+        cy.clearCookies()
+        cy.visit(`/${seed.a.slug}`)
+        return backendApi(`/businesses/${seed.a.businessId}/orders`).then((url) =>
+            cy.window().then((win) =>
+                Promise.all(
+                    customers.map((customer) =>
+                        win
+                            .fetch(url, {
+                                method: 'POST',
+                                credentials: 'omit',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(orderBody(customer)),
+                            })
+                            .then(async (response) => ({
+                                status: response.status,
+                                body: await response.json(),
+                            })),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    it('pedidos simultáneos de clientes distintos se crean todos, con números de orden distintos', () => {
+        const customers = Array.from({ length: 6 }, (_, index) => ({
+            name: `Paralelo ${index + 1}`,
+            phone: uniquePhone(),
+        }))
+        simultaneousOrders(customers).then((responses) => {
+            responses.forEach((response) =>
+                expect(response.status, JSON.stringify(response.body)).to.eq(201),
+            )
+            const numbers = responses.map((response) => response.body.order.orderNumber as number)
+            expect(new Set(numbers).size, 'números de orden distintos').to.eq(customers.length)
+        })
+    })
+
+    it('pedidos simultáneos con el mismo teléfono nuevo dejan un solo cliente y una sola llave de tarjeta', () => {
+        const phone = uniquePhone()
+        const customers = Array.from({ length: 4 }, (_, index) => ({
+            name: `Simultáneo ${index + 1}`,
+            phone,
+        }))
+        simultaneousOrders(customers).then((responses) => {
+            responses.forEach((response) =>
+                expect(response.status, JSON.stringify(response.body)).to.eq(201),
+            )
+            const withToken = responses.filter((response) => response.body.order.loyaltyCardToken)
+            expect(withToken, 'solo el pedido que creó al cliente lleva la llave').to.have.length(1)
+        })
+        customersWithPhone(phone).its('length').should('eq', 1)
+    })
 })
