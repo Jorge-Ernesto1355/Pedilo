@@ -197,8 +197,9 @@ function FullFlowPreview() {
             </div>
             <div className="rounded-xl bg-[#F4F7FF] p-3.5 text-sm leading-6 text-[#4D5D78]">
                 Abre el escáner, agrega cualquier imagen de tu equipo y toca «Leer menú». En vez de
-                la IA responde un menú de ejemplo de taquería (3 categorías, 10 productos, uno sin
-                precio). «Tacos» ya existe en el menú de ejemplo, para ver cómo se reutiliza.
+                la IA responde un menú de ejemplo de taquería (4 categorías, 12 productos, uno sin
+                precio) con dos combos por confirmar. «Tacos» ya existe en el menú de ejemplo, para
+                ver cómo se reutiliza.
             </div>
             <button
                 type="button"
@@ -295,7 +296,7 @@ export function MenuScanLoaderPreview() {
                             {view === 'done' && (
                                 <MenuScanSuccess
                                     key={run}
-                                    products={10}
+                                    products={12}
                                     missingPrices={1}
                                     categories={DEMO_DRAFT.categories.map((category) => ({
                                         name: category.name,
@@ -311,6 +312,11 @@ export function MenuScanLoaderPreview() {
                                     }}
                                     recipes={(DEMO_DRAFT.recipes ?? []).map(
                                         (recipe) => recipe.name,
+                                    )}
+                                    combos={(DEMO_DRAFT.combos ?? []).map(
+                                        (combo) =>
+                                            DEMO_DRAFT.categories[combo.product.categoryIndex]!
+                                                .products[combo.product.productIndex]!.name,
                                     )}
                                     autoContinueMs={null}
                                     onContinue={() => undefined}

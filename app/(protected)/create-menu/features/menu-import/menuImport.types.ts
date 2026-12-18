@@ -19,6 +19,8 @@ export type ScannedMenuDraft = {
     recipes?: ScannedRecipe[]
     /** Extras ("Extra queso $15"): se guardan como opciones globales. Opcional en un backend anterior. */
     extraGroups?: ScannedExtraGroup[]
+    /** Productos que parecen combos y qué incluyen. Opcional en un backend anterior. */
+    combos?: ScannedCombo[]
     warnings: Array<'TRUNCATED' | 'MISSING_PRICES'>
 }
 
@@ -47,6 +49,23 @@ export type ScannedExtraGroup = {
     categories: number[]
     /** `price` es `null` si no se leyó; 0 si el menú dice que es gratis. */
     options: Array<{ name: string; price: number | null }>
+}
+
+/** Un producto del borrador que parece combo. */
+export type ScannedCombo = {
+    product: ProductRef
+    items: Array<{
+        /** Como se leyó en el menú ("papas"). */
+        name: string
+        quantity: number
+        /** Producto del borrador que coincide; `null` si no se encontró. */
+        product: ProductRef | null
+    }>
+    /** Lo que el cliente elige ("Papas: francesa o gajo"). Opcional en un backend anterior. */
+    optionGroups?: Array<{
+        name: string
+        options: Array<{ name: string; product: ProductRef | null }>
+    }>
 }
 
 export type ScannedIngredient = {
@@ -91,6 +110,13 @@ export type MenuImportPayload = {
         }>
         products: ProductRef[]
     }>
+    /** Productos del payload que se guardan como combo, con lo que incluyen. */
+    combos?: Array<{
+        product: ProductRef
+        items: Array<{ product: ProductRef; quantity: number }>
+        /** El cliente elige una opción de cada grupo. */
+        optionGroups?: Array<{ name: string; products: ProductRef[] }>
+    }>
 }
 
 /** Qué pasó con cada categoría enviada, en el mismo orden del payload. */
@@ -124,5 +150,15 @@ export type MenuImportResult = {
         /** Opciones agregadas al grupo. */
         options: string[]
         products: string[]
+    }>
+    /** Combos guardados. Opcional: un backend anterior no lo manda. */
+    combos?: Array<{
+        name: string
+        /** `existing`: ya existía un producto con ese nombre y no se cambió. */
+        status: 'created' | 'existing'
+        /** Lo que incluye, p. ej. "2× Taco al pastor". */
+        products: string[]
+        /** Lo que el cliente elige, p. ej. "Papas: Papas a la francesa o Papas gajo". */
+        options?: string[]
     }>
 }
